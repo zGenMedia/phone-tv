@@ -544,6 +544,19 @@ final class SettingsScreen implements Overlay {
         action(setup, "setupSave", a.getString(R.string.set_setup_save), a.getString(R.string.set_setup_save_hint), null, a::saveSetup);
         action(setup, "setupRestore", a.getString(R.string.set_setup_restore), a.getString(R.string.set_setup_restore_hint), null, a::restoreSetup);
 
+        LinearLayout storage = group(R.string.set_group_storage);
+        int size = 2;
+        String[] sizes = new String[ImageLoader.SIZES_MB.length];
+        for (int i = 0; i < sizes.length; i++) {
+            int mb = ImageLoader.SIZES_MB[i];
+            sizes[i] = mb >= 1000 ? a.getString(R.string.size_gb, mb / 1000) : a.getString(R.string.size_mb, mb);
+            if (mb == prefs.pictureStorageMb()) size = i;
+        }
+        choice(storage, "pictureStorage", R.string.set_picture_storage, R.string.set_picture_storage_hint, sizes, size,
+                i -> { prefs.setPictureStorageMb(ImageLoader.SIZES_MB[i]); ImageLoader.setLimit(a, ImageLoader.SIZES_MB[i]); apply(PANE); });
+        action(storage, "pictureClear", a.getString(R.string.set_picture_clear), a.getString(R.string.set_picture_clear_hint),
+                a.getString(R.string.size_mb, ImageLoader.usedMb(a)), () -> { ImageLoader.clear(a); apply(PANE); });
+
         LinearLayout updates = group(R.string.set_group_updates);
         boolean ready = a.readyUpdate != null;
         action(updates, "update", ready ? a.getString(R.string.update_ready, a.readyUpdate.versionName) : a.getString(R.string.settings_check_update),
@@ -557,6 +570,9 @@ final class SettingsScreen implements Overlay {
                 () -> a.openUrl(HomeActivity.KOFI_URL, null));
         action(about, "source", a.getString(R.string.set_source), a.getString(R.string.set_source_hint), "GitHub",
                 () -> a.openUrl(SOURCE_URL, null));
+        // The actor pages used to say this under every photo; once, here, is enough.
+        action(about, "credits", a.getString(R.string.set_credits), a.getString(R.string.set_credits_hint), null,
+                () -> a.openUrl(SOURCE_URL + "#credits", null));
     }
 
     /** Applies a change. Look changes redraw both screens; layout changes redraw the home screen. */

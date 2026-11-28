@@ -187,6 +187,10 @@ Phone TV is free and always will be. If it gave an old phone a second life, you 
 
 ---
 
+## Credits
+
+Actor photos come from [Wikimedia Commons](https://commons.wikimedia.org) and biographies from [Wikipedia](https://www.wikipedia.org), each under its own free license (mostly CC BY-SA). Filmographies and casts come from [Wikidata](https://www.wikidata.org) and [TVmaze](https://www.tvmaze.com). Titles and artwork come from the catalogs and add-ons you set up.
+
 ## License
 
 Phone TV is licensed under the **GNU GPL v3.0** from version 0.7.0 onward: you can use, study, share and modify it, but anything you distribute that's built on it must stay open source under the same license and keep the copyright notice. Versions up to 0.6.0 were released under MIT.

@@ -182,6 +182,8 @@ final class PlayerCards {
             if (stripOpen()) { closeStrip(); return true; }
             return false;
         }
+        // Up is the way back from the suggestions: they go, and the remote returns to the buttons.
+        if (code == KeyEvent.KEYCODE_DPAD_UP && stripOpen()) { closeStrip(); return true; }
         if (!barUp && skipping != null && ok) { host.seekTo(skipping.endMs); return true; }
         if (barUp && inButtons && code == KeyEvent.KEYCODE_DPAD_DOWN && !stripOpen()) { openStrip(); return true; }
         return false;

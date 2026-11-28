@@ -81,9 +81,8 @@ final class ImageLoader {
     }
 
     ImageLoader(Context context) {
-        diskDir = new File(context.getCacheDir(), "img");
-        //noinspection ResultOfMethodCallIgnored
-        diskDir.mkdirs();
+        diskDir = folder(context);
+        disk.execute(() -> { if (kept.get() < 0) kept.set(measure(diskDir)); });
         metrics = context.getResources().getDisplayMetrics();
         // Let that many connections to one image host stay open between pictures (the default is 5).
         if (System.getProperty("http.maxConnections") == null) System.setProperty("http.maxConnections", String.valueOf(DOWNLOADS + 4));
@@ -131,11 +130,18 @@ final class ImageLoader {
         final File file = new File(diskDir, Integer.toHexString(key.hashCode()) + (keepAlpha ? ".png" : ".jpg"));
         disk.execute(() -> {
             Bitmap fromDisk = file.exists() ? BitmapFactory.decodeFile(file.getPath(), options(keepAlpha, 1)) : null;
-            if (fromDisk != null) { deliver(key, fromDisk, false); return; }
+            if (fromDisk != null) {
+                //noinspection ResultOfMethodCallIgnored
+                file.setLastModified(System.currentTimeMillis()); // used just now: the last to be cleared out
+                deliver(key, fromDisk, false);
+                return;
+            }
             network.execute(() -> {
                 Bitmap bmp = download(url, width, keepAlpha);
                 deliver(key, bmp, true);
-                if (bmp != null) store(bmp, file, keepAlpha); // after it's on screen, not before
+                if (bmp == null) return;
+                store(bmp, file, keepAlpha); // after it's on screen, not before
+                if (kept.get() >= 0 && kept.addAndGet(file.length()) > limit) disk.execute(() -> makeRoom(diskDir));
             });
         });
     }
@@ -195,6 +201,80 @@ final class ImageLoader {
     }
 
     void shutdown() { disk.shutdownNow(); network.shutdownNow(); }
+
+    // ------------------------------------------------------------ saved pictures
+
+    /** Megabytes of posters and photos kept on the device; the choices in Settings. */
+    static final int[] SIZES_MB = {50, 100, 250, 500, 1000};
+    private static final long MB = 1024L * 1024;
+    /** Both loaders (home and player) share one folder, so they share one tally. Below zero: not counted yet. */
+    private static final java.util.concurrent.atomic.AtomicLong kept = new java.util.concurrent.atomic.AtomicLong(-1);
+    private static volatile long limit = 250 * MB;
+
+    /**
+     * Where pictures are kept between visits. It's the app's own folder rather than the system
+     * cache, which Android empties whenever it likes; the ceiling here is what keeps it in check.
+     */
+    static File folder(Context context) {
+        File dir = new File(context.getFilesDir(), "pictures");
+        File old = new File(context.getCacheDir(), "img"); // where they lived before 0.20.1
+        //noinspection ResultOfMethodCallIgnored
+        if (old.isDirectory() && !dir.exists()) old.renameTo(dir);
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        return dir;
+    }
+
+    /** Sets the ceiling. Lowering it clears the oldest pictures straight away. */
+    static void setLimit(Context context, int megabytes) {
+        limit = megabytes * MB;
+        final File dir = folder(context);
+        new Thread(() -> { if (kept.get() < 0) kept.set(measure(dir)); makeRoom(dir); }, "phonetv-img-room").start();
+    }
+
+    /** Megabytes in use, for Settings. Counts the folder if nobody has yet (a moment; fine off or on the main thread). */
+    static int usedMb(Context context) {
+        if (kept.get() < 0) kept.set(measure(folder(context)));
+        return (int) Math.ceil(kept.get() / (double) MB);
+    }
+
+    /** Removes every saved picture. They come back from the network as they're needed. */
+    static void clear(Context context) {
+        File[] files = folder(context).listFiles();
+        if (files != null) for (File f : files) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
+        kept.set(0);
+    }
+
+    private static long measure(File dir) {
+        long total = 0;
+        File[] files = dir.listFiles();
+        if (files != null) for (File f : files) total += f.length();
+        return total;
+    }
+
+    /**
+     * Over the ceiling: the pictures looked at longest ago go first, until there's a tenth to
+     * spare, so this doesn't run again on the very next poster.
+     */
+    private static synchronized void makeRoom(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        long total = 0;
+        for (File f : files) total += f.length();
+        if (total > limit) {
+            java.util.Arrays.sort(files, (x, y) -> Long.compare(x.lastModified(), y.lastModified()));
+            long target = limit - limit / 10;
+            for (File f : files) {
+                if (total <= target) break;
+                long size = f.length();
+                if (f.delete()) total -= size;
+            }
+        }
+        kept.set(total);
+    }
 
     /** Downloads and decodes one picture at the size it will be shown. Null when there is none to show. */
     private static Bitmap download(String url, int width, boolean keepAlpha) {

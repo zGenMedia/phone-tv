@@ -366,7 +366,7 @@ public final class PlayerActivity extends Activity {
     /** Writes what's chosen now onto the Audio, Subtitles, Picture and Speed buttons. */
     private void refreshOptions() {
         if (pictureButton == null) return;
-        setOption(pictureButton, getString(Picture.name(prefs.pictureMode())));
+        setOption(pictureButton, getString(Picture.name(Picture.seen(prefs.pictureMode(), videoAspect, root.getWidth(), root.getHeight()))));
         setOption(speedButton, player == null ? getString(R.string.player_speed_normal) : speedName(player.getPlaybackParameters().speed));
         setOption(audioButton, chosenTrack(C.TRACK_TYPE_AUDIO));
         setOption(subtitleButton, chosenTrack(C.TRACK_TYPE_TEXT));
@@ -467,20 +467,14 @@ public final class PlayerActivity extends Activity {
         else player.setVideoSurfaceView(surface);
     }
 
+    /** One press, the next picture mode; its name shows on the button and, briefly, on screen. */
     private void pickPicture() {
-        String[] names = new String[Picture.MODES.length];
-        int chosen = 0;
-        for (int i = 0; i < names.length; i++) {
-            names[i] = getString(Picture.name(Picture.MODES[i]));
-            if (Picture.MODES[i] == prefs.pictureMode()) chosen = i;
-        }
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_picture)
-                .setSingleChoiceItems(names, chosen, (d, which) -> {
-                    prefs.setPictureMode(Picture.MODES[which]);
-                    fitVideo();
-                    refreshOptions();
-                    d.dismiss();
-                }).show();
+        int w = root.getWidth(), h = root.getHeight();
+        int next = Picture.next(prefs.pictureMode(), videoAspect, w, h);
+        prefs.setPictureMode(next);
+        fitVideo();
+        refreshOptions();
+        say(getString(Picture.name(next)), 1500);
     }
 
     private static final float[] SPEEDS = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f};
@@ -588,7 +582,7 @@ public final class PlayerActivity extends Activity {
         }
         player.addListener(new Player.Listener() {
             @Override public void onVideoSizeChanged(VideoSize size) {
-                if (size.width > 0 && size.height > 0) { videoAspect = size.width * size.pixelWidthHeightRatio / size.height; fitVideo(); }
+                if (size.width > 0 && size.height > 0) { videoAspect = size.width * size.pixelWidthHeightRatio / size.height; fitVideo(); refreshOptions(); }
             }
             @Override public void onCues(CueGroup cues) {
                 StringBuilder text = new StringBuilder();

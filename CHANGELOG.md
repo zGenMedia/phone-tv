@@ -3,6 +3,27 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.20.1 — 2026-11-28
+
+### Fixed
+- **Shows that opened with no episodes.** A show reached from a film-series
+  row (Star Trek, for one) was being asked for as a film, so it came back
+  with no episodes and sometimes another title's details. It is now
+  recognised as a show wherever it is opened from.
+
+### Improved
+- **The Picture button steps to the next mode on each press**, with no list
+  to open, and passes over modes that would look the same on this screen for
+  this film. Names are the usual ones: Fit, Crop, Stretch, Panorama, Zoom,
+  Cinema zoom, Fit height, Fit width.
+- **Up closes More like this** and returns to the buttons.
+- **Saved pictures have a ceiling.** Posters and actor photos are kept on the
+  device up to a size chosen in Settings › Storage (50 MB to 1 GB, 250 MB to
+  start); past it, the ones not seen for longest make way. Clear saved
+  pictures frees the space at once.
+- Actor pages no longer carry source labels under the photo. Credits are in
+  Settings › About and the README.
+
 ## 0.20.0 — 2026-11-28
 
 ### Added

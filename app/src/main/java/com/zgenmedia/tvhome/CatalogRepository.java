@@ -149,10 +149,21 @@ final class CatalogRepository {
     Details details(MediaItem m) throws IOException, JSONException {
         Details cached = cachedDetails(m);
         if (cached != null) return cached;
-        String type = m.isShow() ? "series" : "movie";
-        String json = new String(Http.get(META + type + "/" + m.id + ".json"), StandardCharsets.UTF_8);
-        JSONObject o = new JSONObject(json).optJSONObject("meta");
-        if (o == null) throw new IOException("no details for this title");
+        JSONObject o = meta(m.isShow() ? "series" : "movie", m.id);
+        // Some lists (a film series, an actor's credits) hand over a show labelled as a film.
+        // Asked for as a film, the catalog answers with no episodes, and sometimes with a different
+        // title altogether. Asked as a show it answers properly, and says nothing for a real film,
+        // so one more question settles which it is.
+        if (!m.isShow() && m.id.startsWith("tt")) {
+            JSONObject asShow = null;
+            try { asShow = meta("series", m.id); } catch (IOException | JSONException unsure) { /* keep the film answer */ }
+            JSONArray episodes = asShow == null ? null : asShow.optJSONArray("videos");
+            if (episodes != null && episodes.length() > 0) { o = asShow; m.type = "series"; }
+        } else if (m.isShow() && (o == null || o.length() == 0) && m.id.startsWith("tt")) {
+            JSONObject asFilm = meta("movie", m.id);
+            if (asFilm != null && asFilm.length() > 0) { o = asFilm; m.type = "movie"; }
+        }
+        if (o == null || o.length() == 0) throw new IOException("no details for this title");
 
         Details d = new Details();
         d.summary = o.optString("description", "");
@@ -184,6 +195,10 @@ final class CatalogRepository {
         Collections.sort(d.episodes, (x, y) -> x.season != y.season ? Integer.compare(x.season, y.season) : Integer.compare(x.number, y.number));
         synchronized (detailsCache) { detailsCache.put(m.id, d); }
         return d;
+    }
+
+    private static JSONObject meta(String type, String id) throws IOException, JSONException {
+        return new JSONObject(new String(Http.get(META + type + "/" + id + ".json"), StandardCharsets.UTF_8)).optJSONObject("meta");
     }
 
     private static void addAll(List<String> into, JSONArray from) {

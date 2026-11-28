@@ -119,14 +119,6 @@ final class People {
         return out;
     }
 
-    /** The page on Wikimedia Commons that credits a photo's author and licence, or null. */
-    static String photoCredit(Library.Person p) {
-        int at = p.photo.indexOf("Special:FilePath/");
-        if (at < 0) return null;
-        String file = p.photo.substring(at + "Special:FilePath/".length()).replaceFirst("\\?.*$", "");
-        return "https://commons.wikimedia.org/wiki/File:" + file;
-    }
-
     // ------------------------------------------------------------- one person
 
     /** The profile from the last successful lookup, or null if there hasn't been one. */
