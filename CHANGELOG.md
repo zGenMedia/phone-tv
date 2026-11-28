@@ -3,6 +3,15 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.21.1 — 2026-11-28
+
+### Improved
+- **Panorama keeps the whole picture.** An old 4:3 show now fills a
+  widescreen with nothing trimmed from the top or bottom: the middle stays
+  close to its true shape and the sides take the stretch.
+- **16:9 and 4:3 picture modes**, by those names, alongside Fit, Crop,
+  Stretch, Panorama and the zooms.
+
 ## 0.21.0 — 2026-11-28
 
 ### Added

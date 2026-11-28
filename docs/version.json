@@ -1,7 +1,7 @@
 {
-  "versionCode": 46,
-  "versionName": "0.21.0",
+  "versionCode": 47,
+  "versionName": "0.21.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "b5dca0601e7698e5e82efa602a2ea0d877ca89c5a22748d9f1ce8ce3337df59c",
-  "notes": "Titles open in your own streaming apps first, and a title's page only shows apps that are on this device."
+  "sha256": "8dbfc5edcf0547f15f46fe87ce7343c9b05b665d48b313f0ea56767bfcd64820",
+  "notes": "Panorama keeps the whole picture of old 4:3 shows, and there are 16:9 and 4:3 picture modes."
 }
