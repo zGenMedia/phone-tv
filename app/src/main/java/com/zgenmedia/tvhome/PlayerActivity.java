@@ -20,6 +20,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -179,6 +180,8 @@ public final class PlayerActivity extends Activity {
         clp.bottomMargin = ui.dp(36);
         root.addView(captions, clp);
 
+        addCover();
+
         status = ui.label("", 15, Ui.TEXT, Ui.MEDIUM);
         status.setGravity(Gravity.CENTER);
         root.addView(status, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
@@ -307,6 +310,61 @@ public final class PlayerActivity extends Activity {
     }
 
     /** The name of an episode from the list the show brought along, or "". */
+    // ------------------------------------------------------------ while it starts
+
+    private FrameLayout cover;
+    private ImageLoader coverImages;
+
+    /**
+     * Until the first frame arrives there is nothing to look at but black, and a slow source
+     * can take a while. So the title's artwork stands in: its backdrop, dimmed, with its logo
+     * (or its name, where there's no logo) above the loading dots. It fades once the film shows.
+     */
+    private void addCover() {
+        Intent i = getIntent();
+        MediaItem art = MediaItem.catalog(nz(id), type, title, "");
+        String backdrop = nz(i.getStringExtra(X_BACKDROP)), logo = nz(i.getStringExtra(X_LOGO));
+        boolean known = id != null && id.startsWith("tt");
+        if (!backdrop.isEmpty()) art.backdropRef = backdrop; else if (!known) art.backdropRef = null;
+        if (!logo.isEmpty()) art.logoRef = logo; else if (!known) art.logoRef = null;
+
+        cover = new FrameLayout(this);
+        cover.setBackgroundColor(Color.BLACK);
+        ImageView picture = new ImageView(this);
+        picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        picture.setAlpha(0.45f); // dim enough that the logo and the dots read over any picture
+        cover.addView(picture, new FrameLayout.LayoutParams(-1, -1));
+
+        final TextView name = ui.label(title, 30, Color.WHITE, Ui.BOLD);
+        name.setGravity(Gravity.CENTER);
+        name.setMaxLines(2);
+        name.setShadowLayer(ui.dp(6), 0, ui.dp(2), 0xB3000000);
+        FrameLayout.LayoutParams above = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+        above.bottomMargin = ui.dp(150); // clear of the dots and the line under them
+        above.leftMargin = above.rightMargin = ui.dp(48);
+        cover.addView(name, above);
+        final ImageView mark = new ImageView(this);
+        mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        mark.setVisibility(View.GONE);
+        FrameLayout.LayoutParams markAt = new FrameLayout.LayoutParams(ui.dp(300), ui.dp(110), Gravity.CENTER);
+        markAt.bottomMargin = ui.dp(170);
+        cover.addView(mark, markAt);
+        root.addView(cover, new FrameLayout.LayoutParams(-1, -1));
+
+        coverImages = new ImageLoader(this);
+        String wide = art.backdrop(1280);
+        if (wide != null) coverImages.load(picture, wide, 1280, false, null);
+        if (art.logo() != null) coverImages.load(mark, art.logo(), ui.dp(300), true, () -> { mark.setVisibility(View.VISIBLE); name.setVisibility(View.GONE); });
+    }
+
+    /** The film is showing: the artwork has done its job. */
+    private void dropCover() {
+        final FrameLayout gone = cover;
+        if (gone == null) return;
+        cover = null;
+        gone.animate().alpha(0f).setDuration(350).withEndAction(() -> root.removeView(gone)).start();
+    }
+
     private void addMoreLikeThis() {
         button(buttons, getString(R.string.player_more_like), () -> { if (cards.stripOpen()) cards.closeStrip(); else cards.openStrip(); });
     }
@@ -420,7 +478,7 @@ public final class PlayerActivity extends Activity {
     /** Writes what's chosen now onto the Audio, Subtitles, Picture and Speed buttons. */
     private void refreshOptions() {
         if (pictureButton == null) return;
-        setOption(pictureButton, getString(Picture.name(Picture.seen(prefs.pictureMode(), videoAspect, root.getWidth(), root.getHeight()))));
+        setOption(pictureButton, getString(Picture.name(Picture.seen(pictureMode(), videoAspect, root.getWidth(), root.getHeight()))));
         setOption(speedButton, player == null ? getString(R.string.player_speed_normal) : speedName(player.getPlaybackParameters().speed));
         setOption(audioButton, chosenTrack(C.TRACK_TYPE_AUDIO));
         setOption(subtitleButton, chosenTrack(C.TRACK_TYPE_TEXT));
@@ -470,7 +528,7 @@ public final class PlayerActivity extends Activity {
     private void fitVideo() {
         int w = root.getWidth(), h = root.getHeight();
         if (w == 0 || h == 0) return;
-        int mode = prefs.pictureMode();
+        int mode = pictureMode();
         float widen = videoAspect > 0 ? (w / (float) h) / videoAspect : 1f;
         boolean bend = mode == Picture.PANORAMA && widen > Picture.WORTH_BENDING && !panoramaFailed;
         if (bend) {
@@ -483,7 +541,7 @@ public final class PlayerActivity extends Activity {
                     @Override public void onFailed() {
                         // No shader on this device: an even stretch is the nearest thing, and it says so.
                         panoramaFailed = true;
-                        prefs.setPictureMode(Picture.STRETCH);
+                        prefs.setPictureMode(pictureKey(), Picture.STRETCH);
                         say(getString(R.string.picture_panorama_unavailable), 4000);
                         fitVideo();
                         refreshOptions();
@@ -521,11 +579,16 @@ public final class PlayerActivity extends Activity {
         else player.setVideoSurfaceView(surface);
     }
 
+    /** What every episode of this show shares: the catalog id, or for a Plex title its name. */
+    private String pictureKey() { return id != null && id.startsWith("tt") ? id : "name:" + nz(title).toLowerCase(java.util.Locale.ROOT); }
+
+    private int pictureMode() { return prefs.pictureMode(pictureKey()); }
+
     /** One press, the next picture mode; its name shows on the button and, briefly, on screen. */
     private void pickPicture() {
         int w = root.getWidth(), h = root.getHeight();
-        int next = Picture.next(prefs.pictureMode(), videoAspect, w, h);
-        prefs.setPictureMode(next);
+        int next = Picture.next(pictureMode(), videoAspect, w, h);
+        prefs.setPictureMode(pictureKey(), next);
         fitVideo();
         refreshOptions();
         say(getString(Picture.name(next)), 1500);
@@ -646,6 +709,7 @@ public final class PlayerActivity extends Activity {
             @Override public void onPositionDiscontinuity(Player.PositionInfo from, Player.PositionInfo to, int reason) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) quietSince = android.os.SystemClock.uptimeMillis();
             }
+            @Override public void onRenderedFirstFrame() { dropCover(); }
             @Override public void onPlaybackStateChanged(int state) {
                 if (android.os.SystemClock.uptimeMillis() >= noticeUntil) status.setText("");
                 buffering.setVisibility(state == Player.STATE_BUFFERING ? View.VISIBLE : View.GONE);
@@ -1135,6 +1199,7 @@ public final class PlayerActivity extends Activity {
         main.removeCallbacksAndMessages(null);
         if (player != null) { player.release(); player = null; }
         if (cards != null) cards.release();
+        if (coverImages != null) coverImages.shutdown();
         if (panorama != null) panorama.release();
         super.onDestroy();
     }
