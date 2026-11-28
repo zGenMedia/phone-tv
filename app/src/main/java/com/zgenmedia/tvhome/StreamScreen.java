@@ -9,6 +9,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,10 +77,19 @@ final class StreamScreen implements Overlay {
         final String id = episodeId != null ? episodeId : item.id;
         new Thread(() -> {
             List<Addons.Stream> found = Addons.of(a).streams(type, id);
+            // Torrents play through Stremio's engine. Without Stremio there is nothing to play them, so they aren't listed.
+            boolean stremio = a.playerPackage(Prefs.PLAY_STREMIO) != null, torrents = false;
+            for (java.util.Iterator<Addons.Stream> it = found.iterator(); it.hasNext(); ) {
+                Addons.Stream s = it.next();
+                if (s.infoHash == null || s.playable()) continue;
+                if (stremio) torrents = true; else it.remove();
+            }
+            final boolean engine = torrents && TorrentEngine.running();
             // The quality chosen in Settings goes to the top; everything else stays, underneath.
             VideoSupport.sortByPreference(found, StreamScreen::describe, a.prefs.preferredQuality());
             a.main.post(() -> {
                 streams = found;
+                engineUp = engine;
                 if (mayAutoPlay && a.prefs.autoPlayFirst()) {
                     // Auto-play takes the first source this device can show, and brings the next few
                     // along: if the first turns out to be dead, the player moves on by itself.
@@ -94,6 +104,10 @@ final class StreamScreen implements Overlay {
                         a.closeOverlay();
                         play(line.get(0), line.subList(1, Math.min(line.size(), 1 + SPARES)));
                         return;
+                    }
+                    // No direct link at all, but the engine is up: the first torrent plays instead.
+                    if (engine) for (Addons.Stream s : found) {
+                        if (s.infoHash != null && !s.playable()) { playTorrent(s, true); return; }
                     }
                 }
                 View f = a.focused();
@@ -288,7 +302,7 @@ final class StreamScreen implements Overlay {
         text.addView(meta);
 
         // Only the exceptions are spelled out: a source that plays right here needs no label.
-        String note = !s.playable() ? a.getString(s.infoHash != null ? R.string.sources_torrent : s.ytId != null ? R.string.sources_youtube : R.string.sources_web)
+        String note = !s.playable() ? a.getString(s.infoHash != null ? (engineUp ? R.string.sources_torrent_here : R.string.sources_torrent) : s.ytId != null ? R.string.sources_youtube : R.string.sources_web)
                 : !VideoSupport.likelyToShow(describe(s)) ? a.getString(R.string.sources_may_not_show) : null;
         if (note != null) {
             TextView warn = ui.label(note, 12, s.playable() ? 0xFFFFB547 : Ui.TEXT_DIM, Ui.MEDIUM);
@@ -317,13 +331,58 @@ final class StreamScreen implements Overlay {
     private void choose(Addons.Stream s) {
         if (s.playable()) { play(s, null); return; } // chosen by hand: play exactly that one
         if (s.infoHash != null) {
-            // Torrents need a torrent engine; Stremio has one. Its detail link opens the same title.
-            a.openWith(Prefs.PLAY_STREMIO, item, episodeId);
+            playTorrent(s, false);
         } else if (s.ytId != null) {
             a.openUrl("https://www.youtube.com/watch?v=" + s.ytId, null);
         } else if (s.externalUrl != null) {
             a.openUrl(s.externalUrl, null);
         }
+    }
+
+    /** Whether Stremio's engine answered when the sources were listed. */
+    private boolean engineUp;
+
+    /**
+     * A torrent: readied with Stremio's engine and played here. If the engine isn't running,
+     * or can't ready this one, the title opens in Stremio itself, as it always has.
+     *
+     * @param automatic picked by auto-play rather than by hand: the other torrents go along as spares
+     */
+    private void playTorrent(final Addons.Stream s, final boolean automatic) {
+        a.toast(a.getString(R.string.sources_torrent_readying));
+        new Thread(() -> {
+            String address = null;
+            try { if (TorrentEngine.running()) address = TorrentEngine.prepare(s); }
+            catch (IOException | org.json.JSONException | RuntimeException refused) { /* Stremio takes it instead */ }
+            final String ready = address;
+            a.main.post(() -> {
+                if (ready == null) {
+                    // Picked by hand, Stremio takes it. Picked by auto-play, the list is shown and the viewer decides.
+                    if (automatic) build(); else a.openWith(Prefs.PLAY_STREMIO, item, episodeId);
+                    return;
+                }
+                List<Addons.Stream> spares = new ArrayList<>();
+                if (automatic && streams != null) for (Addons.Stream other : streams) {
+                    if (other == s || other.infoHash == null || other.playable() || spares.size() >= SPARES) continue;
+                    String next = TorrentEngine.address(other);
+                    if (next != null) spares.add(through(other, next));
+                }
+                if (automatic) a.closeOverlay();
+                play(through(s, ready), spares);
+            });
+        }, "phonetv-torrent").start();
+    }
+
+    /** The same source, addressed through the engine, so the player sees an ordinary link. */
+    private static Addons.Stream through(Addons.Stream s, String address) {
+        Addons.Stream out = new Addons.Stream();
+        out.addon = s.addon;
+        out.name = s.name;
+        out.title = s.title;
+        out.filename = s.filename;
+        out.size = s.size;
+        out.url = address;
+        return out;
     }
 
     private void play(Addons.Stream s, List<Addons.Stream> spares) {

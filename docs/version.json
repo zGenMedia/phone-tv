@@ -1,7 +1,7 @@
 {
-  "versionCode": 49,
-  "versionName": "0.22.1",
+  "versionCode": 50,
+  "versionName": "0.23.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "0f8ca3f3c55e6899e56b3a4c44c3deb66e302bbcde1bb28d2de56f5d91212fbf",
-  "notes": "The title's artwork shows while a stream starts, and each show keeps its own picture mode."
+  "sha256": "7d785e118abb0c1119568ab689580eebbef5edfa6415df012a175af9809a6b3f",
+  "notes": "Sources that used to open in Stremio now play in the built-in player while Stremio is running."
 }

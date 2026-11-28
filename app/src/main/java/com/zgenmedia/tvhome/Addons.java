@@ -57,8 +57,9 @@ final class Addons {
         String addon;           // add-on name, for grouping
         String name, title;     // add-on's own labels: quality on the first line, details below
         String url;             // direct http(s) link: plays in Phone TV
-        String infoHash;        // torrent: Phone TV can't play these, Stremio can
+        String infoHash;        // torrent: plays here through Stremio's engine (see TorrentEngine)
         int fileIdx = -1;
+        final List<String> sources = new ArrayList<>(); // a torrent's trackers, as the add-on names them
         String externalUrl;     // a web page the add-on wants opened
         String ytId;            // a YouTube video
         String bingeGroup;      // same group for the next episode
@@ -223,6 +224,8 @@ final class Addons {
         s.url = o.has("url") ? o.optString("url") : null;
         s.infoHash = o.has("infoHash") ? o.optString("infoHash") : null;
         s.fileIdx = o.optInt("fileIdx", -1);
+        JSONArray sources = o.optJSONArray("sources");
+        for (int i = 0; sources != null && i < sources.length() && i < 40; i++) s.sources.add(sources.optString(i));
         s.externalUrl = o.has("externalUrl") ? o.optString("externalUrl") : null;
         s.ytId = o.has("ytId") ? o.optString("ytId") : null;
         JSONObject hints = o.optJSONObject("behaviorHints");

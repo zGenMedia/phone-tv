@@ -640,7 +640,7 @@ public final class PlayerActivity extends Activity {
      * connection isn't keeping up. Start again from the same moment on several.
      */
     private void noteStall() {
-        if (severalConnections || prefs.fastBuffering() != Prefs.FAST_AUTO || !plainFile() || player == null) return;
+        if (severalConnections || prefs.fastBuffering() != Prefs.FAST_AUTO || !plainFile() || TorrentEngine.serves(url) || player == null) return;
         if (android.os.SystemClock.uptimeMillis() - quietSince < SETTLE_MS) return;
         if (++stalls < 2) return;
         severalConnections = true;
@@ -660,13 +660,16 @@ public final class PlayerActivity extends Activity {
         hasPlayed = false;
         quietSince = android.os.SystemClock.uptimeMillis();
         main.removeCallbacks(slowStart);
-        if (!spares.isEmpty()) main.postDelayed(slowStart, START_PATIENCE_MS);
+        // A torrent has to find its peers before the first byte; it gets longer before the next source is tried.
+        boolean torrent = TorrentEngine.serves(url);
+        if (!spares.isEmpty()) main.postDelayed(slowStart, torrent ? 3 * START_PATIENCE_MS : START_PATIENCE_MS);
         if (prefs.fastBuffering() == Prefs.FAST_ALWAYS
                 || (prefs.fastBuffering() == Prefs.FAST_AUTO && SLOW_HOSTS.contains(Uri.parse(url).getHost()))) severalConnections = true;
+        if (torrent) severalConnections = false; // the engine is on this device; more connections to it gain nothing
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setUserAgent(Http.USER_AGENT)
                 .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(20_000).setReadTimeoutMs(30_000)
+                .setConnectTimeoutMs(20_000).setReadTimeoutMs(torrent ? 100_000 : 30_000)
                 .setDefaultRequestProperties(headers);
         // Sound: the device's own decoders first; for formats it lacks (Dolby and DTS on most phones
         // and PC emulators) the bundled software decoder takes over, so a film is never silent.
