@@ -3,6 +3,23 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.21.0 — 2026-11-28
+
+### Added
+- **Your streaming apps come first.** When a title is on a streaming app
+  installed on the device (Netflix, HBO Max, Disney+, Hulu, and with a TMDB
+  key also Prime Video, Apple TV, Paramount+ and Peacock), its page leads
+  with "Watch on" that app and opens the title there. With a TMDB key the
+  check is made for your country; without one it goes by the public record
+  of what each service carries. Settings › Playback › Streaming apps first
+  turns it off.
+
+### Changed
+- **A title's page only offers what is on the device.** Stremio, Nuvio, Plex
+  and the built-in player each appear only when that app (or, for the
+  built-in player, an add-on that finds sources) is actually installed.
+  Settings for add-ons and the Stremio link are unchanged.
+
 ## 0.20.1 — 2026-11-28
 
 ### Fixed

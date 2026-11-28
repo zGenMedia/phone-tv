@@ -4380,6 +4380,26 @@ public class HomeActivity extends Activity {
         return null;
     }
 
+    /** Whether an app is on this device, as {@link Services} asks it. */
+    boolean hasApp(String pkg) { return isInstalled(pkg); }
+
+    /**
+     * Opens a title in the streaming app that carries it: its own page there when the link is
+     * known, the app's search for its name when not, and failing both, the app itself.
+     */
+    void openService(Services.Match match, MediaItem m) {
+        Intent launcher = getPackageManager().getLeanbackLaunchIntentForPackage(match.pkg);
+        if (launcher == null) launcher = getPackageManager().getLaunchIntentForPackage(match.pkg);
+        List<Intent> ways = Services.intents(match, m.title, launcher);
+        for (int i = 0; i < ways.size(); i++) {
+            if (!startSafely(ways.get(i))) continue;
+            // Only the app itself opened: say what to look for, since it wasn't told.
+            if (ways.get(i) == launcher) toast(getString(R.string.service_search_for, m.title, match.service.name));
+            return;
+        }
+        toast(getString(R.string.service_wont_open, match.service.name));
+    }
+
     /** "Watch": Plex items play; otherwise the user's chosen app, or the details page to choose. */
     void play(MediaItem m) {
         if (m.source == MediaItem.Source.PLEX) { openPlexItem(m); return; }

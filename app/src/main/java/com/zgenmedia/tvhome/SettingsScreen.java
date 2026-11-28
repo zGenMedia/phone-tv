@@ -408,6 +408,8 @@ final class SettingsScreen implements Overlay {
         }
         choice(open, "player", R.string.set_player, R.string.set_player_hint, labels, current,
                 i -> { prefs.setPlayWith(values[i]); apply(PANE); });
+        toggle(open, "servicesFirst", R.string.set_services_first, R.string.set_services_first_hint, prefs.servicesFirst(),
+                () -> { prefs.setServicesFirst(!prefs.servicesFirst()); apply(PANE); });
 
         if (a.plex.isLinked()) {
             choice(open, "plexPlayer", R.string.set_plex_player, R.string.set_plex_player_hint,

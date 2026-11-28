@@ -52,6 +52,9 @@ final class DetailsScreen implements Overlay {
     private View castHeading;
     private LinearLayout castShelf;
     private View primaryAction;
+    private LinearLayout actionRow;
+    /** The viewer's streaming apps that carry this title; empty until looked up, and when none do. */
+    private List<Services.Match> services = new ArrayList<>();
     private final List<TextView> seasonChips = new ArrayList<>();
     // Episode thumbnails load as their cards scroll near; kept here rather than in the
     // home screen's lazy queue, which is cleared whenever the launcher rebuilds itself.
@@ -70,6 +73,7 @@ final class DetailsScreen implements Overlay {
             knownCast = a.people.cachedCast(item.id);
             if (knownCast == null || a.people.castStale(item.id)) fetchCast();
             fetchMore();
+            findServices();
         }
         build();
     }
@@ -257,29 +261,61 @@ final class DetailsScreen implements Overlay {
         fillExtras();
     }
 
-    /** One button per way of watching. The user's chosen app leads; apps that aren't installed still explain themselves when tapped. */
     private View buildActions() {
-        LinearLayout row = new LinearLayout(a);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        primaryAction = null;
-        if (item.source == MediaItem.Source.PLEX) {
-            addAction(row, a.getString(item.progressPercent > 0 ? R.string.details_resume_plex : R.string.details_play_plex), true, true, () -> a.openPlexItem(item));
-        } else {
-            for (String player : orderedPlayers()) {
-                boolean first = row.getChildCount() == 0;
-                boolean installed = a.playerPackage(player) != null;
-                String name = HomeActivity.playerName(player);
-                addAction(row, first ? a.getString(R.string.details_watch_on, name) : name, first, installed, () -> a.openWith(player, item, null));
-            }
-            addAction(row, a.getString(R.string.details_trailer), false, true, () -> a.openTrailer(item, details == null ? null : details.trailerId));
-            if (item.id != null && item.id.startsWith("tt")) addAction(row, a.getString(R.string.share), false, true, () -> a.share(Share.link(item), item.title, item.backdrop(1280)));
-        }
+        actionRow = new LinearLayout(a);
+        actionRow.setGravity(Gravity.CENTER_VERTICAL);
+        fillActions();
         HorizontalScrollView strip = new HorizontalScrollView(a);
         strip.setHorizontalScrollBarEnabled(false);
         strip.setClipToPadding(false);
         strip.setPadding(0, ui.dp(16), a.insetRight + ui.dp(8), ui.dp(4));
-        strip.addView(row);
+        strip.addView(actionRow);
         return strip;
+    }
+
+    /**
+     * One button per way of watching that this device actually has. A streaming app that
+     * carries the title comes first; then the viewer's chosen app; then the others that are
+     * installed. An app that isn't here isn't mentioned.
+     */
+    private void fillActions() {
+        LinearLayout row = actionRow;
+        boolean hadFocus = row.hasFocus();
+        row.removeAllViews();
+        primaryAction = null;
+        if (item.source == MediaItem.Source.PLEX) {
+            addAction(row, a.getString(item.progressPercent > 0 ? R.string.details_resume_plex : R.string.details_play_plex), true, true, () -> a.openPlexItem(item));
+        } else {
+            if (a.prefs.servicesFirst()) {
+                for (Services.Match match : services) {
+                    boolean first = row.getChildCount() == 0;
+                    addAction(row, first ? a.getString(R.string.details_watch_on, match.service.name) : match.service.name, first, true, () -> a.openService(match, item));
+                }
+            }
+            for (String player : orderedPlayers()) {
+                boolean first = row.getChildCount() == 0;
+                String name = HomeActivity.playerName(player);
+                addAction(row, first ? a.getString(R.string.details_watch_on, name) : name, first, true, () -> a.openWith(player, item, null));
+            }
+            addAction(row, a.getString(R.string.details_trailer), false, true, () -> a.openTrailer(item, details == null ? null : details.trailerId));
+            if (item.id != null && item.id.startsWith("tt")) addAction(row, a.getString(R.string.share), false, true, () -> a.share(Share.link(item), item.title, item.backdrop(1280)));
+        }
+        if (hadFocus && primaryAction != null) primaryAction.requestFocus();
+    }
+
+    /** Asks, off the main thread, which of the viewer's streaming apps has this title; the buttons follow. */
+    private void findServices() {
+        if (item.source == MediaItem.Source.PLEX || !a.prefs.servicesFirst()) return;
+        List<Services.Match> before = Services.remembered(item);
+        if (before != null) { services = before; return; }
+        if (Services.onDevice(a::hasApp).isEmpty()) return; // no streaming app here: nothing to ask
+        new Thread(() -> {
+            final List<Services.Match> found = Services.find(a.prefs, item, a::hasApp);
+            a.main.post(() -> {
+                services = found;
+                if (actionRow != null && !found.isEmpty()) fillActions();
+            });
+        }, "phonetv-services").start();
     }
 
     private void addAction(LinearLayout row, String label, boolean primary, boolean installed, Runnable action) {
@@ -309,13 +345,12 @@ final class DetailsScreen implements Overlay {
         watchedButton.setText(a.getString(a.library.isWatched(item) ? R.string.details_watched : R.string.details_mark_watched));
     }
 
-    /** The chosen player first, then installed ones, then the rest. */
+    /** The ways of watching that are on this device: the chosen one first, then the rest. */
     private List<String> orderedPlayers() {
         List<String> out = new ArrayList<>();
         String chosen = a.prefs.playWith();
-        for (String p : HomeActivity.PLAYERS) if (p.equals(chosen)) out.add(p);
+        for (String p : HomeActivity.PLAYERS) if (p.equals(chosen) && a.playerPackage(p) != null) out.add(p);
         for (String p : HomeActivity.PLAYERS) if (!out.contains(p) && a.playerPackage(p) != null) out.add(p);
-        for (String p : HomeActivity.PLAYERS) if (!out.contains(p)) out.add(p);
         return out;
     }
 
@@ -648,14 +683,15 @@ final class DetailsScreen implements Overlay {
     private void openEpisode(CatalogRepository.Episode e) {
         String with = a.prefs.playWith();
         if (!Prefs.PLAY_ASK.equals(with)) { a.openWith(with, item, e.id); return; }
-        List<String> players = orderedPlayers();
-        String[] labels = new String[players.size()];
-        Runnable[] actions = new Runnable[players.size()];
-        for (int i = 0; i < labels.length; i++) {
-            final String player = players.get(i);
-            labels[i] = HomeActivity.playerName(player);
-            actions[i] = () -> a.openWith(player, item, e.id);
-        }
+        List<String> names = new ArrayList<>();
+        List<Runnable> opens = new ArrayList<>();
+        // A streaming app is handed the show; it keeps its own place in it.
+        if (a.prefs.servicesFirst()) for (Services.Match match : services) { names.add(match.service.name); opens.add(() -> a.openService(match, item)); }
+        for (String player : orderedPlayers()) { names.add(HomeActivity.playerName(player)); opens.add(() -> a.openWith(player, item, e.id)); }
+        if (names.isEmpty()) { a.toast(a.getString(R.string.details_nothing_to_play)); return; }
+        if (names.size() == 1) { opens.get(0).run(); return; }
+        String[] labels = names.toArray(new String[0]);
+        Runnable[] actions = opens.toArray(new Runnable[0]);
         String heading = a.getString(R.string.details_episode_heading, e.season, e.number) + (e.title.isEmpty() ? "" : "  ·  " + e.title);
         a.showNotice(heading, a.getString(R.string.details_open_with), labels, actions);
     }

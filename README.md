@@ -44,7 +44,7 @@ Plenty of us have a 2–6 year old phone that still has a great screen, Wi-Fi, H
 | **A player that knows the show** | Skip intro, the next episode at the credits, "if you love this actor" at the end of a film, and a More like this row you can browse while the film plays |
 | **Picture modes** | Fit, fill, stretch, zooms, and Panorama: old 4:3 shows fill a widescreen TV with the middle of the picture kept in its true shape |
 | **Faster loading** | The built-in player can load a film over several connections at once when one can't keep up, and backs off by itself if a host objects |
-| **Your choice of player** | Play here with the built-in player, or open titles in Stremio or Nuvio, search them in Plex, or watch the trailer. A missing app says so instead of doing nothing |
+| **Your streaming apps first** | A title that is on Netflix, HBO Max, Disney+ or another streaming app you have installed opens there. Other apps you have (Plex and the like) follow; apps that are not installed are not shown |
 | **Channels** | A guide of always-on line-ups (networks, studios, genres) to tune in to at the live point. Phone TV's own schedules built from each catalog, not the networks' broadcasts |
 | **Pick for me** | One suggestion at a time from what you've watched, with the reason |
 | **Networks & studios** | See who made a title, browse everything else they made, save them to the Library |
@@ -189,7 +189,7 @@ Phone TV is free and always will be. If it gave an old phone a second life, you 
 
 ## Credits
 
-Actor photos come from [Wikimedia Commons](https://commons.wikimedia.org) and biographies from [Wikipedia](https://www.wikipedia.org), each under its own free license (mostly CC BY-SA). Filmographies and casts come from [Wikidata](https://www.wikidata.org) and [TVmaze](https://www.tvmaze.com). Titles and artwork come from the catalogs and add-ons you set up.
+Actor photos come from [Wikimedia Commons](https://commons.wikimedia.org) and biographies from [Wikipedia](https://www.wikipedia.org), each under its own free license (mostly CC BY-SA). Filmographies and casts come from [Wikidata](https://www.wikidata.org) and [TVmaze](https://www.tvmaze.com). Titles and artwork come from the catalogs and add-ons you set up. With a TMDB key, where a title is streaming comes from TMDB, which takes it from [JustWatch](https://www.justwatch.com).
 
 ## License
 
