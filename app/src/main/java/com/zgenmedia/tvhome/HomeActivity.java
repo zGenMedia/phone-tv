@@ -734,9 +734,33 @@ public class HomeActivity extends Activity {
             if (fromPlex != null) {
                 // Played from Plex: the row should show the new position; a failed play can go to the Plex app.
                 main.postDelayed(this::refreshPlex, 1_500);
-                if (resultCode == PlayerActivity.RESULT_OTHER_SOURCE) openPlexApp(fromPlex);
-                else returnToTitle(fromPlex);
-                return;
+                if (resultCode == PlayerActivity.RESULT_OTHER_SOURCE) { openPlexApp(fromPlex); return; }
+                if (data != null && resultCode == PlayerActivity.RESULT_NEXT) {
+                    String onServer = data.getStringExtra(PlayerActivity.X_PLEX_NEXT), inCatalog = data.getStringExtra(PlayerActivity.X_EPISODE);
+                    if (onServer != null) {
+                        // The server has the next one: carry straight on from there.
+                        MediaItem next = new MediaItem(MediaItem.Source.PLEX);
+                        next.id = onServer;
+                        next.type = "episode";
+                        next.title = fromPlex.title;
+                        next.subtitle = data.getStringExtra(PlayerActivity.X_LABEL) == null ? "" : data.getStringExtra(PlayerActivity.X_LABEL);
+                        next.posterRef = fromPlex.posterRef;
+                        next.backdropRef = fromPlex.backdropRef;
+                        next.plexBaseUri = fromPlex.plexBaseUri;
+                        next.plexToken = fromPlex.plexToken;
+                        next.plexMachineId = fromPlex.plexMachineId;
+                        playPlexHere(next);
+                        return;
+                    }
+                    if (inCatalog != null && inCatalog.startsWith("tt")) {
+                        // The server stops here but the show doesn't: the rest comes from the catalog.
+                        MediaItem show = MediaItem.catalog(data.getStringExtra(PlayerActivity.X_ID), "series", data.getStringExtra(PlayerActivity.X_TITLE), "");
+                        if (hasStreamAddon()) showStreams(show, inCatalog, true); else showDetails(show);
+                        return;
+                    }
+                }
+                if (data == null || resultCode != PlayerActivity.RESULT_OPEN_TITLE) { returnToTitle(fromPlex); return; }
+                // A suggestion was picked while a Plex title played: handled just below, like any other.
             }
             if (data != null && resultCode == PlayerActivity.RESULT_OPEN_TITLE) {
                 // Chosen from the player's suggestions: straight to that title's page.
@@ -3617,8 +3641,33 @@ public class HomeActivity extends Activity {
         if (anywhere && startSafely(Intent.createChooser(send, getString(R.string.share_title, subject)))) return;
         android.content.ClipboardManager clip = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (clip != null) clip.setPrimaryClip(android.content.ClipData.newPlainText(subject, link));
-        showNotice(getString(R.string.share_title, subject), getString(R.string.share_link_shown, link),
-                new String[]{getString(R.string.close)}, new Runnable[]{null});
+        showShareCode(subject, link);
+    }
+
+    /**
+     * Where there's no app to share to (a TV, mostly): the link as a QR code for a phone's
+     * camera, with the link itself underneath for anyone who'd rather type or paste it.
+     */
+    private void showShareCode(String subject, String link) {
+        android.graphics.Bitmap code = QrCode.of(link, ui.dp(200));
+        if (code == null) {
+            showNotice(getString(R.string.share_title, subject), getString(R.string.share_link_shown, link),
+                    new String[]{getString(R.string.close)}, new Runnable[]{null});
+            return;
+        }
+        ImageView qr = new ImageView(this);
+        qr.setImageBitmap(code);
+        qr.setContentDescription(getString(R.string.share_qr_label));
+        LinearLayout qrRow = new LinearLayout(this);
+        qrRow.setGravity(Gravity.CENTER);
+        qrRow.addView(qr, new LinearLayout.LayoutParams(ui.dp(200), ui.dp(200)));
+        TextView address = dialogText(link);
+        address.setTextIsSelectable(false);
+        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(getString(R.string.share_title, subject))
+                .setView(dialogForm(dialogText(getString(R.string.share_qr_help)), qrRow, address))
+                .setPositiveButton(R.string.close, null)
+                .show();
     }
 
     /** Opens what a link points at. True when the intent was one of ours, whether or not it was usable. */

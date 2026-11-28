@@ -644,6 +644,8 @@
     <string name="share">Share</string>
     <string name="share_title">Share %1$s</string>
     <string name="share_text">%1$s on Phone TV: %2$s</string>
+    <string name="share_qr_help">Point your phone\'s camera at the code to open the link there, then share it on from your phone. The link is also copied here.</string>
+    <string name="share_qr_label">QR code for the link</string>
     <string name="share_link_shown">The link is copied. Anyone who opens it lands on this in Phone TV, or is offered the download first:\n\n%1$s</string>
     <string name="share_bad_link">That Phone TV link is incomplete, so there\'s nothing to open.</string>
     <string name="channels_real">New tonight  ·  %1$s</string>
