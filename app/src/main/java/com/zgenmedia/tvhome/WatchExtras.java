@@ -59,6 +59,30 @@ final class WatchExtras {
     WatchExtras() {}
 
     /**
+     * The catalog's number for a title known only by name: the backstop for anything that
+     * arrives without one (a Plex library matched by an older agent, say). The name has to
+     * match exactly, give or take punctuation; among several, the year decides. Empty when
+     * nothing matches, since a wrong guess would bring another show's episodes. Blocking.
+     */
+    static String findByName(String title, String year, boolean show) throws IOException, JSONException {
+        if (title == null || title.trim().isEmpty()) return "";
+        String kind = show ? "series" : "movie";
+        JSONArray metas = new JSONObject(text(META.replace("/meta/", "/catalog/") + kind + "/top/search=" + android.net.Uri.encode(title.trim()) + ".json")).optJSONArray("metas");
+        String wanted = plain(title), first = "";
+        for (int i = 0; metas != null && i < metas.length(); i++) {
+            JSONObject m = metas.getJSONObject(i);
+            String id = m.optString("id");
+            if (!id.startsWith("tt") || !plain(m.optString("name")).equals(wanted)) continue;
+            String released = m.optString("releaseInfo", m.optString("year", ""));
+            if (year != null && year.length() == 4 && released.startsWith(year)) return id;
+            if (first.isEmpty()) first = id;
+        }
+        return first;
+    }
+
+    private static String plain(String name) { return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", ""); }
+
+    /**
      * @param episodeId "tt0903747:1:2" for an episode, null for a film
      */
     static WatchExtras load(Context context, Prefs prefs, String id, String type, String episodeId, Handler main, Listener listener) {
@@ -92,14 +116,21 @@ final class WatchExtras {
         new Thread(() -> {
             String lead = "";
             int tmdbId = 0;
-            try {
-                JSONObject meta = new JSONObject(text(META + (show ? "series" : "movie") + "/" + id + ".json")).optJSONObject("meta");
-                if (meta != null) {
-                    lead = x.readAbout(meta);
-                    tmdbId = meta.optInt("moviedb_id", 0);
-                    if (show && episodeId != null) x.findNext(meta.optJSONArray("videos"), episodeId);
+            // The next episode hangs on this answer, so one dropped request isn't taken as the last word.
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    JSONObject meta = new JSONObject(text(META + (show ? "series" : "movie") + "/" + id + ".json")).optJSONObject("meta");
+                    if (meta != null) {
+                        lead = x.readAbout(meta);
+                        tmdbId = meta.optInt("moviedb_id", 0);
+                        if (show && episodeId != null) x.findNext(meta.optJSONArray("videos"), episodeId);
+                    }
+                    break;
+                } catch (IOException | JSONException none) {
+                    if (attempt == 1) break; // the opening line goes without
+                    try { Thread.sleep(1_500); } catch (InterruptedException stop) { break; }
                 }
-            } catch (IOException | JSONException none) { /* the opening line goes without */ }
+            }
             x.aboutTried = true;
             tell.run();
 

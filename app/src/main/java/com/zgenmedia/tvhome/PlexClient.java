@@ -206,6 +206,100 @@ final class PlexClient {
         return s;
     }
 
+    /** A Plex movie or episode as the rest of the world knows it. */
+    static final class Identity {
+        /** IMDb number of the film or of the show; empty when the server doesn't carry one. */
+        String imdb = "";
+        /** The film's title, or the show's for an episode. */
+        String title = "", year = "";
+        boolean episode;
+        int season, number;
+        /** The show's key on the server, for finding the episode after this one. */
+        String showKey = "";
+    }
+
+    /** The next episode that is on the server. */
+    static final class Following {
+        String ratingKey, label, title;
+    }
+
+    private static final java.util.regex.Pattern IMDB = java.util.regex.Pattern.compile("tt\\d{6,}");
+
+    /**
+     * Reads what the server knows about a title: its names and numbers, and its IMDb number
+     * when the library was matched by an agent that records one. Blocking.
+     */
+    static Identity identify(String base, String token, String clientId, String ratingKey) throws IOException, JSONException {
+        JSONObject o = one(base, token, clientId, ratingKey);
+        Identity who = new Identity();
+        if (o == null) return who;
+        who.episode = "episode".equals(o.optString("type"));
+        who.title = who.episode ? o.optString("grandparentTitle", o.optString("title")) : o.optString("title");
+        who.year = o.has("year") ? String.valueOf(o.optInt("year")) : "";
+        if (!who.episode) { who.imdb = imdbOf(o); return who; }
+        who.season = o.optInt("parentIndex", -1);
+        who.number = o.optInt("index", -1);
+        who.showKey = o.optString("grandparentRatingKey");
+        // An episode's own IMDb number is the episode's; the show's is on the show.
+        if (!who.showKey.isEmpty()) {
+            JSONObject show = one(base, token, clientId, who.showKey);
+            if (show != null) {
+                who.imdb = imdbOf(show);
+                who.year = show.has("year") ? String.valueOf(show.optInt("year")) : "";
+            }
+        }
+        return who;
+    }
+
+    /** The episode after this one among those the server has, or null at the end of what's there. Blocking. */
+    static Following following(String base, String token, String clientId, Identity who) throws IOException, JSONException {
+        if (!who.episode || who.showKey.isEmpty()) return null;
+        JSONObject container = json(Http.get(base + "/library/metadata/" + who.showKey + "/allLeaves", plain(token, clientId), 12_000)).optJSONObject("MediaContainer");
+        JSONArray leaves = container == null ? null : container.optJSONArray("Metadata");
+        JSONObject best = null;
+        for (int i = 0; leaves != null && i < leaves.length(); i++) {
+            JSONObject e = leaves.getJSONObject(i);
+            int s = e.optInt("parentIndex", -1), n = e.optInt("index", -1);
+            if (s <= 0 || n < 0) continue; // specials aren't part of the run
+            boolean after = s > who.season || (s == who.season && n > who.number);
+            if (!after) continue;
+            if (best == null || s < best.optInt("parentIndex") || (s == best.optInt("parentIndex") && n < best.optInt("index"))) best = e;
+        }
+        if (best == null) return null;
+        Following f = new Following();
+        f.ratingKey = best.optString("ratingKey");
+        f.label = Library.episodeLabel(best.optInt("parentIndex"), best.optInt("index"));
+        f.title = best.optString("title");
+        return f.ratingKey.isEmpty() ? null : f;
+    }
+
+    private static JSONObject one(String base, String token, String clientId, String ratingKey) throws IOException, JSONException {
+        JSONObject container = json(Http.get(base + "/library/metadata/" + ratingKey + "?includeGuids=1", plain(token, clientId), 12_000)).optJSONObject("MediaContainer");
+        JSONArray items = container == null ? null : container.optJSONArray("Metadata");
+        return items == null || items.length() == 0 ? null : items.getJSONObject(0);
+    }
+
+    /** Newer agents list it under Guid; older ones put it in the guid itself ("…agents.imdb://tt0111161?lang=en"). */
+    private static String imdbOf(JSONObject o) {
+        JSONArray guids = o.optJSONArray("Guid");
+        for (int i = 0; guids != null && i < guids.length(); i++) {
+            String g = guids.optJSONObject(i) == null ? "" : guids.optJSONObject(i).optString("id");
+            if (g.startsWith("imdb://")) return g.substring("imdb://".length());
+        }
+        java.util.regex.Matcher m = IMDB.matcher(o.optString("guid"));
+        return o.optString("guid").contains("imdb") && m.find() ? m.group() : "";
+    }
+
+    private static Map<String, String> plain(String token, String clientId) {
+        Map<String, String> h = new HashMap<>();
+        h.put("Accept", "application/json");
+        h.put("X-Plex-Token", token);
+        h.put("X-Plex-Client-Identifier", clientId);
+        h.put("X-Plex-Product", "Phone TV");
+        h.put("X-Plex-Platform", "Android");
+        return h;
+    }
+
     /** Tells the server where playback is, so Plex's own Continue Watching and resume stay right. Blocking, best effort. */
     static void report(String base, String token, String clientId, String ratingKey, String state, long positionMs, long durationMs) {
         Map<String, String> h = new HashMap<>();

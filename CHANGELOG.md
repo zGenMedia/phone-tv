@@ -3,6 +3,22 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.22.0 — 2026-11-28
+
+### Added
+- **A QR code when sharing on a TV.** Share on a TV now shows the link as a
+  QR code: point a phone's camera at it and the link opens there, ready to
+  post or message. The code is drawn on the device.
+
+### Fixed
+- **Next episode and More like this for Plex titles.** A movie or episode
+  played from Plex is now identified (by the number the server holds, or
+  failing that by name), so it gets Next episode, More like this, skip times
+  and the ending card like any other title. The next episode plays from the
+  server when the server has it and is found in the catalog when it doesn't.
+- The check for a next episode is tried a second time if the first request
+  is dropped.
+
 ## 0.21.1 — 2026-11-28
 
 ### Improved

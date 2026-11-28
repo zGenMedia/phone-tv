@@ -66,6 +66,8 @@ public final class PlayerActivity extends Activity {
             X_TITLE = "title", X_LABEL = "label", X_POSTER = "poster", X_BACKDROP = "backdrop", X_LOGO = "logo",
             X_RESUME = "resume", X_ADDON = "addon", X_NEXT_EPISODE = "nextEpisode", X_NEXT_LABEL = "nextLabel",
             X_PLEX = "plex", X_EPISODES = "episodes";
+    /** With RESULT_NEXT from a Plex title: the next episode's key on the server, when the server has it. */
+    static final String X_PLEX_NEXT = "plexNext";
     static final int RESULT_NEXT = 2, RESULT_OTHER_SOURCE = 3, RESULT_OPEN_TITLE = 4;
     /** Other sources for the same film, in order (bundles of X_URL, X_ADDON, X_HEADERS), to move on to if this one fails. */
     static final String X_SPARES = "spares";
@@ -246,7 +248,7 @@ public final class PlayerActivity extends Activity {
         gap(buttons);
         if (nextEpisode != null) nextButton = button(buttons, getString(R.string.player_next), () -> leave(RESULT_NEXT));
         if (episodes != null && episodes.size() > 1) button(buttons, getString(R.string.player_episodes), this::pickEpisode);
-        if (plex == null && id != null && id.startsWith("tt")) button(buttons, getString(R.string.player_more_like), () -> { if (cards.stripOpen()) cards.closeStrip(); else cards.openStrip(); });
+        if (plex == null && id != null && id.startsWith("tt")) addMoreLikeThis();
         if (plex == null) button(buttons, getString(R.string.player_sources), () -> leave(RESULT_OTHER_SOURCE));
         refreshOptions();
         android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(this);
@@ -266,18 +268,8 @@ public final class PlayerActivity extends Activity {
             @Override public void focusControls() { if (!playButton.requestFocus()) playButton.requestFocusFromTouch(); }
         }, "series".equals(type), nextEpisode == null ? null : nz(nextLabel), episodeTitle(nextEpisode),
                 MediaItem.catalog(nz(id), type, title, "").backdrop(ui.dp(112)));
-        if (plex == null) WatchExtras.load(this, prefs, id, type, episodeId, main, extras -> {
-            if (isFinishing()) return;
-            // Started without the show's episode list to hand (from a channel, say): the catalog has
-            // now said what comes next, so "Next episode" and the card at the credits can exist after all.
-            if (nextEpisode == null && extras.nextId != null) {
-                nextEpisode = extras.nextId;
-                nextLabel = extras.nextLabel;
-                cards.setNext(nextLabel, extras.nextTitle);
-                if (nextButton == null) nextButton = button(buttons, getString(R.string.player_next), () -> leave(RESULT_NEXT));
-            }
-            cards.setExtras(extras);
-        });
+        if (plex == null) loadExtras(id, episodeId);
+        else identifyPlexTitle();
 
         // Playback details, for when something isn't behaving: off unless switched on in Settings › Playback.
         if (prefs.playbackDetails()) {
@@ -315,6 +307,68 @@ public final class PlayerActivity extends Activity {
     }
 
     /** The name of an episode from the list the show brought along, or "". */
+    private void addMoreLikeThis() {
+        button(buttons, getString(R.string.player_more_like), () -> { if (cards.stripOpen()) cards.closeStrip(); else cards.openStrip(); });
+    }
+
+    /** The catalog's number for what is playing; the title's own id, except for Plex, where it is worked out. */
+    private String knownId, knownEpisode;
+    private String plexNextKey;
+
+    /**
+     * Skip times, the opening line, suggestions, and a second opinion on what comes next.
+     * The second opinion matters: playback can start without the show's episode list to hand
+     * (from a channel, from history, from Plex), and the catalog then says what follows.
+     */
+    private void loadExtras(String catalogId, String catalogEpisode) {
+        knownId = catalogId;
+        knownEpisode = catalogEpisode;
+        WatchExtras.load(this, prefs, catalogId, type, catalogEpisode, main, extras -> {
+            if (isFinishing()) return;
+            if (nextEpisode == null && extras.nextId != null) offerNext(extras.nextId, extras.nextLabel, extras.nextTitle);
+            cards.setExtras(extras);
+        });
+    }
+
+    private void offerNext(String nextId, String label, String nextTitle) {
+        nextEpisode = nextId;
+        nextLabel = label;
+        cards.setNext(nextLabel, nextTitle);
+        if (nextButton == null) nextButton = button(buttons, getString(R.string.player_next), () -> leave(RESULT_NEXT));
+    }
+
+    /**
+     * A Plex title arrives with only the server's own key. This asks the server who it is
+     * (and, failing a number there, the catalog by name), then everything a catalog title
+     * gets follows: the next episode, suggestions, skip times. The next episode is taken
+     * from the server when the server has it, and from the catalog when it doesn't.
+     */
+    private void identifyPlexTitle() {
+        final Bundle p = plex;
+        new Thread(() -> {
+            PlexClient.Identity who;
+            try { who = PlexClient.identify(p.getString("base"), p.getString("token"), p.getString("client"), p.getString("key")); }
+            catch (java.io.IOException | org.json.JSONException | RuntimeException unknown) { return; }
+            PlexClient.Following onServer = null;
+            try { onServer = PlexClient.following(p.getString("base"), p.getString("token"), p.getString("client"), who); }
+            catch (java.io.IOException | org.json.JSONException | RuntimeException unknown) { /* the catalog may still know */ }
+            String imdb = who.imdb;
+            if (imdb.isEmpty()) {
+                try { imdb = WatchExtras.findByName(who.title, who.year, who.episode); }
+                catch (java.io.IOException | org.json.JSONException | RuntimeException unknown) { /* stays unknown */ }
+            }
+            final String found = imdb;
+            final PlexClient.Following next = onServer;
+            main.post(() -> {
+                if (isFinishing()) return;
+                if (next != null) { plexNextKey = next.ratingKey; offerNext(next.ratingKey, next.label, next.title); }
+                if (!found.startsWith("tt")) return;
+                addMoreLikeThis();
+                loadExtras(found, who.episode && who.season > 0 && who.number > 0 ? found + ":" + who.season + ":" + who.number : null);
+            });
+        }, "phonetv-plex-who").start();
+    }
+
     private String episodeTitle(String wanted) {
         if (wanted == null || episodes == null) return "";
         for (String row : episodes) {
@@ -327,7 +381,7 @@ public final class PlayerActivity extends Activity {
     /** A suggestion was chosen: keep the place in this film and hand the choice to the home screen. */
     private void openTitle(MediaItem chosen) {
         saveProgress();
-        setResult(RESULT_OPEN_TITLE, new Intent().putExtra(X_ID, id).putExtra(X_TYPE, type).putExtra(X_TITLE, title)
+        setResult(RESULT_OPEN_TITLE, new Intent().putExtra(X_ID, knownId != null ? knownId : id).putExtra(X_TYPE, type).putExtra(X_TITLE, title)
                 .putExtra(X_OPEN_ID, chosen.id).putExtra(X_OPEN_TYPE, chosen.isShow() ? "series" : "movie").putExtra(X_OPEN_TITLE, chosen.title));
         finish();
     }
@@ -1039,8 +1093,9 @@ public final class PlayerActivity extends Activity {
 
     private void leave(int result) {
         saveProgress();
-        Intent data = new Intent().putExtra(X_ID, id).putExtra(X_TYPE, type).putExtra(X_TITLE, title)
+        Intent data = new Intent().putExtra(X_ID, knownId != null ? knownId : id).putExtra(X_TYPE, type).putExtra(X_TITLE, title)
                 .putExtra(X_EPISODE, result == RESULT_NEXT ? nextEpisode : episodeId)
+                .putExtra(X_PLEX_NEXT, result == RESULT_NEXT ? plexNextKey : null)
                 .putExtra(X_LABEL, result == RESULT_NEXT ? nextLabel : label)
                 .putExtra(X_ADDON, addon);
         setResult(result, data);

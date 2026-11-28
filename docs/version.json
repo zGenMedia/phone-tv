@@ -1,7 +1,7 @@
 {
-  "versionCode": 47,
-  "versionName": "0.21.1",
+  "versionCode": 48,
+  "versionName": "0.22.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "8dbfc5edcf0547f15f46fe87ce7343c9b05b665d48b313f0ea56767bfcd64820",
-  "notes": "Panorama keeps the whole picture of old 4:3 shows, and there are 16:9 and 4:3 picture modes."
+  "sha256": "887a0c827c117be7c8aa934da4f9d5d13e8a9019462237d71720d5fa26d2942b",
+  "notes": "Sharing on a TV shows a QR code for your phone, and titles played from Plex now get Next episode and More like this."
 }
