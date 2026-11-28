@@ -3,6 +3,16 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.22.1 — 2026-11-28
+
+### Improved
+- **Artwork while a stream starts.** Instead of a black screen, the player
+  shows the title's backdrop with its logo (or its name) over the loading
+  dots, and fades to the film at the first frame.
+- **Each show keeps its own picture mode.** The mode chosen while watching a
+  show stays for every episode of it, and other titles are left at Fit until
+  changed themselves.
+
 ## 0.22.0 — 2026-11-28
 
 ### Added

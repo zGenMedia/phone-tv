@@ -122,8 +122,36 @@ final class Prefs {
     boolean openingCard() { return sp.getBoolean("openingCard", true); }
     void setOpeningCard(boolean on) { sp.edit().putBoolean("openingCard", on).apply(); }
     /** How the picture is fitted to the screen (see Picture); remembered from one film to the next. */
-    int pictureMode() { return sp.getInt("pictureMode", Picture.FIT); }
-    void setPictureMode(int mode) { sp.edit().putInt("pictureMode", mode).apply(); }
+    private static final int PICTURES_KEPT = 200;
+
+    /**
+     * The picture mode a show or film was last watched in, so a marathon stays as it was set
+     * and tomorrow's widescreen film isn't stretched like tonight's old show. Fit when the
+     * title has never been changed.
+     *
+     * @param title the catalog id, or any other key that is the same for every episode of a show
+     */
+    int pictureMode(String title) {
+        for (String line : sp.getString("pictureByTitle", "").split("\n")) {
+            int at = line.lastIndexOf('=');
+            if (at > 0 && line.substring(0, at).equals(title)) {
+                try { return Integer.parseInt(line.substring(at + 1)); } catch (NumberFormatException damaged) { return Picture.FIT; }
+            }
+        }
+        return Picture.FIT;
+    }
+
+    /** Remembers it, newest last; the titles changed longest ago drop off the far end. */
+    void setPictureMode(String title, int mode) {
+        List<String> lines = new ArrayList<>();
+        for (String line : sp.getString("pictureByTitle", "").split("\n")) {
+            int at = line.lastIndexOf('=');
+            if (at > 0 && !line.substring(0, at).equals(title)) lines.add(line);
+        }
+        if (mode != Picture.FIT) lines.add(title.replace('\n', ' ') + "=" + mode);
+        while (lines.size() > PICTURES_KEPT) lines.remove(0);
+        sp.edit().putString("pictureByTitle", android.text.TextUtils.join("\n", lines)).apply();
+    }
     /** A panel of what the player is doing, for finding out why something didn't happen. Off unless asked for. */
     boolean playbackDetails() { return sp.getBoolean("playbackDetails", false); }
     void setPlaybackDetails(boolean on) { sp.edit().putBoolean("playbackDetails", on).apply(); }

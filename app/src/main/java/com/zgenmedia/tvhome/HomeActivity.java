@@ -4539,7 +4539,8 @@ public class HomeActivity extends Activity {
                             .putExtra(PlayerActivity.X_URL, s.direct).putExtra(PlayerActivity.X_PLEX, server)
                             .putExtra(PlayerActivity.X_TYPE, "episode".equals(m.type) ? "series" : "movie")
                             .putExtra(PlayerActivity.X_TITLE, m.title).putExtra(PlayerActivity.X_LABEL, m.subtitle)
-                            .putExtra(PlayerActivity.X_ADDON, "Plex").putExtra(PlayerActivity.X_RESUME, m.viewOffsetMs);
+                            .putExtra(PlayerActivity.X_ADDON, "Plex").putExtra(PlayerActivity.X_RESUME, m.viewOffsetMs)
+                            .putExtra(PlayerActivity.X_BACKDROP, m.backdrop(1280)); // shown while the film starts
                     try {
                         Bundle onThisScreen = launchOptions();
                         if (onThisScreen != null) startActivityForResult(i, REQUEST_PLAYER, onThisScreen);
