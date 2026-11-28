@@ -1,7 +1,7 @@
 {
-  "versionCode": 45,
-  "versionName": "0.20.1",
+  "versionCode": 46,
+  "versionName": "0.21.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "c681cb808ff7823bc577af7b5bfba1047f5a6db195ba86c9bde8f46d33fe4b32",
-  "notes": "Shows that opened without episodes are fixed, the Picture button steps with one press, Up closes More like this, and saved pictures have a size limit."
+  "sha256": "b5dca0601e7698e5e82efa602a2ea0d877ca89c5a22748d9f1ce8ce3337df59c",
+  "notes": "Titles open in your own streaming apps first, and a title's page only shows apps that are on this device."
 }

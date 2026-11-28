@@ -285,6 +285,11 @@
     <string name="details_specials">Specials</string>
     <string name="details_episode_n">Episode %1$d</string>
     <string name="details_episode_heading">S%1$d · E%2$d</string>
+    <string name="details_nothing_to_play">Nothing on this device can play this yet. Add an app or an add-on under Settings.</string>
+    <string name="service_search_for">Search for \"%1$s\" in %2$s</string>
+    <string name="service_wont_open">%1$s wouldn\'t open</string>
+    <string name="set_services_first">Streaming apps first</string>
+    <string name="set_services_first_hint">When a title is on a streaming app installed here, such as Netflix, HBO Max or Disney+, that app is offered first. Adding a TMDB key under Lists and catalog makes this accurate for your country.</string>
     <string name="details_open_with">Choose the app to open this episode in. Set a favorite under Settings › Playback to skip this step.</string>
 
     <!-- When an app a button points at isn\'t on the device -->

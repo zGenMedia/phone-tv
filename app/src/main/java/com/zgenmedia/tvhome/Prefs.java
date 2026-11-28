@@ -130,6 +130,10 @@ final class Prefs {
     boolean endCard() { return sp.getBoolean("endCard", true); }
     void setEndCard(boolean on) { sp.edit().putBoolean("endCard", on).apply(); }
 
+    /** A title that's on one of the viewer's streaming apps is offered there first. */
+    boolean servicesFirst() { return sp.getBoolean("servicesFirst", true); }
+    void setServicesFirst(boolean on) { sp.edit().putBoolean("servicesFirst", on).apply(); }
+
     /** Megabytes of posters and actor photos kept on the device (see ImageLoader). */
     int pictureStorageMb() { return sp.getInt("pictureStorageMb", 250); }
     void setPictureStorageMb(int megabytes) { sp.edit().putInt("pictureStorageMb", megabytes).apply(); }
