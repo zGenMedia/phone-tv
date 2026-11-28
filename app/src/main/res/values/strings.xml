@@ -701,6 +701,8 @@
     <string name="picture_fit">Fit</string>
     <string name="picture_fill">Crop</string>
     <string name="picture_stretch">Stretch</string>
+    <string name="picture_16_9">16:9</string>
+    <string name="picture_4_3">4:3</string>
     <string name="picture_panorama">Panorama</string>
     <string name="picture_slight_zoom">Zoom</string>
     <string name="picture_cinema_zoom">Cinema zoom</string>

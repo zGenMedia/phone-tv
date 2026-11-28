@@ -3,28 +3,36 @@ package com.zgenmedia.tvhome;
 /**
  * How the picture is fitted to the screen.
  *
- * Seven of these are plain sizing: the same ones Nuvio offers (fit, crop, stretch, two
- * zooms, fit to height, fit to width). The eighth is the one Windows Media Center called
- * "Zoom 4" and TV makers call Panorama, Wide Zoom or Just: for an old 4:3 programme on a
- * widescreen TV. Stretching it evenly makes everyone wide; cropping it loses heads and
- * captions. Panorama leaves the middle of the picture, where faces are, in its true
- * shape and spreads the stretch toward the sides, where the eye forgives it, with a
- * little trimmed from the top and bottom so the sides need stretching less.
+ * Nine of these are plain sizing: the ones Nuvio offers (fit, crop, stretch, two zooms,
+ * fit to height, fit to width) and the two every TV remote has, 16:9 and 4:3, which draw
+ * the picture in that shape whatever shape it came in. The tenth is the one Windows Media
+ * Center called "Zoom 4" and TV makers call Panorama, Wide Zoom or Just: for an old 4:3
+ * programme on a widescreen TV. Stretching it evenly makes everyone wide; cropping it
+ * loses heads and captions. Panorama keeps the whole picture, top to bottom, holds the
+ * middle (where faces are) close to its true shape, and spreads the stretch toward the
+ * sides, where the eye forgives it.
  *
  * The maths for that lives here, in plain Java, so it can be checked without a screen;
  * {@link PanoramaView} draws with the same formula in a shader.
  */
 final class Picture {
-    static final int FIT = 0, FILL = 1, STRETCH = 2, SLIGHT_ZOOM = 3, CINEMA_ZOOM = 4, FIT_HEIGHT = 5, FIT_WIDTH = 6, PANORAMA = 7;
-    /** In the order they're offered. */
-    static final int[] MODES = {FIT, FILL, STRETCH, PANORAMA, SLIGHT_ZOOM, CINEMA_ZOOM, FIT_HEIGHT, FIT_WIDTH};
+    static final int FIT = 0, FILL = 1, STRETCH = 2, SLIGHT_ZOOM = 3, CINEMA_ZOOM = 4, FIT_HEIGHT = 5, FIT_WIDTH = 6, PANORAMA = 7,
+            WIDE = 8, CLASSIC = 9; // 16:9 and 4:3
+    /**
+     * In the order they're offered. 16:9 sits ahead of Stretch on purpose: on a 16:9 screen
+     * the two draw the same picture, and "16:9" is the name people look for.
+     */
+    static final int[] MODES = {FIT, FILL, WIDE, CLASSIC, STRETCH, PANORAMA, SLIGHT_ZOOM, CINEMA_ZOOM, FIT_HEIGHT, FIT_WIDTH};
     static final int[] NAMES = {R.string.picture_fit, R.string.picture_fill, R.string.picture_stretch, R.string.picture_slight_zoom,
-            R.string.picture_cinema_zoom, R.string.picture_fit_height, R.string.picture_fit_width, R.string.picture_panorama};
+            R.string.picture_cinema_zoom, R.string.picture_fit_height, R.string.picture_fit_width, R.string.picture_panorama,
+            R.string.picture_16_9, R.string.picture_4_3};
 
     /** A picture this close to the screen's own shape has nothing to gain from Panorama. */
     static final float WORTH_BENDING = 1.03f;
-    /** The middle is drawn at most this much "faster" than the average, which keeps the sides from over-stretching. */
-    private static final float STEEPEST_CENTRE = 1.35f;
+    /** Up to here (4:3 on any ordinary widescreen) Panorama shows the whole picture; narrower ones are zoomed a little. */
+    private static final float WHOLE_PICTURE = 1.6f;
+    /** How much of the widening the middle is spared. All of it would leave the edges stretched fourfold. */
+    private static final float SPARED = 0.6f;
 
     private Picture() {}
 
@@ -49,6 +57,8 @@ final class Picture {
             case CINEMA_ZOOM: return new int[]{Math.round(fitW * 1.33f), Math.round(fitH * 1.33f)};
             case FIT_HEIGHT:  return new int[]{Math.round(screenH * shape), screenH};
             case FIT_WIDTH:   return new int[]{screenW, Math.round(screenW / shape)};
+            case WIDE:        return box(16f / 9f, screenW, screenH);
+            case CLASSIC:     return box(4f / 3f, screenW, screenH);
             default:          return new int[]{fitW, fitH};
         }
     }
@@ -87,22 +97,28 @@ final class Picture {
         return Math.abs(x[0] - y[0]) <= 2 && Math.abs(x[1] - y[1]) <= 2;
     }
 
+    /** The largest box of a given shape that fits the screen; the picture is drawn to fill it. */
+    private static int[] box(float shape, int screenW, int screenH) {
+        return screenW / (float) screenH > shape ? new int[]{Math.round(screenH * shape), screenH} : new int[]{screenW, Math.round(screenW / shape)};
+    }
+
     // ------------------------------------------------------------------ panorama
 
     /**
-     * How much taller than the screen the picture is drawn in Panorama (the rest is trimmed,
-     * half from the top and half from the bottom).
+     * How much taller than the screen the picture is drawn in Panorama. For an old TV show on
+     * a widescreen this is 1: nothing is trimmed, top or bottom. Only a picture far narrower
+     * than that (a phone video held upright) is zoomed, since its sides would otherwise
+     * stretch past anything that looks like a picture.
      *
      * @param widen the screen's shape over the picture's: 1.33 for 4:3 on 16:9
      */
-    static float panoramaZoom(float widen) {
-        // A quarter of the gap is closed by zooming; more only when the picture is so narrow
-        // that the sides would otherwise have to stretch past what looks like a picture.
-        return Math.max(1f + (widen - 1f) * 0.25f, widen / STEEPEST_CENTRE);
-    }
+    static float panoramaZoom(float widen) { return Math.max(1f, widen / WHOLE_PICTURE); }
 
-    /** How steeply the middle of the screen reads across the picture; this is what keeps the middle in shape. */
-    static float panoramaCentre(float widen) { return widen / panoramaZoom(widen); }
+    /**
+     * How steeply the middle of the screen reads across the picture: 1 is an even stretch,
+     * {@code widen} would be the middle in its exact shape. It sits between, nearer exact.
+     */
+    static float panoramaCentre(float widen) { return 1f + (widen / panoramaZoom(widen) - 1f) * SPARED; }
 
     /**
      * Where across the picture (-1 left edge, 1 right edge) a place across the screen (-1 … 1) is taken from.
