@@ -130,6 +130,10 @@ final class Prefs {
     boolean endCard() { return sp.getBoolean("endCard", true); }
     void setEndCard(boolean on) { sp.edit().putBoolean("endCard", on).apply(); }
 
+    /** Megabytes of posters and actor photos kept on the device (see ImageLoader). */
+    int pictureStorageMb() { return sp.getInt("pictureStorageMb", 250); }
+    void setPictureStorageMb(int megabytes) { sp.edit().putInt("pictureStorageMb", megabytes).apply(); }
+
     // Loading a film over several connections at once (see ParallelSource).
     static final int FAST_AUTO = 0, FAST_ALWAYS = 1, FAST_OFF = 2;
     static final int[] CONNECTIONS = {2, 4, 6, 8};

@@ -265,8 +265,6 @@
     <string name="person_loading">Looking up their work…</string>
     <string name="person_no_credits">No film or TV credits were found for this person.</string>
     <string name="person_unknown">No filmography found for \"%1$s\" yet. Their credits may not be listed in the open databases Phone TV uses.</string>
-    <string name="person_photo_credit">Photo: Wikimedia Commons</string>
-    <string name="person_text_credit">Text: Wikipedia</string>
     <string name="person_filmography">Filmography</string>
     <string name="person_born">Born %1$s</string>
     <string name="person_lived">%1$s – %2$s</string>
@@ -398,6 +396,15 @@
     <string name="set_update_hint">Installed: %1$s. New versions keep your settings.</string>
 
     <string name="set_group_about">About</string>
+    <string name="set_credits">Credits</string>
+    <string name="set_credits_hint">Actor photos are from Wikimedia Commons and biographies from Wikipedia, under their free licenses. Titles and artwork come from the catalogs you add.</string>
+    <string name="set_group_storage">Storage</string>
+    <string name="set_picture_storage">Saved pictures</string>
+    <string name="set_picture_storage_hint">Posters and actor photos are kept on this device so they show at once next time. When this much is used, the ones you haven\'t seen for longest make way for new ones.</string>
+    <string name="set_picture_clear">Clear saved pictures</string>
+    <string name="set_picture_clear_hint">Frees the space now. Pictures load again as you browse.</string>
+    <string name="size_mb">%1$d MB</string>
+    <string name="size_gb">%1$d GB</string>
     <string name="set_about">Phone TV %1$s</string>
     <string name="set_about_hint">Free and open source, by zGenMedia.</string>
     <string name="set_donate_hint">Keeps the project going.</string>
@@ -687,10 +694,10 @@
     <string name="player_speed_normal">Normal</string>
     <string name="player_track_default">Default</string>
     <string name="picture_fit">Fit</string>
-    <string name="picture_fill">Fill the screen (crop)</string>
+    <string name="picture_fill">Crop</string>
     <string name="picture_stretch">Stretch</string>
-    <string name="picture_panorama">Panorama (old TV shows, widescreen)</string>
-    <string name="picture_slight_zoom">Slight zoom</string>
+    <string name="picture_panorama">Panorama</string>
+    <string name="picture_slight_zoom">Zoom</string>
     <string name="picture_cinema_zoom">Cinema zoom</string>
     <string name="picture_fit_height">Fit height</string>
     <string name="picture_fit_width">Fit width</string>

@@ -146,8 +146,6 @@ final class PersonScreen implements Overlay {
         } else if (credits != null) {
             column.addView(note(a.getString(R.string.person_no_credits)));
         }
-        View sources = sources();
-        if (sources != null) column.addView(sources);
 
         TextView back = ui.label("←", 17, Ui.TEXT, Ui.BOLD);
         back.setGravity(Gravity.CENTER);
@@ -326,32 +324,6 @@ final class PersonScreen implements Overlay {
         }
         shelf.addView(row);
         return shelf;
-    }
-
-    /** Where the photo and the biography come from, each linked to its source. Null when there is neither. */
-    private View sources() {
-        final String photo = person == null ? null : People.photoCredit(person);
-        final String text = profile == null || profile.text.isEmpty() ? "" : profile.textUrl;
-        if (photo == null && text.isEmpty()) return null;
-        LinearLayout row = new LinearLayout(a);
-        if (photo != null) source(row, R.string.person_photo_credit, photo);
-        if (!text.isEmpty()) source(row, R.string.person_text_credit, text);
-        HorizontalScrollView strip = new HorizontalScrollView(a);
-        strip.setHorizontalScrollBarEnabled(false);
-        strip.setClipToPadding(false);
-        strip.setPadding(a.gutter(), ui.dp(6), a.insetRight + ui.dp(12), 0);
-        strip.addView(row);
-        return strip;
-    }
-
-    private void source(LinearLayout row, int label, String url) {
-        TextView pill = ui.pill(a.getString(label), 0x14FFFFFF, Ui.MUTED);
-        pill.setTextSize(11);
-        pill.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5));
-        pill.setOnClickListener(v -> a.openUrl(url, null));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.rightMargin = ui.dp(8);
-        row.addView(pill, lp);
     }
 
     private TextView note(String text) {

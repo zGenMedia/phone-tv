@@ -53,6 +53,40 @@ final class Picture {
         }
     }
 
+    /**
+     * The mode after {@code mode} that looks different on this screen. A widescreen film on a
+     * widescreen TV is drawn the same by Fit, Crop, Stretch and the two edge fits, so pressing
+     * the button five times to see nothing change would read as broken; those are passed over.
+     */
+    static int next(int mode, float shape, int screenW, int screenH) {
+        int at = 0;
+        for (int i = 0; i < MODES.length; i++) if (MODES[i] == seen(mode, shape, screenW, screenH)) at = i;
+        for (int step = 1; step <= MODES.length; step++) {
+            int candidate = MODES[(at + step) % MODES.length];
+            if (seen(candidate, shape, screenW, screenH) == candidate) return candidate;
+        }
+        return FIT;
+    }
+
+    /** The first mode in the list that draws the picture exactly as {@code mode} does here: the name to show for it. */
+    static int seen(int mode, float shape, int screenW, int screenH) {
+        for (int earlier : MODES) {
+            if (earlier == mode) return mode;
+            if (same(earlier, mode, shape, screenW, screenH)) return earlier;
+        }
+        return mode;
+    }
+
+    private static boolean same(int a, int b, float shape, int screenW, int screenH) {
+        if (shape <= 0) return false;
+        float widen = (screenW / (float) screenH) / shape;
+        // Panorama only bends a picture narrower than the screen; otherwise it is Fit.
+        boolean bendA = a == PANORAMA && widen > WORTH_BENDING, bendB = b == PANORAMA && widen > WORTH_BENDING;
+        if (bendA || bendB) return bendA && bendB;
+        int[] x = size(a == PANORAMA ? FIT : a, shape, screenW, screenH), y = size(b == PANORAMA ? FIT : b, shape, screenW, screenH);
+        return Math.abs(x[0] - y[0]) <= 2 && Math.abs(x[1] - y[1]) <= 2;
+    }
+
     // ------------------------------------------------------------------ panorama
 
     /**

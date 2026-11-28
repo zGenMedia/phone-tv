@@ -1,7 +1,7 @@
 {
-  "versionCode": 44,
-  "versionName": "0.20.0",
+  "versionCode": 45,
+  "versionName": "0.20.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "af804c68a4775e5fae8932464b03fa6a5c5513e8004679d04f0df41830bb8291",
-  "notes": "Eight picture modes, including Panorama for old 4:3 shows, playback speed, and player buttons that show what is chosen."
+  "sha256": "c681cb808ff7823bc577af7b5bfba1047f5a6db195ba86c9bde8f46d33fe4b32",
+  "notes": "Shows that opened without episodes are fixed, the Picture button steps with one press, Up closes More like this, and saved pictures have a size limit."
 }

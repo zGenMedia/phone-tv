@@ -251,6 +251,7 @@ public class HomeActivity extends Activity {
         prefs = new Prefs(this);
         ui = new Ui(this, prefs.scale());
         images = new ImageLoader(this);
+        ImageLoader.setLimit(this, prefs.pictureStorageMb());
         tvDevice = isTvDevice() || isTvInstance();
         if (tvDevice) prefs.setDefaultSizeIndex(2);
         applyLook();
