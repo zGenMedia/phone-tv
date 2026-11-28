@@ -44,6 +44,11 @@ final class Http {
         return request("POST", url, headers, 15_000, 0, json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
+    /** POST with a JSON body, for an answer that may be a while coming. */
+    static byte[] post(String url, Map<String, String> headers, String json, int timeoutMs) throws IOException {
+        return request("POST", url, headers, timeoutMs, 0, json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     private static byte[] request(String method, String url, Map<String, String> headers,
                                   int timeoutMs, int redirects) throws IOException {
         return request(method, url, headers, timeoutMs, redirects, null);
