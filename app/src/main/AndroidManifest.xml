@@ -125,12 +125,20 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="zgenmedia.com" android:pathPrefix="/tv" />
             </intent-filter>
-            <!-- Shows Phone TV in the apps row on Android TV, Google TV and Fire TV. -->
+        </activity-alias>
+
+        <!-- Phone TV in the apps row on Android TV, Google TV and Fire TV. Kept apart from the
+             Home entry above because Fire TV ignores a press on a Home app's icon. See OpenActivity. -->
+        <activity
+            android:name=".OpenActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+        </activity>
 
         <!-- Opt-in, off by default. See HomeKeeperService for what it does and its safety valves. -->
         <service

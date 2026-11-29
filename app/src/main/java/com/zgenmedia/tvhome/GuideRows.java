@@ -1,20 +1,16 @@
 package com.zgenmedia.tvhome;
 
 import android.app.AlertDialog;
-import android.content.Intent;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.format.DateFormat;
-import android.util.SparseBooleanArray;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ListView;
 import android.widget.TextView;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -29,14 +25,12 @@ import java.util.Locale;
  * The point is the same as Channels and Pick for me: fewer decisions. One row is the
  * viewer's favourite channels with what each is showing and how long is left; the other
  * is the films on, or about to start, across the channels they chose to look through.
- * Choosing one hands over to the IPTV app, which is where those channels actually play.
+ * Choosing a card leads to the title's own page, and from there to wherever it can be watched.
  */
 final class GuideRows {
-    /** TiviMate, the IPTV app these rows hand over to when it is installed. */
-    static final String TIVIMATE = "ar.tvplayer.tv";
     /** Films starting later than this aren't "what's on" yet. */
     private static final long AHEAD = 6 * Epg.HOUR;
-    private static final int FILMS = 20, LISTED = 300;
+    private static final int FILMS = 20, LISTED = 60;
 
     private final HomeActivity a;
     private final Ui ui;
@@ -193,7 +187,6 @@ final class GuideRows {
 
             a.focusKey(card, "tv:" + c.id);
             card.setOnClickListener(v -> tuneIn(c));
-            card.setOnLongClickListener(v -> { whatsOn(c); return true; });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
             lp.rightMargin = ui.dp(10);
             row.addView(card, lp);
@@ -276,56 +269,55 @@ final class GuideRows {
 
     // ------------------------------------------------------------ choosing something
 
-    private boolean hasTiviMate() { return a.hasApp(TIVIMATE); }
-
-    private void openTiviMate() {
-        AppRepository.App app = a.apps.byPackage(TIVIMATE);
-        Intent launch = app == null ? null : a.apps.launchIntent(app);
-        if (launch == null || !a.startSafely(launch)) a.toast(a.getString(R.string.service_wont_open, "TiviMate"));
-    }
-
-    /** A favourite channel: straight to TiviMate when it's here, since watching is the point; otherwise what's on and next. */
+    /**
+     * A favourite channel: what's on it now and next. The show that's on can be opened when
+     * the catalog knows it, which is where it can actually be watched from (an app that
+     * carries it, or the viewer's sources).
+     */
     private void tuneIn(Epg.Channel c) {
-        if (hasTiviMate()) {
-            // TiviMate can't be told which channel to open, so the viewer is told instead.
-            a.toast(a.getString(R.string.tv_find_channel, c.name));
-            openTiviMate();
-        } else {
-            whatsOn(c);
-        }
-    }
-
-    private void whatsOn(Epg.Channel c) {
         Epg.Guide g = guide;
         long now = System.currentTimeMillis();
+        final Epg.Show on = g == null ? null : g.on(c.id, now);
         StringBuilder lines = new StringBuilder();
-        Epg.Show s = g == null ? null : g.on(c.id, now);
+        Epg.Show s = on;
         for (int i = 0; s != null && i < 4; i++, s = g.after(s)) {
             if (lines.length() > 0) lines.append('\n');
             lines.append(DateFormat.getTimeFormat(a).format(new Date(s.start))).append("   ").append(s.title);
         }
         if (lines.length() == 0) lines.append(a.getString(R.string.tv_nothing_listed));
-        if (hasTiviMate()) {
-            a.showNotice(c.name, lines.toString(), new String[]{a.getString(R.string.tv_open_tivimate), a.getString(R.string.close)},
-                    new Runnable[]{this::openTiviMate, null});
-        } else {
+        if (on == null) {
             a.showNotice(c.name, lines.toString(), new String[]{a.getString(R.string.close)}, new Runnable[]{null});
+            return;
         }
+        a.showNotice(c.name, lines.toString(), new String[]{a.getString(R.string.tv_find_title, on.title), a.getString(R.string.close)},
+                new Runnable[]{() -> find(on), null});
+    }
+
+    /** Opens a programme's page in the catalog, looking its name up first if that hasn't been done. */
+    private void find(final Epg.Show s) {
+        if (s.imdb.startsWith("tt")) { a.showDetails(MediaItem.catalog(s.imdb, s.film ? "movie" : "series", s.title, s.year)); return; }
+        a.toast(a.getString(R.string.tv_looking_up, s.title));
+        work(() -> {
+            String id = "";
+            try {
+                id = WatchExtras.findByName(s.title, s.year, !s.film);
+                if (id.isEmpty()) id = WatchExtras.findByName(s.title, s.year, s.film); // filed the other way round
+            } catch (IOException | org.json.JSONException | RuntimeException unknown) { /* said below */ }
+            final String found = id;
+            a.main.post(() -> {
+                if (found.isEmpty()) { a.toast(a.getString(R.string.tv_not_in_catalog, s.title)); return; }
+                s.imdb = found;
+                a.showDetails(MediaItem.catalog(found, s.film ? "movie" : "series", s.title, s.year));
+            });
+        });
     }
 
     private void film(final Epg.Show s, Epg.Channel channel) {
+        if (s.imdb.startsWith("tt")) { find(s); return; }
         java.text.DateFormat clock = DateFormat.getTimeFormat(a);
         String body = (channel == null ? "" : channel.name + "\n") + clock.format(new Date(s.start)) + " – " + clock.format(new Date(s.end));
-        List<String> labels = new ArrayList<>();
-        List<Runnable> does = new ArrayList<>();
-        if (hasTiviMate()) { labels.add(a.getString(R.string.tv_open_tivimate)); does.add(this::openTiviMate); }
-        if (s.imdb.startsWith("tt")) {
-            labels.add(a.getString(R.string.channels_about_title));
-            does.add(() -> a.showDetails(MediaItem.catalog(s.imdb, "movie", s.title, s.year)));
-        }
-        labels.add(a.getString(R.string.close));
-        does.add(null);
-        a.showNotice(s.year.isEmpty() ? s.title : s.title + " (" + s.year + ")", body, labels.toArray(new String[0]), does.toArray(new Runnable[0]));
+        a.showNotice(s.year.isEmpty() ? s.title : s.title + " (" + s.year + ")", body,
+                new String[]{a.getString(R.string.tv_find_title, s.title), a.getString(R.string.close)}, new Runnable[]{() -> find(s), null});
     }
 
     // ------------------------------------------------------------ settings
@@ -347,7 +339,7 @@ final class GuideRows {
         box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         box.setText(a.prefs.epgUrl());
         a.keyboardOnSelect(box);
-        String help = a.getString(hasTiviMate() ? R.string.tv_guide_help_tivimate : R.string.tv_guide_help);
+        String help = a.getString(R.string.tv_guide_help);
         new AlertDialog.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(R.string.set_tv_guide_address)
                 .setView(a.dialogForm(a.dialogText(help), box))
@@ -404,60 +396,72 @@ final class GuideRows {
     }
 
     /**
-     * Picks the favourite channels: a box to type part of a name into and the matches under
-     * it, ticked or not. A guide can list thousands, so nothing is shown that wasn't asked
-     * for, beyond the ones already chosen.
+     * Picks the favourite channels. A guide can list thousands, so the list is whatever
+     * matches the words typed, shown as the viewer types; before anything is typed it is
+     * the channels already chosen and then the first of the rest. Each line is a plain
+     * row the remote can land on, ticked or not.
      */
     void pickChannels(final Runnable done) {
         final Epg.Guide g = guide;
         if (g == null) { a.toast(a.getString(R.string.tv_guide_not_read)); return; }
         final List<Epg.Channel> all = Epg.byName(g);
         final List<String> chosen = new ArrayList<>(a.prefs.epgFavourites());
-        final List<Epg.Channel> listed = new ArrayList<>();
-        final ListView list = new ListView(a);
-        list.setChoiceMode(ListView.CHOICE_MODE_MULTIPLE);
         final EditText find = new EditText(a);
         find.setHint(R.string.tv_find_hint);
         find.setSingleLine(true);
+        find.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         a.keyboardOnSelect(find);
+        final TextView count = a.dialogText("");
+        final LinearLayout rows = new LinearLayout(a);
+        rows.setOrientation(LinearLayout.VERTICAL);
 
-        final Runnable fill = () -> {
-            String typed = find.getText().toString().trim().toLowerCase(Locale.ROOT);
-            listed.clear();
+        final Runnable[] fill = new Runnable[1];
+        fill[0] = () -> {
+            String[] words = find.getText().toString().trim().toLowerCase(Locale.ROOT).split("\\s+");
+            List<Epg.Channel> listed = new ArrayList<>();
             for (Epg.Channel c : all) if (chosen.contains(c.id)) listed.add(c);
+            int matches = 0;
             for (Epg.Channel c : all) {
-                if (listed.size() >= LISTED) break;
-                boolean match = typed.isEmpty() ? Epg.inGroup(c, a.prefs.epgGroup()) : c.name.toLowerCase(Locale.ROOT).contains(typed);
-                if (match && !chosen.contains(c.id)) listed.add(c);
+                if (chosen.contains(c.id)) continue;
+                String name = c.name.toLowerCase(Locale.ROOT);
+                boolean match = true;
+                for (String w : words) match &= name.contains(w); // every word, in any order: "hbo east" finds "US: HBO HD (East)"
+                if (!match) continue;
+                matches++;
+                if (listed.size() < LISTED) listed.add(c);
             }
-            List<String> names = new ArrayList<>();
-            for (Epg.Channel c : listed) names.add(c.name);
-            list.setAdapter(new ArrayAdapter<>(a, android.R.layout.simple_list_item_multiple_choice, names));
-            for (int i = 0; i < listed.size(); i++) list.setItemChecked(i, chosen.contains(listed.get(i).id));
+            rows.removeAllViews();
+            for (final Epg.Channel c : listed) {
+                final boolean ticked = chosen.contains(c.id);
+                TextView row = ui.label((ticked ? "✓   " : "      ") + c.name, 15, ticked ? Ui.TEXT : Ui.MUTED, ticked ? Ui.BOLD : Ui.MEDIUM);
+                row.setPadding(ui.dp(12), ui.dp(11), ui.dp(12), ui.dp(11));
+                row.setMaxLines(1);
+                row.setEllipsize(TextUtils.TruncateAt.END);
+                row.setFocusable(true);
+                row.setClickable(true);
+                row.setBackground(ui.ripple(ui.round(0x00000000, 10)));
+                ui.focusRing(row, 10);
+                row.setOnClickListener(v -> {
+                    if (ticked) chosen.remove(c.id);
+                    else if (chosen.size() >= Epg.FAVOURITES) { a.toast(a.getString(R.string.tv_five_at_most, Epg.FAVOURITES)); return; }
+                    else chosen.add(c.id);
+                    fill[0].run();
+                });
+                rows.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            }
+            count.setText(a.getString(R.string.tv_pick_count, chosen.size(), Epg.FAVOURITES)
+                    + (matches > LISTED - chosen.size() ? "  ·  " + a.getString(R.string.tv_pick_more, matches) : ""));
         };
         find.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
-            @Override public void afterTextChanged(Editable s) { fill.run(); }
+            @Override public void afterTextChanged(Editable s) { fill[0].run(); }
         });
-        list.setOnItemClickListener((parent, view, position, id) -> {
-            String channel = listed.get(position).id;
-            SparseBooleanArray ticks = list.getCheckedItemPositions();
-            if (!ticks.get(position)) { chosen.remove(channel); return; }
-            if (chosen.size() >= Epg.FAVOURITES) {
-                list.setItemChecked(position, false);
-                a.toast(a.getString(R.string.tv_five_at_most, Epg.FAVOURITES));
-                return;
-            }
-            chosen.add(channel);
-        });
-        fill.run();
+        fill[0].run();
 
-        LinearLayout form = a.dialogForm(find);
-        form.addView(list, new LinearLayout.LayoutParams(-1, ui.dp(260)));
         new AlertDialog.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(a.getString(R.string.set_tv_channels_pick, Epg.FAVOURITES))
-                .setView(form)
+                .setView(a.dialogForm(find, count, rows))
                 .setPositiveButton(R.string.save, (d, w) -> {
                     a.prefs.setEpgFavourites(chosen);
                     read(false, null);

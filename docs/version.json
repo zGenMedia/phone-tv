@@ -1,7 +1,7 @@
 {
-  "versionCode": 52,
-  "versionName": "0.25.0",
+  "versionCode": 53,
+  "versionName": "0.25.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "ecb282775e13809adbd24482e3527336afbd60d5cec00f91745cadfd65923ddc",
-  "notes": "What's on from your own TV guide, a focus outline that glides between cards, and tabs that open as you move across them."
+  "sha256": "fd7b02cba4569ff28db325759691ccb8c4d6aba5ae5242531b77995af3009430",
+  "notes": "Fixes: Settings jumping to the top after a choice, the icon not opening on Fire TV, and the search when picking favourite channels."
 }

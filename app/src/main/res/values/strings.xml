@@ -618,9 +618,12 @@
     <string name="tv_left_then">%1$s  ·  Next: %2$s</string>
     <string name="tv_ended">Ended</string>
     <string name="tv_nothing_listed">Nothing listed</string>
-    <string name="tv_open_tivimate">Open TiviMate</string>
-    <string name="tv_find_channel">Opening TiviMate. Look for %1$s.</string>
-    <string name="tv_find_hint">Type part of a channel\'s name</string>
+    <string name="tv_find_hint">Search channels: type part of a name</string>
+    <string name="tv_find_title">Find %1$s</string>
+    <string name="tv_looking_up">Looking for %1$s…</string>
+    <string name="tv_not_in_catalog">%1$s isn\'t in the catalog</string>
+    <string name="tv_pick_count">%1$d of %2$d chosen</string>
+    <string name="tv_pick_more">%1$d match; keep typing to narrow it down</string>
     <string name="tv_five_at_most">%1$d channels at most. Untick one first.</string>
     <string name="tv_group_us">Major US channels</string>
     <string name="tv_group_all">Every channel in my guide</string>
@@ -635,10 +638,9 @@
     <string name="tv_guide_failed">Couldn\'t read that guide</string>
     <string name="tv_guide_address_hint">https://…/guide.xml</string>
     <string name="tv_guide_help">Paste the address of an XMLTV guide: the same one you would give an IPTV app. Leave it empty to turn this off.</string>
-    <string name="tv_guide_help_tivimate">TiviMate keeps its guide to itself, so paste the same guide address you gave it (in TiviMate: Settings › TV guide › Sources). Leave it empty to turn this off.</string>
     <string name="set_group_tv_guide">TV guide</string>
     <string name="set_tv_guide_address">Guide address (XMLTV)</string>
-    <string name="set_tv_guide_address_hint">Adds two rows to For you: what\'s on your favourite channels, and the films on TV now and next.</string>
+    <string name="set_tv_guide_address_hint">Adds what\'s on your favourite channels and the films on TV to For you, and puts real schedules on Channels.</string>
     <string name="set_tv_group">Look for films on</string>
     <string name="set_tv_group_hint">The channels searched for the Films on TV row.</string>
     <string name="set_tv_channels">My channels</string>

@@ -57,6 +57,8 @@ final class SettingsScreen implements Overlay {
     private boolean redrawing;   // focus hops around while views are swapped; ignore it
     private View rail;           // sideways only: the section list
     private ScrollView paneScroll;
+    /** Where the page was scrolled to before it was redrawn; put back once the new rows are laid out. Below zero: leave it. */
+    private int keepAt = -1;
     private LinearLayout pane;
 
     SettingsScreen(HomeActivity activity) { this(activity, LOOK); }
@@ -115,6 +117,8 @@ final class SettingsScreen implements Overlay {
 
     private void build() {
         redrawing = true;
+        // A rebuild (a new colour, a new size) replaces the page; it should come back where it was.
+        if (paneScroll != null) keepAt = paneScroll.getScrollY();
         root.removeAllViews();
         root.setBackgroundColor(Ui.BG);
         tabs.clear();
@@ -234,7 +238,7 @@ final class SettingsScreen implements Overlay {
         section = index;
         lastUsed = null;
         styleTabs();
-        paneScroll.scrollTo(0, 0);
+        keepAt = 0; // a different section starts at its top
         fillPane();
     }
 
@@ -265,6 +269,12 @@ final class SettingsScreen implements Overlay {
         View focused = a.focused();
         boolean hadFocus = focused != null && HomeActivity.isInside(focused, root);
         boolean inTabs = hadFocus && tabs.contains(focused);
+        // Emptying the page drops it to the top; remember where it was, so a choice made
+        // half-way down doesn't send the viewer back up to find their place.
+        if (keepAt < 0) keepAt = paneScroll.getScrollY();
+        final int back = keepAt;
+        keepAt = -1;
+        paneScroll.post(() -> paneScroll.scrollTo(0, back));
         pane.removeAllViews();
         controls.clear();
 
@@ -397,21 +407,6 @@ final class SettingsScreen implements Overlay {
                     () -> a.arrangeRow(key, () -> apply(HOME_SCREEN)));
         }
 
-        // The viewer's own TV guide, for the two "what's on" rows.
-        LinearLayout tv = group(R.string.set_group_tv_guide);
-        action(tv, "guideAddress", a.getString(R.string.set_tv_guide_address), a.getString(R.string.set_tv_guide_address_hint),
-                a.guide.status(), () -> a.guide.editAddress(() -> apply(HOME_SCREEN)));
-        if (a.guide.ready()) {
-            final List<String> groups = a.guide.groups();
-            String[] names = new String[groups.size()];
-            for (int i = 0; i < names.length; i++) names[i] = a.guide.groupName(groups.get(i));
-            choice(tv, "guideGroup", R.string.set_tv_group, R.string.set_tv_group_hint, names, Math.max(0, groups.indexOf(prefs.epgGroup())),
-                    i -> { a.guide.setGroup(groups.get(i)); apply(HOME_SCREEN); });
-            action(tv, "guideChannels", a.getString(R.string.set_tv_channels), a.getString(R.string.set_tv_channels_hint, Epg.FAVOURITES),
-                    a.getString(R.string.set_tv_channels_count, prefs.epgFavourites().size(), Epg.FAVOURITES), () -> a.guide.pickChannels(() -> apply(HOME_SCREEN)));
-            action(tv, "guideUpdate", a.getString(R.string.set_tv_update), null, null, () -> a.guide.updateNow(() -> apply(HOME_SCREEN)));
-        }
-
         int hidden = prefs.hiddenApps().size();
         if (hidden > 0) {
             LinearLayout appsGroup = group(R.string.set_group_apps);
@@ -525,6 +520,21 @@ final class SettingsScreen implements Overlay {
             action(plexGroup, "plexOff", a.getString(R.string.set_plex_disconnect), null, server, () -> { a.disconnectPlex(); apply(PANE); });
         } else {
             action(plexGroup, "plexOn", a.getString(R.string.settings_plex_connect), a.getString(R.string.set_plex_hint), null, a::linkPlex);
+        }
+
+        // The viewer's own TV guide: it feeds the "what's on" rows and puts real schedules on Channels.
+        LinearLayout tv = group(R.string.set_group_tv_guide);
+        action(tv, "guideAddress", a.getString(R.string.set_tv_guide_address), a.getString(R.string.set_tv_guide_address_hint),
+                a.guide.status(), () -> a.guide.editAddress(() -> apply(HOME_SCREEN)));
+        if (a.guide.ready()) {
+            final List<String> groups = a.guide.groups();
+            String[] names = new String[groups.size()];
+            for (int i = 0; i < names.length; i++) names[i] = a.guide.groupName(groups.get(i));
+            choice(tv, "guideGroup", R.string.set_tv_group, R.string.set_tv_group_hint, names, Math.max(0, groups.indexOf(prefs.epgGroup())),
+                    i -> { a.guide.setGroup(groups.get(i)); apply(HOME_SCREEN); });
+            action(tv, "guideChannels", a.getString(R.string.set_tv_channels), a.getString(R.string.set_tv_channels_hint, Epg.FAVOURITES),
+                    a.getString(R.string.set_tv_channels_count, prefs.epgFavourites().size(), Epg.FAVOURITES), () -> a.guide.pickChannels(() -> apply(HOME_SCREEN)));
+            action(tv, "guideUpdate", a.getString(R.string.set_tv_update), null, null, () -> a.guide.updateNow(() -> apply(HOME_SCREEN)));
         }
 
         LinearLayout lists = group(R.string.set_group_lists);
