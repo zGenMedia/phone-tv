@@ -579,6 +579,21 @@ final class SettingsScreen implements Overlay {
         action(setup, "setupSave", a.getString(R.string.set_setup_save), a.getString(R.string.set_setup_save_hint), null, a::saveSetup);
         action(setup, "setupRestore", a.getString(R.string.set_setup_restore), a.getString(R.string.set_setup_restore_hint), null, a::restoreSetup);
 
+        // One home, several Phone TVs: keep them the same.
+        LinearLayout home = group(R.string.set_group_household);
+        toggle(home, "household", R.string.set_household, R.string.set_household_hint, a.household.on(),
+                () -> { if (a.household.on()) a.household.leave(); else a.household.start(); apply(PANE); });
+        if (a.household.on()) {
+            choice(home, "householdRule", R.string.set_household_rule, R.string.set_household_rule_hint,
+                    names(R.string.household_newest, R.string.household_mine, R.string.household_theirs), a.household.rule(),
+                    i -> { a.household.setRule(i); apply(PANE); });
+            long last = a.household.lastSwap();
+            String when = last == 0 ? a.getString(R.string.household_never)
+                    : android.text.format.DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString();
+            action(home, "householdNow", a.getString(R.string.set_household_now), a.getString(R.string.set_household_now_hint), when,
+                    () -> { a.household.swapWithAll(); a.toast(a.getString(R.string.household_swapping)); });
+        }
+
         LinearLayout storage = group(R.string.set_group_storage);
         int size = 2;
         String[] sizes = new String[ImageLoader.SIZES_MB.length];

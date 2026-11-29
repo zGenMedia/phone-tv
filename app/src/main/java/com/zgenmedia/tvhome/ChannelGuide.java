@@ -185,7 +185,7 @@ final class ChannelGuide {
             String times = a.getString(R.string.channels_when, clock(s.start), clock(s.end),
                     a.getResources().getQuantityString(R.plurals.channels_left, (int) left, (int) left));
             // A real premiere at its true time is worth pointing out.
-            when.setText(s.real ? a.getString(R.string.channels_real, times) : times);
+            when.setText(s.listed ? a.getString(R.string.channels_listed, times) : s.real ? a.getString(R.string.channels_real, times) : times);
             when.setTextColor(s.real ? Ui.ACCENT : Ui.TEXT_DIM);
             track.setVisibility(View.VISIBLE);
             int w = track.getWidth() > 0 ? track.getWidth() : ui.dp(160);
@@ -269,6 +269,7 @@ final class ChannelGuide {
                     }
                 });
             }
+            followOwnGuide();
             for (final Channels.Channel c : todo) {
                 if (c.titles != null || c.error != null) continue;
                 List<MediaItem> got = null;
@@ -297,6 +298,42 @@ final class ChannelGuide {
             }
             a.main.post(() -> loading = false);
         }, "phonetv-channels").start();
+    }
+
+    /**
+     * With the viewer's own TV guide on hand, a network channel shows what that network
+     * really has on, in place of the day's premieres alone. Runs beside the line-up
+     * loading, since matching a guide's programme names to the catalog takes a while the
+     * first time. The first time it applies, it says once what it can and can't do.
+     */
+    private void followOwnGuide() {
+        if (!a.guide.configured()) return;
+        final List<Channels.Channel> networks = new ArrayList<>();
+        for (Channels.Channel c : channels) if (c.group == Channels.NETWORKS) networks.add(c);
+        new Thread(() -> {
+            Epg.Guide g = Epg.saved(a);
+            if (g == null) return;
+            int[] budget = {80}; // new names looked up per visit; the rest wait for the next
+            boolean any = false;
+            for (final Channels.Channel c : networks) {
+                List<TvGuide.Airing> listed = Epg.airings(a, g, c.name, budget);
+                for (int i = 0; listed.isEmpty() && i < c.guideNames.length; i++) listed = Epg.airings(a, g, c.guideNames[i], budget);
+                if (listed.isEmpty()) continue;
+                any = true;
+                final List<TvGuide.Airing> on = listed;
+                a.main.post(() -> {
+                    c.aired = on;
+                    Runnable row = rows.get(c.key());
+                    if (row != null) row.run();
+                });
+            }
+            if (any && !a.prefs.guideNoticeSeen()) a.main.post(() -> {
+                if (a.prefs.guideNoticeSeen()) return;
+                a.prefs.setGuideNoticeSeen();
+                a.showNotice(a.getString(R.string.channels_guide_title), a.getString(R.string.channels_guide_body),
+                        new String[]{a.getString(R.string.close)}, new Runnable[]{null});
+            });
+        }, "phonetv-channels-guide").start();
     }
 
     private void ready(Channels.Channel c, List<MediaItem> titles, String err) {

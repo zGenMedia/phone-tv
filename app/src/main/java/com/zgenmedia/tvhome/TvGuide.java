@@ -35,6 +35,10 @@ final class TvGuide {
     static final class Airing {
         String imdb, title, episodeId;
         long start, end;
+        /** A film rather than an episode; only the viewer's own guide lists those. */
+        boolean film;
+        /** From the viewer's own guide (what the network really has on), not a premiere from the public schedule. */
+        boolean listed;
     }
 
     private static final long MINUTE = 60_000L;

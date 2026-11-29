@@ -35,6 +35,9 @@ final class Prefs {
 
     Prefs(Context context) { sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE); }
 
+    /** The store itself, for the one thing that needs to watch it change (HouseholdSync). */
+    SharedPreferences store() { return sp; }
+
     // --- display ---
     private int defaultSize = 1;
     /** TVs are read from across the room, so they start one size up unless the user picked a size. */
@@ -175,6 +178,10 @@ final class Prefs {
         return out;
     }
     void setEpgFavourites(List<String> ids) { sp.edit().putString("epgFavourites", android.text.TextUtils.join("\n", ids)).apply(); }
+
+    /** The once-only note that Channels now follows the viewer's guide, and how far that goes. */
+    boolean guideNoticeSeen() { return sp.getBoolean("guideNoticeSeen", false); }
+    void setGuideNoticeSeen() { sp.edit().putBoolean("guideNoticeSeen", true).apply(); }
 
     /** Moving along the top menu opens each tab as it is reached, without pressing OK. */
     boolean tabsFollowFocus() { return sp.getBoolean("tabsFollowFocus", true); }

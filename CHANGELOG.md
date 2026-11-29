@@ -3,6 +3,28 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.26.0 — 2026-11-29
+
+### Added
+- **Household: keep your devices the same.** Settings › System › Household
+  shares your library, history, Continue watching, add-ons, TV guide and
+  look between the Phone TVs in your home. Turn it on, send your setup to
+  the other device the usual way, and from then on they swap every few
+  minutes while both are open, over your own network and sealed with a key
+  only your devices hold. No account and no server.
+  - Libraries, history and positions are added together; nothing is removed.
+  - An add-on from another device is installed if it is new. One you
+    already have keeps its own on or off state.
+  - Where two devices have a setting set differently (a colour, say), you
+    choose the rule: the newest change wins, this device keeps its own, or
+    the other device wins.
+  - Things that belong to one device stay there: screen orientation and
+    size, hidden and pinned apps, storage, and every sign-in.
+- **Channels follow your TV guide.** With a guide added, the network
+  channels show what each network really has on, marked "From your guide".
+  Only films and series the catalog recognises can be shown; the rest of the
+  day is filled from Phone TV's own line-up. A note says so the first time.
+
 ## 0.25.1 — 2026-11-29
 
 ### Fixed
