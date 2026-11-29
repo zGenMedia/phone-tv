@@ -876,7 +876,8 @@ public class HomeActivity extends Activity {
                 .put("profiles", others)
                 // Only the names of what was signed in, so the other device can say what to sign in to again.
                 .put("signIns", new JSONArray().put(plex.isLinked() ? "Plex" : "").put(trakt.signedIn() ? "Trakt" : ""))
-                .put("addons", Addons.of(this).exportList()).toString();
+                .put("addons", Addons.of(this).exportList())
+                .put("addonsOff", Addons.of(this).exportOff()).toString();
     }
 
     private void writeSetup(Uri to) {
@@ -1008,22 +1009,49 @@ public class HomeActivity extends Activity {
      */
     void mergeFromHousehold(JSONObject theirs, JSONObject settings) {
         boolean changed = settings.length() > 0;
+        String historyBefore = library.export();
         String guideBefore = prefs.epgUrl() + "|" + prefs.epgGroup() + "|" + prefs.epgFavourites();
         try {
             String positionsBefore = Progress.of(this).export();
             if (changed) prefs.importSettings(settings);
             changed |= mergeData(theirs) > 0;
             changed |= !positionsBefore.equals(Progress.of(this).export());
+            changed |= !historyBefore.equals(library.export()); // history counts too, though it adds nothing "new"
         } catch (JSONException | RuntimeException garbled) {
             return;
         }
         adoptAddons(theirs.optJSONArray("addons"));
+        changed |= followAddonSwitches(theirs);
         if (!changed) return;
         if (settings.length() > 0) { Ui.applyTheme(prefs); applyLook(); }
         libraryChanged(false);
         renderPreservingScroll();
         for (Overlay page : pages) page.rebuild();
         if (!guideBefore.equals(prefs.epgUrl() + "|" + prefs.epgGroup() + "|" + prefs.epgFavourites())) guide.changedElsewhere();
+    }
+
+    /**
+     * An add-on that is on both devices keeps whatever this device has it set to, on or off.
+     * The one exception is a device told that the other device wins: there, each shared
+     * add-on is switched to match the other device.
+     *
+     * @return true if a switch was changed
+     */
+    private boolean followAddonSwitches(JSONObject theirs) {
+        if (household.rule() != HouseholdSync.THEIRS) return false;
+        JSONArray has = theirs.optJSONArray("addons"), off = theirs.optJSONArray("addonsOff");
+        if (has == null || off == null) return false; // an older version on the other device: nothing said about switches
+        Set<String> theirsAll = new HashSet<>(), theirsOff = new HashSet<>();
+        for (int i = 0; i < has.length(); i++) theirsAll.add(has.optString(i));
+        for (int i = 0; i < off.length(); i++) theirsOff.add(off.optString(i));
+        boolean changed = false;
+        for (Addons.Addon a : Addons.of(this).all()) {
+            String link = a.base + "/manifest.json";
+            if (!theirsAll.contains(link) || a.enabled == !theirsOff.contains(link)) continue;
+            Addons.of(this).setEnabled(a, !theirsOff.contains(link));
+            changed = true;
+        }
+        return changed;
     }
 
     /**
@@ -4002,6 +4030,7 @@ public class HomeActivity extends Activity {
      * underneath catches up. Only saved titles appear on For you, so only they redraw it.
      */
     void libraryChanged(boolean savedTitles) {
+        if (household != null) household.changedHere();
         if (tab == TAB_LIBRARY || (savedTitles && tab == TAB_FOR_YOU && prefs.rowShown(ROW_LIBRARY))) renderPreservingScroll();
     }
 

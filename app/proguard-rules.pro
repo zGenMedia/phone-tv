@@ -10,3 +10,8 @@
 
 # The torrent engine's native half calls back into these by name.
 -keep class org.libtorrent4j.** { *; }
+
+# The software picture decoder is called from native code by name.
+-keep class io.github.anilbeesetti.nextlib.media3ext.ffdecoder.** { *; }
+-keep class androidx.media3.decoder.VideoDecoderOutputBuffer { *; }
+-dontwarn io.github.anilbeesetti.nextlib.**

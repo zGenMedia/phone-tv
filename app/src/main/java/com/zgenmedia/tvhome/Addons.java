@@ -195,7 +195,7 @@ final class Addons {
     List<Stream> streams(String type, String id) {
         final List<Stream> all = new ArrayList<>();
         final java.util.concurrent.CountDownLatch finished = new java.util.concurrent.CountDownLatch(1);
-        streams(type, id, (soFar, done) -> {
+        streams(type, id, (soFar, done, waiting) -> {
             if (!done) return;
             synchronized (all) { all.addAll(soFar); }
             finished.countDown();
@@ -208,10 +208,11 @@ final class Addons {
     /** Told as sources come in. Called on worker threads, once per add-on that answers. */
     interface Arrivals {
         /**
-         * @param soFar everything found up to now, add-ons in the viewer's order
-         * @param done  every add-on has answered or given up
+         * @param soFar   everything found up to now, add-ons in the viewer's order
+         * @param done    every add-on has answered or given up
+         * @param waiting the names of the add-ons still to answer
          */
-        void more(List<Stream> soFar, boolean done);
+        void more(List<Stream> soFar, boolean done, java.util.Set<String> waiting);
     }
 
     /** Answers kept for a few minutes, so going back to a title and in again doesn't ask the add-ons twice. */
@@ -230,14 +231,14 @@ final class Addons {
             Long at = rememberedAt.get(key);
             if (at != null && System.currentTimeMillis() - at < REMEMBER_MS) {
                 final List<Stream> again = new ArrayList<>(remembered.get(key));
-                new Thread(() -> arrivals.more(again, true), "phonetv-streams").start();
+                new Thread(() -> arrivals.more(again, true, new java.util.HashSet<String>()), "phonetv-streams").start();
                 return;
             }
         }
         final List<Addon> asked = new ArrayList<>();
         for (Addon a : installed) if (a.serves("stream", type, id)) asked.add(a);
         if (asked.isEmpty()) {
-            new Thread(() -> arrivals.more(new ArrayList<Stream>(), true), "phonetv-streams").start();
+            new Thread(() -> arrivals.more(new ArrayList<Stream>(), true, new java.util.HashSet<String>()), "phonetv-streams").start();
             return;
         }
         final List<List<Stream>> answers = new ArrayList<>();
@@ -253,17 +254,20 @@ final class Addons {
                     if (arr != null) for (int k = 0; k < arr.length(); k++) mine.add(stream(arr.getJSONObject(k), a.name));
                 } catch (IOException | JSONException | RuntimeException nothing) { /* this add-on had nothing or failed */ }
                 List<Stream> soFar = new ArrayList<>();
+                java.util.Set<String> still = new java.util.HashSet<>();
                 boolean done;
                 synchronized (answers) {
                     answers.set(slot, mine);
                     done = --waiting[0] == 0;
-                    for (List<Stream> each : answers) if (each != null) soFar.addAll(each);
+                    for (int n = 0; n < answers.size(); n++) {
+                        if (answers.get(n) != null) soFar.addAll(answers.get(n)); else still.add(asked.get(n).name);
+                    }
                 }
                 if (done) synchronized (remembered) {
                     remembered.put(key, new ArrayList<>(soFar));
                     rememberedAt.put(key, System.currentTimeMillis());
                 }
-                arrivals.more(soFar, done);
+                arrivals.more(soFar, done, still);
             }, "phonetv-streams").start();
         }
     }
@@ -371,6 +375,20 @@ final class Addons {
     JSONArray exportList() {
         JSONArray arr = new JSONArray();
         for (Addon a : installed) arr.put(a.base + "/manifest.json");
+        return arr;
+    }
+
+    /** The add-ons that find sources and are switched on: the ones there is an order to choose among. */
+    List<Addon> streamers() {
+        List<Addon> out = new ArrayList<>();
+        for (Addon a : installed) if (a.enabled && a.resources.contains("stream")) out.add(a);
+        return out;
+    }
+
+    /** The addresses of the add-ons that are switched off here, for a device that has been told to follow this one. */
+    JSONArray exportOff() {
+        JSONArray arr = new JSONArray();
+        for (Addon a : installed) if (!a.enabled) arr.put(a.base + "/manifest.json");
         return arr;
     }
 

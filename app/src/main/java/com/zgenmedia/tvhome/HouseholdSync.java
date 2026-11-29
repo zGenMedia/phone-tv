@@ -53,7 +53,10 @@ final class HouseholdSync {
     private static final String HELLO = "PHONETV-HOME 1";
     static final int PORT = 41501;
     private static final int MAX_BYTES = 8 * 1024 * 1024;
-    private static final long EVERY_MS = 3 * 60_000L;
+    /** How often a device calls round. A device behind an emulator's own network can't be called, only call, so this is also how stale it can get. */
+    private static final long EVERY_MS = 60_000L;
+    /** After something changes here, how long to let more changes gather before telling the others. */
+    private static final long SOON_MS = 5_000L;
 
     /**
      * The settings that belong to the household rather than to one device. Left out on
@@ -67,7 +70,7 @@ final class HouseholdSync {
             "tabsFollowFocus", "saverMinutes", "saverStyle",
             "autoPlayFirst", "preferredQuality", "audioLang", "subLang", "subSize", "skipButton", "openingCard", "endCard",
             "servicesFirst", "channelsJoinLive", "pictureByTitle",
-            "epgUrl", "epgGroup", "epgFavourites", "traktLists", "traktUser");
+            "firstAddon", "epgUrl", "epgGroup", "epgFavourites", "traktLists", "traktUser");
 
     /** What the home screen does with a setup that has arrived. */
     interface Host {
@@ -163,7 +166,10 @@ final class HouseholdSync {
     }
 
     private void remember(String address) {
-        if (address == null || address.isEmpty() || address.equals(SetupTransfer.localAddress())) return;
+        String self = String.valueOf(SetupTransfer.localAddress());
+        if (address == null || address.isEmpty() || address.equals("null") || address.equals(self) || address.startsWith(self + ":")) return;
+        // An emulator's inside address: every emulator has the same one and none can be reached at it.
+        if (address.startsWith("10.0.2.15") || address.startsWith("10.0.2.16") || address.startsWith("127.")) return;
         Set<String> all = peers();
         if (all.add(address)) sp.edit().putString("peers", android.text.TextUtils.join(",", all)).apply();
     }
@@ -344,13 +350,31 @@ final class HouseholdSync {
         JSONObject o = new JSONObject(host.setup());
         JSONObject changed = new JSONObject();
         for (String key : sp.getAll().keySet()) if (key.startsWith("at:")) changed.put(key.substring(3), sp.getLong(key, 0));
-        return o.put("changedAt", changed).toString();
+        // Who else this device knows, so that a newcomer introduced to one member soon knows them all.
+        org.json.JSONArray known = new org.json.JSONArray(peers());
+        if (listening > 0) known.put(SetupTransfer.localAddress() + (listening == PORT ? "" : ":" + listening));
+        return o.put("changedAt", changed).put("members", known).toString();
+    }
+
+    private final Runnable soon = this::swapWithAll;
+
+    /**
+     * Something was saved, watched or removed on this device. The others hear of it within
+     * a few seconds rather than at the next round. Ignored while another device's changes
+     * are being written in, which are not this device's news to pass on.
+     */
+    void changedHere() {
+        if (!on() || applying) return;
+        main.removeCallbacks(soon);
+        main.postDelayed(soon, SOON_MS);
     }
 
     /** Works out which of the other device's settings should change this one's, then hands the lot to the home screen. */
     private void take(String text) throws JSONException {
         final JSONObject theirs = new JSONObject(text);
         if (theirs.optInt("phoneTvSetup") != 1) return;
+        org.json.JSONArray members = theirs.optJSONArray("members");
+        for (int i = 0; members != null && i < members.length() && i < 16; i++) remember(members.optString(i));
         final JSONObject wanted = settingsToTake(theirs.optJSONObject("settings"), theirs.optJSONObject("changedAt"));
         main.post(() -> {
             applying = true;

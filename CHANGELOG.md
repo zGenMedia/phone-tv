@@ -3,6 +3,47 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.27.0 — 2026-11-29
+
+### Added
+- **A source that fails gives way to the next one**, without going back to
+  the sources page. Every other source found for the title rides into the
+  player behind the one that starts, whether it started by itself or was
+  picked by hand. They are held in memory only, and dropped a minute after
+  the picture appears.
+- **A "film" under five minutes is treated as a failed source** when there
+  is another to try: it is almost always a host's placeholder clip.
+- **Add-on to try first** (Settings › Sources › Player). When a title plays
+  by itself, the chosen add-on's sources are tried before the others, even
+  if it answers more slowly; the others come in only if it has nothing or
+  fails. Preferred quality is picked within it first. Automatic until
+  chosen, and unavailable with fewer than two add-ons that find sources.
+- **A software picture decoder.** Formats the device has no chip for (HEVC
+  and AV1 on older sticks, MPEG-2, VC-1, 10-bit H.264) are decoded in
+  software after the device's own decoders have declined them. The download
+  grows to carry it.
+- **Subtitle timing** in the player: move subtitles earlier or later, up to
+  ten seconds. Kept for the show while the app is open.
+- **Sleep timer** in the player: 15 minutes to 2 hours, or when this one
+  ends. It carries on counting into the next episode.
+- **Match the screen to the film** (off by default): runs a TV at the
+  film's frame rate, where the TV offers it.
+- **Tunnelled playback** (TVs, off by default).
+- **This device** in Settings › System: the device's own settings, and on
+  televisions a list of HDMI and other inputs.
+
+### Changed
+- **Household: add-on switches.** An add-on installed on both devices keeps
+  its own on/off setting on each, unless the device is set to "the other
+  device wins", in which case it follows the other device.
+- **Household keeps up faster.** Devices call round every minute, and
+  within a few seconds of something being saved, watched or removed.
+  A device learns the rest of the household from any one member. This is
+  what a device behind an emulator's network relies on: it cannot be
+  called, only call.
+- A change that only touches history or Continue watching now redraws the
+  home screen when it arrives from another device.
+
 ## 0.26.1 — 2026-11-29
 
 ### Fixed

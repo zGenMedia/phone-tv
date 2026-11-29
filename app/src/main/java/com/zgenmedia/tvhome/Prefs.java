@@ -191,6 +191,10 @@ final class Prefs {
     boolean floatingOutline() { return sp.getBoolean("floatingOutline", true); }
     void setFloatingOutline(boolean on) { sp.edit().putBoolean("floatingOutline", on).apply(); }
 
+    /** The add-on whose sources are tried first, by name; empty leaves it to Phone TV. */
+    String firstAddon() { return sp.getString("firstAddon", ""); }
+    void setFirstAddon(String name) { sp.edit().putString("firstAddon", name).apply(); }
+
     /** A title that's on one of the viewer's streaming apps is offered there first. */
     boolean servicesFirst() { return sp.getBoolean("servicesFirst", true); }
     void setServicesFirst(boolean on) { sp.edit().putBoolean("servicesFirst", on).apply(); }
@@ -203,6 +207,14 @@ final class Prefs {
     static final int FAST_AUTO = 0, FAST_ALWAYS = 1, FAST_OFF = 2;
     static final int[] CONNECTIONS = {2, 4, 6, 8};
     /** Automatic: only when a stream keeps stopping to load. */
+    /** Run the screen at the film's frame rate, where the screen can. Off until asked for: a TV blanks for a moment as it switches. */
+    boolean matchFrameRate() { return sp.getBoolean("matchFrameRate", false); }
+    void setMatchFrameRate(boolean on) { sp.edit().putBoolean("matchFrameRate", on).apply(); }
+
+    /** Hand sound and picture to the TV's own pipeline. Smoother on some sets, broken on others, so off until asked for. */
+    boolean tunneling() { return sp.getBoolean("tunneling", false); }
+    void setTunneling(boolean on) { sp.edit().putBoolean("tunneling", on).apply(); }
+
     int fastBuffering() { return sp.getInt("fastBuffering", FAST_AUTO); }
     void setFastBuffering(int mode) { sp.edit().putInt("fastBuffering", mode).apply(); }
     int bufferConnections() { return sp.getInt("bufferConnections", 4); }

@@ -453,6 +453,7 @@ final class SettingsScreen implements Overlay {
         LinearLayout here = group(R.string.set_group_player);
         toggle(here, "autoPlay", R.string.set_autoplay, R.string.set_autoplay_hint, prefs.autoPlayFirst(),
                 () -> { prefs.setAutoPlayFirst(!prefs.autoPlayFirst()); apply(PANE); });
+        firstAddonRow(here);
         int wanted = 0;
         for (int i = 0; i < Prefs.QUALITIES.length; i++) if (Prefs.QUALITIES[i] == prefs.preferredQuality()) wanted = i;
         choice(here, "quality", R.string.set_quality, R.string.set_quality_hint,
@@ -466,6 +467,12 @@ final class SettingsScreen implements Overlay {
                 () -> { prefs.setEndCard(!prefs.endCard()); apply(PANE); });
         toggle(here, "playbackDetails", R.string.set_playback_details, R.string.set_playback_details_hint, prefs.playbackDetails(),
                 () -> { prefs.setPlaybackDetails(!prefs.playbackDetails()); apply(PANE); });
+        toggle(here, "matchFrameRate", R.string.set_match_rate, R.string.set_match_rate_hint, prefs.matchFrameRate(),
+                () -> { prefs.setMatchFrameRate(!prefs.matchFrameRate()); apply(PANE); });
+        if (a.tvDevice) {
+            toggle(here, "tunneling", R.string.set_tunneling, R.string.set_tunneling_hint, prefs.tunneling(),
+                    () -> { prefs.setTunneling(!prefs.tunneling()); apply(PANE); });
+        }
         choice(here, "fastBuffering", R.string.set_fast_buffering, R.string.set_fast_buffering_hint,
                 names(R.string.fast_auto, R.string.fast_always, R.string.fast_off),
                 prefs.fastBuffering(), i -> { prefs.setFastBuffering(i); apply(PANE); });
@@ -570,6 +577,19 @@ final class SettingsScreen implements Overlay {
             action(homeGroup, "home", a.getString(R.string.settings_home), a.getString(R.string.set_home_app_hint),
                     a.isDefaultHome() ? a.getString(R.string.on) : null,
                     () -> { if (!a.startSafely(new Intent(Settings.ACTION_HOME_SETTINGS))) a.startSafely(new Intent(Settings.ACTION_SETTINGS)); });
+        }
+
+        LinearLayout device = group(R.string.set_group_device);
+        action(device, "deviceSettings", a.getString(R.string.set_device_settings), a.getString(R.string.set_device_settings_hint), null,
+                () -> { if (!a.startSafely(new Intent(Settings.ACTION_SETTINGS))) a.toast(a.getString(R.string.keeper_no_settings)); });
+        java.util.List<TvInputs.Input> inputs = TvInputs.on(a);
+        if (!inputs.isEmpty()) {
+            action(device, "tvInputs", a.getString(R.string.set_inputs), a.getString(R.string.set_inputs_hint), String.valueOf(inputs.size()), () -> {
+                String[] names = new String[inputs.size()];
+                for (int i = 0; i < names.length; i++) names[i] = inputs.get(i).name;
+                new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.set_inputs)
+                        .setItems(names, (d, which) -> a.startSafely(inputs.get(which).open)).show();
+            });
         }
 
         LinearLayout setup = group(R.string.set_group_setup);
@@ -736,6 +756,36 @@ final class SettingsScreen implements Overlay {
             boolean on = i == selected;
             TextView chip = chip(options[i], on ? Ui.ACCENT : 0x1FFFFFFF, on ? Ui.ON_ACCENT : Ui.TEXT);
             addChip(chips, chip, key + ":" + i, on, () -> pick.accept(index));
+        }
+    }
+
+    /**
+     * Which add-on's sources are tried first. There is only something to choose with two or
+     * more add-ons that find sources; with fewer the row is shown greyed, so the setting is
+     * known to exist, and says what it is waiting for.
+     */
+    private void firstAddonRow(LinearLayout group) {
+        final List<Addons.Addon> streamers = Addons.of(a).streamers();
+        boolean choosable = streamers.size() >= 2;
+        LinearLayout chips = chipRow(group, a.getString(R.string.set_first_addon),
+                a.getString(choosable ? R.string.set_first_addon_hint : R.string.set_first_addon_none));
+        String chosen = choosable ? prefs.firstAddon() : "";
+        boolean known = false;
+        for (Addons.Addon each : streamers) known |= each.name.equals(chosen);
+        if (!known) chosen = ""; // the add-on it named has gone: back to automatic
+        TextView auto = chip(a.getString(R.string.set_first_addon_auto), chosen.isEmpty() ? Ui.ACCENT : 0x1FFFFFFF, chosen.isEmpty() ? Ui.ON_ACCENT : Ui.TEXT);
+        if (!choosable) {
+            auto.setFocusable(false);
+            chips.addView(auto);
+            ((View) chips.getParent().getParent()).setAlpha(0.45f);
+            return;
+        }
+        addChip(chips, auto, "firstAddon:auto", chosen.isEmpty(), () -> { prefs.setFirstAddon(""); apply(PANE); });
+        for (int i = 0; i < streamers.size() && i < 8; i++) {
+            final String name = streamers.get(i).name;
+            boolean on = name.equals(chosen);
+            addChip(chips, chip(name, on ? Ui.ACCENT : 0x1FFFFFFF, on ? Ui.ON_ACCENT : Ui.TEXT), "firstAddon:" + i, on,
+                    () -> { prefs.setFirstAddon(name); apply(PANE); });
         }
     }
 
