@@ -57,7 +57,7 @@ final class Addons {
         String addon;           // add-on name, for grouping
         String name, title;     // add-on's own labels: quality on the first line, details below
         String url;             // direct http(s) link: plays in Phone TV
-        String infoHash;        // torrent: plays here through Stremio's engine (see TorrentEngine)
+        String infoHash;        // torrent: played through TorrentEngine, which gives it a url
         int fileIdx = -1;
         final List<String> sources = new ArrayList<>(); // a torrent's trackers, as the add-on names them
         String externalUrl;     // a web page the add-on wants opened
