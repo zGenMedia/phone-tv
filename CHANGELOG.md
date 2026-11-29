@@ -3,6 +3,31 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.26.1 — 2026-11-29
+
+### Fixed
+- **The slowdown after adding a TV guide.** Reading the guide was the cause:
+  it now skips the programmes nobody asked about without parsing them (a
+  150 MB guide reads in seconds), runs at low priority, and the home screen
+  keeps only the few lines it draws, loaded before the first frame.
+- **Sources appear as each add-on answers** instead of after the slowest
+  one. Auto-play starts on the first direct link without waiting for the
+  rest, and answers are kept for a few minutes so going back in is instant.
+- **Two set-ups of the same add-on can both be installed.** A second
+  configuration used to replace the first, so it never showed up after an
+  import. Addresses that carry their settings (with "|" in them) are
+  escaped properly.
+- **Household: joining is now a step of its own, and says what happened.**
+  Start a household on one device, Add a device there, and Join a household
+  on the others. Share now reports who was reached, or what to do if nobody
+  was. A device that had started its own household switches to the one it
+  joins.
+- Card zoom goes back to how it was drawn before 0.25.0.
+
+### Improved
+- **Favourite channel cards show the artwork** of the film or show that is
+  on, with the channel, title and time left over it.
+
 ## 0.26.0 — 2026-11-29
 
 ### Added

@@ -21,8 +21,8 @@ android {
         // 25 = Android 7.1, which covers Fire OS 6 devices (Fire TV Stick 4K 1st gen, Cube)
         minSdk 25
         targetSdk 35
-        versionCode 54
-        versionName '0.26.0'
+        versionCode 55
+        versionName '0.26.1'
     }
 
     signingConfigs {

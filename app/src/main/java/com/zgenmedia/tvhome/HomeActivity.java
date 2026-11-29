@@ -923,6 +923,7 @@ public class HomeActivity extends Activity {
     /** Puts a setup in place: settings replaced, Library merged. */
     void applySetup(String text) {
         int added;
+        boolean joined = false;
         try {
             JSONObject o = new JSONObject(text);
             if (o.optInt("phoneTvSetup") != 1) { toast(getString(R.string.setup_not_ours)); return; }
@@ -934,6 +935,7 @@ public class HomeActivity extends Activity {
                 for (int i = 0; i < links.length(); i++) list.add(links.optString(i));
                 installAddons(list);
             }
+            joined = o.optJSONObject("household") != null;
             household.accept(o);
         } catch (JSONException | RuntimeException e) {
             toast(getString(R.string.setup_not_ours));
@@ -943,7 +945,8 @@ public class HomeActivity extends Activity {
         applyLook();
         render();
         for (Overlay page : pages) page.rebuild();
-        toast(getString(R.string.setup_restored, added));
+        toast(getString(joined ? R.string.household_joined : R.string.setup_restored, added));
+        if (joined) household.swapWithAll(); // give back what this device had that the other didn't
         remindSignIns(text);
     }
 
@@ -974,6 +977,26 @@ public class HomeActivity extends Activity {
             }
         }
         return added;
+    }
+
+    /** A household has just been started here: say what to do on the other devices, since nothing happens until one joins. */
+    void householdStarted() {
+        showNotice(getString(R.string.household_started_title), getString(R.string.household_started_body),
+                new String[]{getString(R.string.set_household_add), getString(R.string.close)}, new Runnable[]{this::sendSetup, null});
+    }
+
+    /** "Share now", with an answer: who was reached, or what to do when nobody was. */
+    void shareWithHousehold(final Runnable after) {
+        toast(getString(R.string.household_swapping));
+        household.swapWithAll((reached, strangers, known) -> {
+            String said;
+            if (reached > 0) said = getResources().getQuantityString(R.plurals.household_shared, reached, reached);
+            else if (known == 0) said = getString(R.string.household_nobody_known);
+            else if (strangers > 0) said = getString(R.string.household_other_household);
+            else said = getString(R.string.household_nobody_home);
+            showNotice(getString(R.string.set_household_now), said, new String[]{getString(R.string.close)}, new Runnable[]{null});
+            if (after != null) after.run();
+        });
     }
 
     /**
@@ -1261,7 +1284,8 @@ public class HomeActivity extends Activity {
                 io.execute(() -> {
                     try {
                         String json = SetupTransfer.fetch(host, port, typed);
-                        main.post(() -> { dialog.dismiss(); applySetup(json); });
+                        // The address just fetched from is the sender's: the surest way for a new member to find the household again.
+                        main.post(() -> { dialog.dismiss(); applySetup(json); household.know(host); });
                     } catch (SetupTransfer.WrongCode e) {
                         main.post(() -> { v.setEnabled(true); code.setError(getString(R.string.setup_wrong_code)); });
                     } catch (IOException | RuntimeException e) {

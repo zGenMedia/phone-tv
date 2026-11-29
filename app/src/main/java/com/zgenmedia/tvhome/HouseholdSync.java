@@ -143,7 +143,8 @@ final class HouseholdSync {
     void accept(JSONObject setup) {
         JSONObject h = setup.optJSONObject("household");
         if (h == null || h.optString("key").isEmpty()) return;
-        sp.edit().putString("key", h.optString("key")).apply();
+        // Whatever household this device had started on its own is left behind for the sender's.
+        sp.edit().putString("key", h.optString("key")).remove("peers").apply();
         remember(h.optString("from"));
         open();
     }
@@ -261,20 +262,38 @@ final class HouseholdSync {
 
     // ------------------------------------------------------------ swapping
 
+    /** Told how a round of sharing went. Main thread. */
+    interface Outcome {
+        /**
+         * @param reached devices that answered and were swapped with
+         * @param strangers devices that answered but belong to a different household (or none)
+         * @param known how many devices this one tried
+         */
+        void done(int reached, int strangers, int known);
+    }
+
     /** Swaps with every device known, one after another, off the main thread. Safe to call often. */
-    void swapWithAll() {
-        if (!on() || swapping) return;
+    void swapWithAll() { swapWithAll(null); }
+
+    void swapWithAll(final Outcome outcome) {
+        if (!on()) return;
+        if (swapping) { if (outcome != null) main.postDelayed(() -> swapWithAll(outcome), 1_500); return; }
         swapping = true;
         final List<String> all = new ArrayList<>(peers());
         new Thread(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            int reached = 0, strangers = 0;
             try {
                 for (String address : all) {
-                    try { swap(address); }
-                    catch (IOException | GeneralSecurityException | JSONException | RuntimeException away) { /* off, asleep, or not ours */ }
+                    try { swap(address); reached++; }
+                    catch (IOException away) { if (String.valueOf(away.getMessage()).contains("household")) strangers++; }
+                    catch (GeneralSecurityException | JSONException | RuntimeException notOurs) { strangers++; }
                 }
             } finally {
                 swapping = false;
             }
+            final int ok = reached, other = strangers;
+            if (outcome != null) main.post(() -> outcome.done(ok, other, all.size()));
         }, "phonetv-home-swap").start();
     }
 
@@ -429,7 +448,7 @@ final class HouseholdSync {
     }
 
     /** Names a device this one should swap with: "192.168.1.20", or with a port after a colon. */
-    void know(String address) { remember(address); }
+    void know(String address) { if (on()) { remember(address); swapWithAll(); } }
 
     /** Stops the regular rounds while the home screen is out of sight; the device still answers others. */
     void rest() { main.removeCallbacks(round); }

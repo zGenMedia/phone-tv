@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -105,7 +106,9 @@ final class Addons {
         if (u.startsWith("stremio://")) u = "https://" + u.substring("stremio://".length());
         if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
         if (!u.endsWith("/manifest.json")) u = u.replaceAll("/+$", "") + "/manifest.json";
-        return u;
+        // Configured add-ons carry their settings in the address, and those use characters ("|", spaces)
+        // that must be escaped to travel; an account's list often has them raw.
+        return u.replace("|", "%7C").replace(" ", "%20");
     }
 
     /** Fetches a manifest and installs (or refreshes) the add-on. Blocks. */
@@ -113,7 +116,9 @@ final class Addons {
         String url = manifestUrl(typed);
         Addon a = parseManifest(new JSONObject(get(url)), url.substring(0, url.length() - "/manifest.json".length()));
         for (int i = 0; i < installed.size(); i++) {
-            if (installed.get(i).id.equals(a.id) || installed.get(i).base.equals(a.base)) {
+            // The same address is the same add-on. The same id at another address is not: that is a second
+            // configuration of it (two set-ups of one torrent add-on, say), and both are kept, as Stremio keeps them.
+            if (installed.get(i).base.equals(a.base)) {
                 a.enabled = installed.get(i).enabled;
                 installed.set(i, a);
                 save();
@@ -186,34 +191,81 @@ final class Addons {
 
     // ================================================================= asking
 
-    /**
-     * Streams for a movie ("tt…") or an episode ("tt…:season:episode") from every add-on that
-     * serves them, in the add-ons' order. A slow or broken add-on is skipped, not fatal.
-     */
+    /** Every add-on's sources for a title, waiting for the last of them (at most half a minute). Blocks. */
     List<Stream> streams(String type, String id) {
-        List<Stream> out = Collections.synchronizedList(new ArrayList<>());
-        List<Thread> askers = new ArrayList<>();
-        final List<List<Stream>> perAddon = new ArrayList<>();
-        for (Addon a : installed) {
-            if (!a.serves("stream", type, id)) continue;
-            final List<Stream> mine = new ArrayList<>();
-            perAddon.add(mine);
-            Thread t = new Thread(() -> {
+        final List<Stream> all = new ArrayList<>();
+        final java.util.concurrent.CountDownLatch finished = new java.util.concurrent.CountDownLatch(1);
+        streams(type, id, (soFar, done) -> {
+            if (!done) return;
+            synchronized (all) { all.addAll(soFar); }
+            finished.countDown();
+        });
+        try { finished.await(30, java.util.concurrent.TimeUnit.SECONDS); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        synchronized (all) { return new ArrayList<>(all); }
+    }
+
+    /** Told as sources come in. Called on worker threads, once per add-on that answers. */
+    interface Arrivals {
+        /**
+         * @param soFar everything found up to now, add-ons in the viewer's order
+         * @param done  every add-on has answered or given up
+         */
+        void more(List<Stream> soFar, boolean done);
+    }
+
+    /** Answers kept for a few minutes, so going back to a title and in again doesn't ask the add-ons twice. */
+    private static final long REMEMBER_MS = 3 * 60_000L;
+    private final Map<String, List<Stream>> remembered = new java.util.HashMap<>();
+    private final Map<String, Long> rememberedAt = new java.util.HashMap<>();
+
+    /**
+     * Asks every add-on that serves this title for its sources, all at once, and reports
+     * each one's answer the moment it lands. A slow add-on holds nothing up: the quick
+     * ones are on screen while it is still thinking. Returns at once.
+     */
+    void streams(final String type, final String id, final Arrivals arrivals) {
+        final String key = type + "/" + id;
+        synchronized (remembered) {
+            Long at = rememberedAt.get(key);
+            if (at != null && System.currentTimeMillis() - at < REMEMBER_MS) {
+                final List<Stream> again = new ArrayList<>(remembered.get(key));
+                new Thread(() -> arrivals.more(again, true), "phonetv-streams").start();
+                return;
+            }
+        }
+        final List<Addon> asked = new ArrayList<>();
+        for (Addon a : installed) if (a.serves("stream", type, id)) asked.add(a);
+        if (asked.isEmpty()) {
+            new Thread(() -> arrivals.more(new ArrayList<Stream>(), true), "phonetv-streams").start();
+            return;
+        }
+        final List<List<Stream>> answers = new ArrayList<>();
+        for (int i = 0; i < asked.size(); i++) answers.add(null);
+        final int[] waiting = {asked.size()};
+        for (int i = 0; i < asked.size(); i++) {
+            final Addon a = asked.get(i);
+            final int slot = i;
+            new Thread(() -> {
+                List<Stream> mine = new ArrayList<>();
                 try {
                     JSONArray arr = new JSONObject(get(a.base + "/stream/" + type + "/" + Uri.encode(id) + ".json")).optJSONArray("streams");
-                    if (arr != null) for (int i = 0; i < arr.length(); i++) mine.add(stream(arr.getJSONObject(i), a.name));
-                } catch (IOException | JSONException ignored) { /* this add-on had nothing or failed */ }
-            }, "phonetv-streams");
-            askers.add(t);
-            t.start();
+                    if (arr != null) for (int k = 0; k < arr.length(); k++) mine.add(stream(arr.getJSONObject(k), a.name));
+                } catch (IOException | JSONException | RuntimeException nothing) { /* this add-on had nothing or failed */ }
+                List<Stream> soFar = new ArrayList<>();
+                boolean done;
+                synchronized (answers) {
+                    answers.set(slot, mine);
+                    done = --waiting[0] == 0;
+                    for (List<Stream> each : answers) if (each != null) soFar.addAll(each);
+                }
+                if (done) synchronized (remembered) {
+                    remembered.put(key, new ArrayList<>(soFar));
+                    rememberedAt.put(key, System.currentTimeMillis());
+                }
+                arrivals.more(soFar, done);
+            }, "phonetv-streams").start();
         }
-        long until = System.currentTimeMillis() + 25_000;
-        for (Thread t : askers) {
-            try { t.join(Math.max(1, until - System.currentTimeMillis())); }
-            catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
-        }
-        for (List<Stream> mine : perAddon) synchronized (mine) { out.addAll(mine); }
-        return new ArrayList<>(out);
     }
 
     static Stream stream(JSONObject o, String addon) {
