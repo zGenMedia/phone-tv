@@ -66,7 +66,8 @@ final class Channels {
         long start, end;
         long origin;      // where the title really began, when an earlier real showing cut into its slot
         String episodeId; // set for a real showing, which names its episode
-        boolean real;     // an actual premiere at its true time, not Phone TV's own scheduling
+        boolean real;     // an actual showing at its true time, not Phone TV's own scheduling
+        boolean listed;   // ...and known from the viewer's own TV guide, not just a premiere
         long turn; // which time round the loop this is; picks the episode for a show
         int index;
 
@@ -116,7 +117,8 @@ final class Channels {
         for (TvGuide.Airing a : c.aired) {
             if (a.start <= t && t < a.end) {
                 Slot s = new Slot();
-                s.item = MediaItem.catalog(a.imdb, "series", a.title, "");
+                s.item = MediaItem.catalog(a.imdb, a.film ? "movie" : "series", a.title, "");
+                s.listed = a.listed;
                 s.start = s.origin = a.start;
                 s.end = a.end;
                 s.episodeId = a.episodeId;
@@ -165,6 +167,17 @@ final class Channels {
     }
 
     // ------------------------------------------------------------------ line-up
+
+    /** Every network channel's name, stripped as Epg strips them, so the viewer's guide can be matched to them. */
+    static java.util.Set<String> networkNames() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Channel c : guide(new ArrayList<Library.Company>())) {
+            if (c.group != NETWORKS) continue;
+            out.add(Epg.plain(c.name));
+            for (String other : c.guideNames) out.add(Epg.plain(other));
+        }
+        return out;
+    }
 
     private static Library.Company company(String id, String name, String kind) {
         Library.Company c = new Library.Company();

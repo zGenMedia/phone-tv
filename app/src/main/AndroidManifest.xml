@@ -131,7 +131,9 @@
              Home entry above because Fire TV ignores a press on a Home app's icon. See OpenActivity. -->
         <activity
             android:name=".OpenActivity"
+            android:banner="@drawable/banner"
             android:exported="true"
+            android:label="@string/app_name"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>

@@ -84,6 +84,12 @@ final class GuideRows {
 
     void pause() { a.main.removeCallbacks(minute); }
 
+    /** Another device in the household changed the guide's address or choices: read it as this device now has it. */
+    void changedElsewhere() {
+        if (!configured()) { Epg.forget(a); guide = null; a.renderPreservingScroll(); return; }
+        if (!reading) read(true, null);
+    }
+
     /** The page is being rebuilt: the old cards are gone, and their clocks with them. */
     void forgetCards() { clocks.clear(); }
 

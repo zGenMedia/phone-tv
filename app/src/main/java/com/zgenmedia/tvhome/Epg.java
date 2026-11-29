@@ -53,6 +53,10 @@ final class Epg {
         String imdb = "";
         long start, end;
         boolean film;
+        /** On one of the channels the viewer chose to look through for films (not merely a favourite or a Channels network). */
+        boolean searched;
+        /** Which episode, when the guide numbers it; zero when it doesn't. */
+        int season, episode;
         /** Only while reading: the guide gave no category, so its length will have to decide. */
         boolean unlabelled;
 
@@ -88,7 +92,7 @@ final class Epg {
             List<Show> out = new ArrayList<>();
             Set<String> seen = new HashSet<>();
             for (Show s : shows) {
-                if (!s.film || s.end <= at || s.start > at + aheadMs) continue;
+                if (!s.film || !s.searched || s.end <= at || s.start > at + aheadMs) continue;
                 // Joined in its last ten minutes, a film is just its credits.
                 if (s.onAt(at) && s.end - at < 10 * MINUTE) continue;
                 if (!seen.add(s.title.toLowerCase(Locale.ROOT))) continue;
@@ -274,6 +278,8 @@ final class Epg {
     static Guide parse(InputStream in, long now, String group, Set<String> favourites) throws IOException, XmlPullParserException {
         Guide g = new Guide();
         Set<String> searched = new HashSet<>(); // channels in the chosen group
+        // The networks Phone TV's Channels tab carries: their whole day is kept, so that tab can follow it.
+        Set<String> wantedNames = Channels.networkNames(), networks = new HashSet<>(), named = new HashSet<>();
         XmlPullParser x = Xml.newPullParser();
         x.setInput(in, null);
         long until = now + KEEP_AHEAD;
@@ -285,9 +291,12 @@ final class Epg {
                 g.channels.add(c);
                 g.byId.put(c.id, c);
                 if (inGroup(c, group)) searched.add(c.id);
+                // One feed per network is enough, and the first listed is nearly always the main (East) one.
+                String network = plain(c.name);
+                if (wantedNames.contains(network) && named.add(network)) networks.add(c.id);
             } else if ("programme".equals(x.getName())) {
                 String channel = nz(x.getAttributeValue(null, "channel"));
-                boolean favourite = favourites.contains(channel);
+                boolean favourite = favourites.contains(channel) || networks.contains(channel);
                 long start = time(x.getAttributeValue(null, "start")), end = time(x.getAttributeValue(null, "stop"));
                 boolean wanted = (favourite || searched.contains(channel)) && end > now && start < until && end > start;
                 if (!wanted) { skip(x); continue; }
@@ -295,6 +304,7 @@ final class Epg {
                 s.channel = channel;
                 s.start = start;
                 s.end = end;
+                s.searched = searched.contains(channel);
                 // A guide with no categories at all: a dated, unnumbered programme of film length is taken for one.
                 if (s.unlabelled) s.film = end - start >= 75 * MINUTE && end - start <= 4 * HOUR;
                 if (!s.title.isEmpty() && (favourite || s.film)) g.shows.add(s);
@@ -341,7 +351,11 @@ final class Epg {
                     if (d.length() >= 4) s.year = d.substring(0, 4);
                     break;
                 }
-                case "episode-num": numbered = true; break;
+                case "episode-num": {
+                    numbered = true;
+                    readEpisode(nz(x.getAttributeValue(null, "system")), x.nextText().trim(), s);
+                    break;
+                }
                 case "icon": if (s.icon.isEmpty()) s.icon = nz(x.getAttributeValue(null, "src")); break;
                 default: break;
             }
@@ -349,6 +363,22 @@ final class Epg {
         s.film = saidFilm && !numbered;
         s.unlabelled = !categorised && !numbered && !s.year.isEmpty();
         return s;
+    }
+
+    /** "1.3." in the xmltv_ns numbering (which counts from zero) or "S02E04" as shown on screen. */
+    private static void readEpisode(String system, String text, Show s) {
+        try {
+            if (system.equals("xmltv_ns")) {
+                String[] parts = text.split("\\.", -1);
+                if (parts.length >= 2 && !parts[0].trim().isEmpty() && !parts[1].trim().isEmpty()) {
+                    s.season = Integer.parseInt(parts[0].trim().split("/")[0].trim()) + 1;
+                    s.episode = Integer.parseInt(parts[1].trim().split("/")[0].trim()) + 1;
+                }
+            } else if (s.season == 0) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("[Ss](\\d{1,3})\\s*[Ee](\\d{1,4})").matcher(text);
+                if (m.find()) { s.season = Integer.parseInt(m.group(1)); s.episode = Integer.parseInt(m.group(2)); }
+            }
+        } catch (NumberFormatException odd) { /* left unnumbered */ }
     }
 
     private static void skip(XmlPullParser x) throws IOException, XmlPullParserException {
@@ -440,7 +470,8 @@ final class Epg {
         JSONArray channels = new JSONArray(), shows = new JSONArray();
         for (Channel c : g.channels) channels.put(new JSONArray().put(c.id).put(c.name).put(c.icon));
         for (Show s : g.shows) {
-            shows.put(new JSONArray().put(s.channel).put(s.title).put(s.start).put(s.end).put(s.film).put(s.year).put(s.icon).put(s.imdb));
+            shows.put(new JSONArray().put(s.channel).put(s.title).put(s.start).put(s.end).put(s.film).put(s.year).put(s.icon).put(s.imdb)
+                    .put(s.season).put(s.episode).put(s.searched));
         }
         return new JSONObject().put("at", g.fetchedAt).put("channels", channels).put("shows", shows);
     }
@@ -469,9 +500,74 @@ final class Epg {
             s.year = a.optString(5);
             s.icon = a.optString(6);
             s.imdb = a.optString(7);
+            s.season = a.optInt(8);
+            s.episode = a.optInt(9);
+            s.searched = a.optBoolean(10, true);
             g.shows.add(s);
         }
         return g;
+    }
+
+    // ------------------------------------------------------------ for the Channels tab
+
+    /** Names already looked up in the catalog ("the matrix|1999|f" → its id, or "" when it isn't there), kept on disk. */
+    private static JSONObject names;
+
+    /**
+     * What a network really has on for the next few hours, as the Channels tab wants it:
+     * each programme with the catalog's id for it. Only films and series the catalog knows
+     * can be given; news, sport and anything unrecognised are left out, and the channel
+     * fills those hours itself. Looks up at most {@code budget} new names per call (the
+     * rest next time), so it can be slow the first time and is quick after. Blocking.
+     *
+     * @param network a network's name as Channels spells it, e.g. "HBO"
+     */
+    static List<TvGuide.Airing> airings(Context c, Guide g, String network, int[] budget) {
+        List<TvGuide.Airing> out = new ArrayList<>();
+        String wanted = plain(network), channel = null;
+        for (Channel ch : g.channels) if (plain(ch.name).equals(wanted)) { channel = ch.id; break; }
+        if (channel == null) return out;
+        long now = System.currentTimeMillis();
+        for (Show s : g.shows) {
+            if (!s.channel.equals(channel) || s.end <= now || s.start > now + 12 * HOUR) continue;
+            String id = s.imdb.startsWith("tt") ? s.imdb : lookUp(c, s, budget);
+            if (id.isEmpty()) continue;
+            TvGuide.Airing a = new TvGuide.Airing();
+            a.imdb = id;
+            a.title = s.title;
+            a.film = s.film;
+            a.listed = true;
+            a.episodeId = !s.film && s.season > 0 && s.episode > 0 ? id + ":" + s.season + ":" + s.episode : null;
+            a.start = s.start;
+            a.end = s.end;
+            out.add(a);
+        }
+        return out;
+    }
+
+    private static synchronized String lookUp(Context c, Show s, int[] budget) {
+        File kept = new File(c.getFilesDir(), "guide-names.json");
+        if (names == null) {
+            try { names = new JSONObject(new String(Http.readAll(new FileInputStream(kept)), StandardCharsets.UTF_8)); }
+            catch (IOException | JSONException none) { names = new JSONObject(); }
+        }
+        String key = s.title.toLowerCase(Locale.ROOT) + "|" + s.year + "|" + (s.film ? "f" : "s");
+        if (names.has(key)) return names.optString(key);
+        if (budget[0] <= 0) return "";
+        budget[0]--;
+        String id;
+        try {
+            id = WatchExtras.findByName(s.title, s.year, !s.film);
+            // A guide that doesn't mark films may list one as a plain programme; the other shelf is worth a look.
+            if (id.isEmpty() && !s.film && s.season == 0 && s.end - s.start >= 75 * MINUTE) id = WatchExtras.findByName(s.title, s.year, false);
+        } catch (IOException | JSONException | RuntimeException unreachable) {
+            return ""; // not remembered: the catalog may answer next time
+        }
+        try {
+            names.put(key, id);
+            try (FileOutputStream out = new FileOutputStream(kept)) { out.write(names.toString().getBytes(StandardCharsets.UTF_8)); }
+        } catch (IOException | JSONException unsaved) { /* asked again next time */ }
+        return id;
     }
 
     /** Channels sorted by name, for the favourites picker. */

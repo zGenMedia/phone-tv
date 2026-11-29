@@ -51,9 +51,11 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -189,6 +191,7 @@ public class HomeActivity extends Activity {
     private Overlay overlay; // the page on top, if any
     private FocusGlide focusGlide;
     GuideRows guide; // the viewer's own TV guide, when they've given its address
+    HouseholdSync household;
     private Runnable tabFollow; // opens the tab the remote has come to rest on
 
     /** The page on top, if any. */
@@ -268,6 +271,10 @@ public class HomeActivity extends Activity {
         catalog = new CatalogRepository(this, io);
         plex = new PlexClient(prefs);
         guide = new GuideRows(this);
+        household = new HouseholdSync(this, prefs.store(), new HouseholdSync.Host() {
+            @Override public String setup() throws JSONException { return setupJson(); }
+            @Override public void merge(JSONObject theirs, JSONObject settings) { mergeFromHousehold(theirs, settings); }
+        });
         trakt = new TraktClient(this, prefs);
         library = Library.of(this);
         people = new People(this);
@@ -307,6 +314,7 @@ public class HomeActivity extends Activity {
         else if (plex.isLinked() && System.currentTimeMillis() - plexRefreshedAt > 15_000) refreshPlex();
         if (updater.due()) checkForUpdate(false);
         guide.resume();
+        household.open();
         if (appsChanged) renderPreservingScroll();
         else restartHeroTimer();
         resumed = true;
@@ -320,6 +328,7 @@ public class HomeActivity extends Activity {
         super.onPause();
         resumed = false;
         guide.pause();
+        household.rest();
         stopTrailer();
         forgetOldTrailers();
         main.removeCallbacks(heroAdvance);
@@ -377,6 +386,7 @@ public class HomeActivity extends Activity {
         main.removeCallbacksAndMessages(null);
         if (images == null) return; // never got past onCreate (see acceptDisplay)
         if (displayManager != null) displayManager.unregisterDisplayListener(displayListener);
+        if (household != null) household.close();
         images.shutdown();
         io.shutdownNow();
     }
@@ -917,32 +927,14 @@ public class HomeActivity extends Activity {
             JSONObject o = new JSONObject(text);
             if (o.optInt("phoneTvSetup") != 1) { toast(getString(R.string.setup_not_ours)); return; }
             prefs.importSettings(o.getJSONObject("settings"));
-            // Restoring only ever adds: nothing already on this device is taken away.
-            added = library.merge(o.getJSONObject("library").toString());
-            JSONArray positions = o.optJSONArray("progress");
-            if (positions != null) Progress.of(this).merge(positions.toString());
-            JSONArray others = o.optJSONArray("profiles");
-            String current = Profiles.currentId(this);
-            for (int i = 0; others != null && i < others.length(); i++) {
-                JSONObject p = others.getJSONObject(i);
-                String id = p.optString("id");
-                Profiles.adopt(this, id, p.optString("name"), p.optInt("color", Profiles.COLORS[i % Profiles.COLORS.length]));
-                JSONObject theirLibrary = p.optJSONObject("library");
-                JSONArray theirProgress = p.optJSONArray("progress");
-                if (id.equals(current)) {
-                    if (theirLibrary != null) added += library.merge(theirLibrary.toString());
-                    if (theirProgress != null) Progress.of(this).merge(theirProgress.toString());
-                } else {
-                    if (theirLibrary != null) added += new Library(this, id).merge(theirLibrary.toString());
-                    if (theirProgress != null) Progress.forProfile(this, id).merge(theirProgress.toString());
-                }
-            }
+            added = mergeData(o);
             JSONArray links = o.optJSONArray("addons");
             if (links != null && links.length() > 0) {
                 List<String> list = new ArrayList<>();
                 for (int i = 0; i < links.length(); i++) list.add(links.optString(i));
                 installAddons(list);
             }
+            household.accept(o);
         } catch (JSONException | RuntimeException e) {
             toast(getString(R.string.setup_not_ours));
             return;
@@ -953,6 +945,87 @@ public class HomeActivity extends Activity {
         for (Overlay page : pages) page.rebuild();
         toast(getString(R.string.setup_restored, added));
         remindSignIns(text);
+    }
+
+    /**
+     * The part of a setup that only ever adds: every profile's library, history and
+     * positions. Nothing already on this device is taken away.
+     *
+     * @return how many things are new here
+     */
+    private int mergeData(JSONObject o) throws JSONException {
+        int added = library.merge(o.getJSONObject("library").toString());
+        JSONArray positions = o.optJSONArray("progress");
+        if (positions != null) Progress.of(this).merge(positions.toString());
+        JSONArray others = o.optJSONArray("profiles");
+        String current = Profiles.currentId(this);
+        for (int i = 0; others != null && i < others.length(); i++) {
+            JSONObject p = others.getJSONObject(i);
+            String id = p.optString("id");
+            Profiles.adopt(this, id, p.optString("name"), p.optInt("color", Profiles.COLORS[i % Profiles.COLORS.length]));
+            JSONObject theirLibrary = p.optJSONObject("library");
+            JSONArray theirProgress = p.optJSONArray("progress");
+            if (id.equals(current)) {
+                if (theirLibrary != null) added += library.merge(theirLibrary.toString());
+                if (theirProgress != null) Progress.of(this).merge(theirProgress.toString());
+            } else {
+                if (theirLibrary != null) added += new Library(this, id).merge(theirLibrary.toString());
+                if (theirProgress != null) Progress.forProfile(this, id).merge(theirProgress.toString());
+            }
+        }
+        return added;
+    }
+
+    /**
+     * Another device in the household has shared its setup (see HouseholdSync). Quiet by
+     * design: no dialogs, no toasts, and the screen is only redrawn if something changed.
+     *
+     * @param settings the other device's settings that should replace this one's, already
+     *                 chosen by the viewer's rule for disagreements
+     */
+    void mergeFromHousehold(JSONObject theirs, JSONObject settings) {
+        boolean changed = settings.length() > 0;
+        String guideBefore = prefs.epgUrl() + "|" + prefs.epgGroup() + "|" + prefs.epgFavourites();
+        try {
+            String positionsBefore = Progress.of(this).export();
+            if (changed) prefs.importSettings(settings);
+            changed |= mergeData(theirs) > 0;
+            changed |= !positionsBefore.equals(Progress.of(this).export());
+        } catch (JSONException | RuntimeException garbled) {
+            return;
+        }
+        adoptAddons(theirs.optJSONArray("addons"));
+        if (!changed) return;
+        if (settings.length() > 0) { Ui.applyTheme(prefs); applyLook(); }
+        libraryChanged(false);
+        renderPreservingScroll();
+        for (Overlay page : pages) page.rebuild();
+        if (!guideBefore.equals(prefs.epgUrl() + "|" + prefs.epgGroup() + "|" + prefs.epgFavourites())) guide.changedElsewhere();
+    }
+
+    /**
+     * Installs the add-ons another device has that this one lacks, in the background. One
+     * that is already here is left exactly as it is, switched off included.
+     */
+    private void adoptAddons(JSONArray links) {
+        if (links == null) return;
+        final List<String> missing = new ArrayList<>();
+        Set<String> here = new HashSet<>();
+        for (Addons.Addon a : Addons.of(this).all()) here.add(a.base);
+        for (int i = 0; i < links.length(); i++) {
+            String link = links.optString(i);
+            String base = link.endsWith("/manifest.json") ? link.substring(0, link.length() - "/manifest.json".length()) : link;
+            if (!link.isEmpty() && !here.contains(base)) missing.add(link);
+        }
+        if (missing.isEmpty()) return;
+        new Thread(() -> {
+            boolean any = false;
+            for (String link : missing) {
+                try { Addons.of(this).install(link); any = true; }
+                catch (IOException | JSONException | RuntimeException unreachable) { /* tried again at the next swap */ }
+            }
+            if (any) main.post(() -> { renderPreservingScroll(); for (Overlay page : pages) page.rebuild(); });
+        }, "phonetv-home-addons").start();
     }
 
     /** Sign-ins never travel in a setup. If the other device had some that this one lacks, say so and offer the way there. */
@@ -1068,8 +1141,12 @@ public class HomeActivity extends Activity {
      */
     void sendSetup() {
         final String json;
-        try { json = setupJson(); }
-        catch (JSONException e) { toast(getString(R.string.setup_failed, e.getMessage())); return; }
+        try {
+            // Sent device to device, a setup also carries the household, so the device that takes it joins.
+            JSONObject setup = new JSONObject(setupJson());
+            household.invite(setup);
+            json = setup.toString();
+        } catch (JSONException e) { toast(getString(R.string.setup_failed, e.getMessage())); return; }
         final String code = SetupTransfer.newCode();
         final String name = SetupTransfer.deviceName(this);
         TextView body = dialogText(getString(R.string.setup_send_help));
