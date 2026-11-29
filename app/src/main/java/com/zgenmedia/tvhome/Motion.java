@@ -28,18 +28,13 @@ final class Motion {
 
     private Motion() {}
 
-    /**
-     * Zooms a card. For the length of the zoom the card is drawn once into a texture and the
-     * texture is what's scaled, so a poster with its scrim, title and rounded corners isn't
-     * re-drawn on every frame; on a small TV box that is the difference between gliding and stepping.
-     */
     static void scale(View v, float to) {
-        v.animate().scaleX(to).scaleY(to).setDuration(FAST).setInterpolator(STANDARD).withLayer().start();
+        v.animate().scaleX(to).scaleY(to).setDuration(FAST).setInterpolator(STANDARD).start();
     }
 
     static void fadeIn(View v, int ms) {
         v.setAlpha(0f);
-        v.animate().alpha(1f).setDuration(ms).setInterpolator(STANDARD).withLayer().start();
+        v.animate().alpha(1f).setDuration(ms).setInterpolator(STANDARD).start();
     }
 
     /** Scrolls a page so that {@code y} is its top edge, clamped to what can actually scroll. */

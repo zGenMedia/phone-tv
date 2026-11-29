@@ -311,7 +311,8 @@ final class ChannelGuide {
         final List<Channels.Channel> networks = new ArrayList<>();
         for (Channels.Channel c : channels) if (c.group == Channels.NETWORKS) networks.add(c);
         new Thread(() -> {
-            Epg.Guide g = Epg.saved(a);
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            Epg.Guide g = Epg.everything(a);
             if (g == null) return;
             int[] budget = {80}; // new names looked up per visit; the rest wait for the next
             boolean any = false;

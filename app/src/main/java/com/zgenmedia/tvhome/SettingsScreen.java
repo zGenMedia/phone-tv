@@ -581,17 +581,25 @@ final class SettingsScreen implements Overlay {
 
         // One home, several Phone TVs: keep them the same.
         LinearLayout home = group(R.string.set_group_household);
-        toggle(home, "household", R.string.set_household, R.string.set_household_hint, a.household.on(),
-                () -> { if (a.household.on()) a.household.leave(); else a.household.start(); apply(PANE); });
-        if (a.household.on()) {
-            choice(home, "householdRule", R.string.set_household_rule, R.string.set_household_rule_hint,
-                    names(R.string.household_newest, R.string.household_mine, R.string.household_theirs), a.household.rule(),
-                    i -> { a.household.setRule(i); apply(PANE); });
+        if (!a.household.on()) {
+            // Two ways in, and they are different things: the first device starts it, every other device joins it.
+            action(home, "householdStart", a.getString(R.string.set_household_start), a.getString(R.string.set_household_start_hint), null,
+                    () -> { a.household.start(); apply(PANE); a.householdStarted(); });
+            action(home, "householdJoin", a.getString(R.string.set_household_join), a.getString(R.string.set_household_join_hint), null, a::receiveSetup);
+        } else {
+            int others = a.household.knownDevices();
             long last = a.household.lastSwap();
             String when = last == 0 ? a.getString(R.string.household_never)
                     : android.text.format.DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString();
+            action(home, "householdAdd", a.getString(R.string.set_household_add), a.getString(R.string.set_household_add_hint),
+                    a.getResources().getQuantityString(R.plurals.household_others, others, others), a::sendSetup);
             action(home, "householdNow", a.getString(R.string.set_household_now), a.getString(R.string.set_household_now_hint), when,
-                    () -> { a.household.swapWithAll(); a.toast(a.getString(R.string.household_swapping)); });
+                    () -> a.shareWithHousehold(() -> apply(PANE)));
+            choice(home, "householdRule", R.string.set_household_rule, R.string.set_household_rule_hint,
+                    names(R.string.household_newest, R.string.household_mine, R.string.household_theirs), a.household.rule(),
+                    i -> { a.household.setRule(i); apply(PANE); });
+            action(home, "householdLeave", a.getString(R.string.set_household_leave), a.getString(R.string.set_household_leave_hint), null,
+                    () -> { a.household.leave(); apply(PANE); });
         }
 
         LinearLayout storage = group(R.string.set_group_storage);

@@ -49,6 +49,9 @@ final class GuideRows {
     GuideRows(HomeActivity a) {
         this.a = a;
         this.ui = a.ui;
+        // The home screen's copy of the guide is a small file; having it before the first draw
+        // means the rows are there from the start rather than popping in a moment later.
+        if (configured()) guide = Epg.saved(a);
     }
 
     boolean configured() { return !a.prefs.epgUrl().isEmpty(); }
@@ -119,7 +122,13 @@ final class GuideRows {
     }
 
     /** A thread of its own: a large guide can take a minute, and nothing else should queue behind it. */
-    private static void work(Runnable r) { new Thread(r, "phonetv-guide").start(); }
+    private static void work(final Runnable r) {
+        new Thread(() -> {
+            // Reading a guide is the heaviest thing the app does; it gives way to whatever the viewer is doing.
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            r.run();
+        }, "phonetv-guide").start();
+    }
 
     private interface Failed { void because(String reason); }
 
@@ -138,13 +147,22 @@ final class GuideRows {
         int w = a.cardWidth(a.land() ? 280 : 236), h = w * 9 / 16;
         for (final Epg.Channel c : mine) {
             FrameLayout card = a.card();
+            // Behind everything: the artwork of what's on, darkened so the words over it read.
+            final ImageView art = new Art(a);
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(art, new FrameLayout.LayoutParams(-1, -1));
+            View shade = new View(a);
+            shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0x99000000, 0x33000000, 0xE6000000}));
+            card.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+            final String[] drawn = {null}; // the picture address on the card now, so the clock only loads on a change
             LinearLayout text = new LinearLayout(a);
             text.setOrientation(LinearLayout.VERTICAL);
             text.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
 
             // The channel: its logo when the guide has one, its name either way until the logo arrives.
             FrameLayout badge = new FrameLayout(a);
-            final TextView name = ui.label(c.name, 12, Ui.MUTED, Ui.MEDIUM);
+            final TextView name = ui.label(c.name, 12, Ui.TEXT, Ui.MEDIUM);
             name.setMaxLines(1);
             name.setEllipsize(TextUtils.TruncateAt.END);
             badge.addView(name, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL | Gravity.START));
@@ -163,7 +181,7 @@ final class GuideRows {
             title.setMaxLines(2);
             title.setEllipsize(TextUtils.TruncateAt.END);
             text.addView(title);
-            final TextView when = ui.label("", 11, Ui.MUTED, Ui.MEDIUM);
+            final TextView when = ui.label("", 11, 0xFFD0D0D0, Ui.MEDIUM);
             when.setMaxLines(1);
             when.setEllipsize(TextUtils.TruncateAt.END);
             when.setPadding(0, ui.dp(3), 0, 0);
@@ -182,6 +200,15 @@ final class GuideRows {
                 } else {
                     Epg.Show next = guide.after(on);
                     title.setText(on.title);
+                    String picture = on.imdb.startsWith("tt") ? MediaItem.catalog(on.imdb, on.film ? "movie" : "series", on.title, on.year).backdrop(width)
+                            : on.icon.isEmpty() ? null : on.icon;
+                    if (picture != null && !picture.equals(drawn[0])) {
+                        drawn[0] = picture;
+                        a.images.load(art, picture, width, false, null);
+                    } else if (picture == null && drawn[0] != null) {
+                        drawn[0] = null;
+                        art.setImageDrawable(null);
+                    }
                     String left = left(on.end - now);
                     when.setText(next == null ? left : a.getString(R.string.tv_left_then, left, next.title));
                     played.getLayoutParams().width = (int) (width * (now - on.start) / (float) (on.end - on.start));
@@ -333,7 +360,7 @@ final class GuideRows {
         Epg.Guide g = configured() ? guide : null;
         if (g == null) return a.getString(configured() ? R.string.tv_guide_not_read : R.string.off);
         long hours = (System.currentTimeMillis() - g.fetchedAt) / Epg.HOUR;
-        return a.getResources().getQuantityString(R.plurals.tv_guide_channels, g.channels.size(), g.channels.size())
+        return a.getResources().getQuantityString(R.plurals.tv_guide_channels, g.channelCount, g.channelCount)
                 + "  ·  " + (hours < 1 ? a.getString(R.string.tv_guide_fresh) : a.getString(R.string.tv_guide_age, hours));
     }
 
@@ -384,7 +411,7 @@ final class GuideRows {
         out.add(Epg.GROUP_US_MAJOR);
         out.add(Epg.GROUP_ALL);
         Epg.Guide g = guide;
-        if (g != null) for (String country : g.countries()) if (out.size() < 12) out.add(country);
+        if (g != null) out.addAll(g.countries());
         if (!out.contains(a.prefs.epgGroup())) out.add(a.prefs.epgGroup());
         return out;
     }
@@ -408,9 +435,18 @@ final class GuideRows {
      * row the remote can land on, ticked or not.
      */
     void pickChannels(final Runnable done) {
-        final Epg.Guide g = guide;
-        if (g == null) { a.toast(a.getString(R.string.tv_guide_not_read)); return; }
-        final List<Epg.Channel> all = Epg.byName(g);
+        if (guide == null) { a.toast(a.getString(R.string.tv_guide_not_read)); return; }
+        // The full list of channels is large and kept apart from what the home screen uses; fetch it, then ask.
+        work(() -> {
+            final Epg.Guide everything = Epg.everything(a);
+            a.main.post(() -> {
+                if (everything == null) a.toast(a.getString(R.string.tv_guide_not_read));
+                else pickChannels(Epg.byName(everything), done);
+            });
+        });
+    }
+
+    private void pickChannels(final List<Epg.Channel> all, final Runnable done) {
         final List<String> chosen = new ArrayList<>(a.prefs.epgFavourites());
         final EditText find = new EditText(a);
         find.setHint(R.string.tv_find_hint);

@@ -405,8 +405,28 @@
     <string name="set_credits_hint">Actor photos are from Wikimedia Commons and biographies from Wikipedia, under their free licenses. Titles and artwork come from the catalogs you add.</string>
     <string name="set_group_storage">Storage</string>
     <string name="set_group_household">Household</string>
-    <string name="set_household">Keep my devices the same</string>
-    <string name="set_household_hint">Shares your library, history, Continue watching, add-ons, TV guide and look between the Phone TVs in your home, over your own network. To add a device: turn this on here, choose Send setup to another device below, and on the new device choose Get setup.</string>
+    <string name="set_household_start">Start a household on this device</string>
+    <string name="set_household_start_hint">Do this on one device only. It shares your library, history, Continue watching, add-ons, TV guide and look with the other Phone TVs in your home, over your own network.</string>
+    <string name="set_household_join">Join a household</string>
+    <string name="set_household_join_hint">Do this on every other device. On the device that started the household choose Add a device, then enter its code here.</string>
+    <string name="set_household_add">Add a device</string>
+    <string name="set_household_add_hint">Shows a code. On the new device choose Join a household and enter it.</string>
+    <string name="set_household_leave">Leave the household</string>
+    <string name="set_household_leave_hint">This device stops sharing. What it already has stays.</string>
+    <string name="household_started_title">Household started</string>
+    <string name="household_started_body">Now add your other devices, one at a time:\n\n1. Here, choose Add a device. A code appears.\n2. On the other device open Settings › System › Household › Join a household and enter the code.\n\nDon\'t choose Start on the other devices: that would make a second, separate household.</string>
+    <string name="household_joined">Joined the household. %1$d new in your library.</string>
+    <plurals name="household_others">
+        <item quantity="one">%1$d other device</item>
+        <item quantity="other">%1$d other devices</item>
+    </plurals>
+    <plurals name="household_shared">
+        <item quantity="one">Shared with %1$d device.</item>
+        <item quantity="other">Shared with %1$d devices.</item>
+    </plurals>
+    <string name="household_nobody_known">No other device has joined yet. On this device choose Add a device, and on the other one choose Join a household.</string>
+    <string name="household_other_household">A Phone TV was found, but it belongs to a different household. On that device choose Leave the household, then Join a household, and add it from here.</string>
+    <string name="household_nobody_home">Your other devices didn\'t answer. Phone TV needs to be open on them, on the same network as this one.</string>
     <string name="set_household_rule">When devices disagree on a setting</string>
     <string name="set_household_rule_hint">For example a different colour on two devices. Your library and history are never in dispute: they are added together.</string>
     <string name="household_newest">The newest change wins</string>
@@ -464,6 +484,7 @@
     <string name="sources_loading">Asking your %1$d add-ons…</string>
     <string name="sources_none">None of your add-ons have a source for this. Try again later, or add another add-on in Settings › Add-ons.</string>
     <string name="sources_all">All · %1$d</string>
+    <string name="sources_more_coming">More on the way from your other add-ons…</string>
     <string name="sources_torrent">Torrent · opens in Stremio</string>
     <string name="sources_torrent_here">Torrent · may take a moment to start</string>
     <string name="sources_youtube">Opens in YouTube</string>

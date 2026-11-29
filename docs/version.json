@@ -1,7 +1,7 @@
 {
-  "versionCode": 54,
-  "versionName": "0.26.0",
+  "versionCode": 55,
+  "versionName": "0.26.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "fd7c0b584ccde290eb9096410b55956ad49ce84f4413c6944e95bb7d0c114500",
-  "notes": "Household: keep your library, history, Continue watching, add-ons and look the same on every Phone TV at home. Channels now follow your TV guide."
+  "sha256": "fb67b4d557c4678e1067d5ed485bd85e07f0840d10ae7777674234f8689b587d",
+  "notes": "Fixes the slowdown after adding a TV guide, shows sources as each add-on answers, and makes joining a household clearer."
 }

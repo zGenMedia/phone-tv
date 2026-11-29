@@ -68,6 +68,9 @@ final class Epg {
         final List<Channel> channels = new ArrayList<>();
         final List<Show> shows = new ArrayList<>(); // in start order
         private final Map<String, Channel> byId = new HashMap<>();
+        /** How many channels the whole guide lists, and the countries among them; kept so the home screen's small copy can still say. */
+        int channelCount;
+        List<String> countryList = new ArrayList<>();
 
         Channel channel(String id) { return byId.get(id); }
 
@@ -103,7 +106,7 @@ final class Epg {
         }
 
         /** Country endings found among the channel ids ("uk", "ca"), most channels first: the other groups on offer. */
-        List<String> countries() {
+        private List<String> countCountries() {
             final Map<String, Integer> counts = new HashMap<>();
             for (Channel c : channels) {
                 String end = ending(c.id);
@@ -111,7 +114,32 @@ final class Epg {
             }
             List<String> out = new ArrayList<>(counts.keySet());
             Collections.sort(out, (x, y) -> counts.get(y) - counts.get(x));
-            return out;
+            return out.size() > 12 ? new ArrayList<>(out.subList(0, 12)) : out;
+        }
+
+        List<String> countries() { return countryList; }
+
+        /**
+         * The little of a guide the home screen draws from: the favourite channels with
+         * their day, and the films on the channels being looked through. A few hundred
+         * lines where the whole guide is tens of thousands, so it loads in an instant.
+         */
+        Guide forHome(Set<String> favourites) {
+            Guide small = new Guide();
+            small.fetchedAt = fetchedAt;
+            small.channelCount = channelCount;
+            small.countryList = countryList;
+            for (Show s : shows) {
+                if (!favourites.contains(s.channel) && !(s.film && s.searched)) continue;
+                small.shows.add(s);
+                Channel c = byId.get(s.channel);
+                if (c != null && small.byId.put(c.id, c) == null) small.channels.add(c);
+            }
+            for (String id : favourites) {
+                Channel c = byId.get(id);
+                if (c != null && small.byId.put(c.id, c) == null) small.channels.add(c); // a favourite with nothing listed still has its card
+            }
+            return small;
         }
     }
 
@@ -151,25 +179,37 @@ final class Epg {
 
     private static File raw(Context c) { return new File(c.getFilesDir(), "guide.xmltv"); }
     private static File kept(Context c) { return new File(c.getFilesDir(), "guide.json"); }
+    private static File keptWhole(Context c) { return new File(c.getFilesDir(), "guide-all.json"); }
 
-    /** The guide as last read, or null when none has been. Quick: it reads the small kept copy, not the download. */
+    private static Guide whole; // every channel, and the day on the networks Channels carries; only loaded when something asks
+
+    /**
+     * What the home screen needs of the guide (see {@link Guide#forHome}), or null when no
+     * guide has been read. Small enough to read wherever it's asked for.
+     */
     static synchronized Guide saved(Context c) {
-        if (loaded != null) return loaded;
-        File f = kept(c);
-        if (!f.exists()) return null;
-        try (FileInputStream in = new FileInputStream(f)) {
-            byte[] all = new byte[(int) f.length()];
-            int got = 0;
-            while (got < all.length) {
-                int n = in.read(all, got, all.length - got);
-                if (n < 0) break;
-                got += n;
-            }
-            loaded = fromJson(new JSONObject(new String(all, 0, got, StandardCharsets.UTF_8)));
-        } catch (IOException | JSONException damaged) {
-            return null;
-        }
+        if (loaded == null) loaded = read(kept(c));
         return loaded;
+    }
+
+    /**
+     * The whole guide as last read: every channel, for picking favourites, and the day on
+     * the networks the Channels tab carries. Large; ask for it off the main thread.
+     */
+    static synchronized Guide everything(Context c) {
+        if (whole == null) whole = read(keptWhole(c));
+        return whole;
+    }
+
+    private static Guide read(File f) {
+        if (!f.exists()) return null;
+        try { return fromJson(new JSONObject(new String(Http.readAll(new FileInputStream(f)), StandardCharsets.UTF_8))); }
+        catch (IOException | JSONException damaged) { return null; }
+    }
+
+    private static void write(File f, Guide g) throws IOException {
+        try (FileOutputStream out = new FileOutputStream(f)) { out.write(toJson(g).toString().getBytes(StandardCharsets.UTF_8)); }
+        catch (JSONException e) { throw new IOException(e); }
     }
 
     static boolean stale(Guide g) {
@@ -183,10 +223,11 @@ final class Epg {
     /** Forgets the guide entirely: the address was removed. */
     static synchronized void forget(Context c) {
         loaded = null;
-        //noinspection ResultOfMethodCallIgnored
-        raw(c).delete();
-        //noinspection ResultOfMethodCallIgnored
-        kept(c).delete();
+        whole = null;
+        for (File f : new File[]{raw(c), kept(c), keptWhole(c)}) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
     }
 
     /**
@@ -205,22 +246,36 @@ final class Epg {
             fetch(address, file);
             fetched = System.currentTimeMillis();
         }
+        Set<String> favourites = new HashSet<>(prefs.epgFavourites());
         Guide g;
         try (InputStream in = open(file)) {
-            g = parse(in, System.currentTimeMillis(), prefs.epgGroup(), new HashSet<>(prefs.epgFavourites()));
+            g = parse(in, System.currentTimeMillis(), prefs.epgGroup(), favourites);
         } catch (XmlPullParserException notXmltv) {
             throw new IOException("that address isn't an XMLTV guide");
         }
         if (g.channels.isEmpty()) throw new IOException("the guide lists no channels");
         g.fetchedAt = fetched;
         nameFilms(g);
-        try (FileOutputStream out = new FileOutputStream(kept(c))) {
-            out.write(toJson(g).toString().getBytes(StandardCharsets.UTF_8));
-        } catch (JSONException e) {
-            throw new IOException(e);
+        artForFavourites(c, g, favourites);
+        Guide home = g.forHome(favourites);
+        write(keptWhole(c), g);
+        write(kept(c), home);
+        synchronized (Epg.class) { whole = g; loaded = home; }
+        return home;
+    }
+
+    /**
+     * A favourite channel's card shows the artwork of what's on, so the next few hours on
+     * those channels are looked up in the catalog by name. Names once looked up are kept,
+     * and most of a channel's day repeats, so this is quick after the first time.
+     */
+    private static void artForFavourites(Context c, Guide g, Set<String> favourites) {
+        long now = System.currentTimeMillis();
+        int[] budget = {40};
+        for (Show s : g.shows) {
+            if (!favourites.contains(s.channel) || s.end <= now || s.start > now + 6 * HOUR || s.imdb.startsWith("tt")) continue;
+            s.imdb = lookUp(c, s, budget);
         }
-        synchronized (Epg.class) { loaded = g; }
-        return g;
     }
 
     private static void fetch(String address, File into) throws IOException {
@@ -280,13 +335,11 @@ final class Epg {
         Set<String> searched = new HashSet<>(); // channels in the chosen group
         // The networks Phone TV's Channels tab carries: their whole day is kept, so that tab can follow it.
         Set<String> wantedNames = Channels.networkNames(), networks = new HashSet<>(), named = new HashSet<>();
-        XmlPullParser x = Xml.newPullParser();
-        x.setInput(in, null);
         long until = now + KEEP_AHEAD;
-        for (int e = x.next(); e != XmlPullParser.END_DOCUMENT; e = x.next()) {
-            if (e != XmlPullParser.START_TAG) continue;
-            if ("channel".equals(x.getName())) {
-                Channel c = readChannel(x);
+        Elements file = new Elements(new java.io.InputStreamReader(in, StandardCharsets.UTF_8));
+        for (String element = file.next(); element != null; element = file.next()) {
+            if (element.startsWith("<channel")) {
+                Channel c = readChannel(parser(element));
                 if (c.id.isEmpty() || g.byId.containsKey(c.id)) continue;
                 g.channels.add(c);
                 g.byId.put(c.id, c);
@@ -294,24 +347,110 @@ final class Epg {
                 // One feed per network is enough, and the first listed is nearly always the main (East) one.
                 String network = plain(c.name);
                 if (wantedNames.contains(network) && named.add(network)) networks.add(c.id);
-            } else if ("programme".equals(x.getName())) {
-                String channel = nz(x.getAttributeValue(null, "channel"));
-                boolean favourite = favourites.contains(channel) || networks.contains(channel);
-                long start = time(x.getAttributeValue(null, "start")), end = time(x.getAttributeValue(null, "stop"));
-                boolean wanted = (favourite || searched.contains(channel)) && end > now && start < until && end > start;
-                if (!wanted) { skip(x); continue; }
-                Show s = readShow(x);
-                s.channel = channel;
-                s.start = start;
-                s.end = end;
-                s.searched = searched.contains(channel);
-                // A guide with no categories at all: a dated, unnumbered programme of film length is taken for one.
-                if (s.unlabelled) s.film = end - start >= 75 * MINUTE && end - start <= 4 * HOUR;
-                if (!s.title.isEmpty() && (favourite || s.film)) g.shows.add(s);
+                continue;
+            }
+            // A programme. Nearly all of them are on channels nobody asked about or days away, and
+            // those are dropped on the strength of three attributes, without being read as XML at all.
+            // That is what makes a hundred-megabyte guide a matter of seconds.
+            String opening = element.substring(0, element.indexOf('>') + 1);
+            String channel = attribute(opening, "channel");
+            boolean favourite = favourites.contains(channel) || networks.contains(channel);
+            if (!favourite && !searched.contains(channel)) continue;
+            long start = time(attribute(opening, "start")), end = time(attribute(opening, "stop"));
+            if (end <= now || start >= until || end <= start) continue;
+            Show s = readShow(parser(element));
+            s.channel = channel;
+            s.start = start;
+            s.end = end;
+            s.searched = searched.contains(channel);
+            // A guide with no categories at all: a dated, unnumbered programme of film length is taken for one.
+            if (s.unlabelled) s.film = end - start >= 75 * MINUTE && end - start <= 4 * HOUR;
+            if (!s.title.isEmpty() && (favourite || s.film)) g.shows.add(s);
+        }
+        if (!file.sawAny) throw new XmlPullParserException("no channels or programmes");
+        Collections.sort(g.shows, (a, b) -> Long.compare(a.start, b.start));
+        g.channelCount = g.channels.size();
+        g.countryList = g.countCountries();
+        return g;
+    }
+
+    /**
+     * Walks an XMLTV file handing back each {@code <channel>} and {@code <programme>} element
+     * as text, whole, and skipping everything between. It knows nothing of XML beyond where
+     * those two elements start and stop, which is all it takes to decide whether one is worth
+     * parsing properly.
+     */
+    private static final class Elements {
+        private final java.io.Reader in;
+        private final StringBuilder text = new StringBuilder(128 * 1024);
+        private final char[] chunk = new char[64 * 1024];
+        private int at;          // everything before this in {@code text} has been dealt with
+        private boolean ended;
+        boolean sawAny;
+
+        Elements(java.io.Reader in) { this.in = in; }
+
+        String next() throws IOException {
+            while (true) {
+                int channel = text.indexOf("<channel", at), programme = text.indexOf("<programme", at);
+                int start = channel < 0 ? programme : programme < 0 ? channel : Math.min(channel, programme);
+                if (start < 0) {
+                    // Nothing in what's been read. Keep the tail in case a tag straddles the next chunk.
+                    at = Math.max(at, text.length() - 12);
+                    if (!more()) return null;
+                    continue;
+                }
+                String closing = start == channel ? "</channel>" : "</programme>";
+                int end = text.indexOf(closing, start);
+                int selfClosed = text.indexOf("/>", start), opened = text.indexOf(">", start);
+                if (end < 0 && selfClosed >= 0 && selfClosed + 1 == opened) {
+                    // "<channel id="x"/>": the whole element is its opening tag.
+                    String element = text.substring(start, opened + 1);
+                    at = opened + 1;
+                    sawAny = true;
+                    return element;
+                }
+                if (end < 0) {
+                    at = start;
+                    if (!more()) return null; // cut off mid-element: the download was truncated
+                    continue;
+                }
+                String element = text.substring(start, end + closing.length());
+                at = end + closing.length();
+                sawAny = true;
+                return element;
             }
         }
-        Collections.sort(g.shows, (a, b) -> Long.compare(a.start, b.start));
-        return g;
+
+        /** Reads another chunk, first dropping what has been dealt with so the buffer doesn't grow with the file. */
+        private boolean more() throws IOException {
+            if (ended) return false;
+            if (at > 0) { text.delete(0, at); at = 0; }
+            int n = in.read(chunk);
+            if (n < 0) { ended = true; return false; }
+            text.append(chunk, 0, n);
+            return true;
+        }
+    }
+
+    private static XmlPullParser parser(String element) throws IOException, XmlPullParserException {
+        XmlPullParser x = Xml.newPullParser();
+        x.setInput(new java.io.StringReader(element));
+        x.nextTag();
+        return x;
+    }
+
+    /** An attribute's value out of an opening tag, without parsing it. Empty when it isn't there. */
+    private static String attribute(String tag, String name) {
+        int at = tag.indexOf(" " + name + "=");
+        if (at < 0) return "";
+        int from = at + name.length() + 2;
+        if (from >= tag.length()) return "";
+        char quote = tag.charAt(from);
+        int to = tag.indexOf(quote, from + 1);
+        if ((quote != '"' && quote != '\'') || to < 0) return "";
+        String value = tag.substring(from + 1, to);
+        return value.indexOf('&') < 0 ? value : value.replace("&amp;", "&").replace("&apos;", "'").replace("&quot;", "\"");
     }
 
     private static Channel readChannel(XmlPullParser x) throws IOException, XmlPullParserException {
@@ -379,11 +518,6 @@ final class Epg {
                 if (m.find()) { s.season = Integer.parseInt(m.group(1)); s.episode = Integer.parseInt(m.group(2)); }
             }
         } catch (NumberFormatException odd) { /* left unnumbered */ }
-    }
-
-    private static void skip(XmlPullParser x) throws IOException, XmlPullParserException {
-        int depth = x.getDepth();
-        for (int e = x.next(); !(e == XmlPullParser.END_TAG && x.getDepth() == depth); e = x.next()) { /* past it */ }
     }
 
     /** "20261129203000 -0500": local time and how far it is from UTC. Zero when it can't be read. */
@@ -473,12 +607,16 @@ final class Epg {
             shows.put(new JSONArray().put(s.channel).put(s.title).put(s.start).put(s.end).put(s.film).put(s.year).put(s.icon).put(s.imdb)
                     .put(s.season).put(s.episode).put(s.searched));
         }
-        return new JSONObject().put("at", g.fetchedAt).put("channels", channels).put("shows", shows);
+        return new JSONObject().put("at", g.fetchedAt).put("channels", channels).put("shows", shows)
+                .put("count", g.channelCount).put("countries", new JSONArray(g.countryList));
     }
 
     private static Guide fromJson(JSONObject o) throws JSONException {
         Guide g = new Guide();
         g.fetchedAt = o.optLong("at");
+        g.channelCount = o.optInt("count");
+        JSONArray countries = o.optJSONArray("countries");
+        for (int i = 0; countries != null && i < countries.length(); i++) g.countryList.add(countries.optString(i));
         JSONArray channels = o.getJSONArray("channels"), shows = o.getJSONArray("shows");
         for (int i = 0; i < channels.length(); i++) {
             JSONArray a = channels.getJSONArray(i);

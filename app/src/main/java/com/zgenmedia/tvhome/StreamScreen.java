@@ -75,8 +75,9 @@ final class StreamScreen implements Overlay {
     private void fetch() {
         final String type = item.isShow() ? "series" : "movie";
         final String id = episodeId != null ? episodeId : item.id;
-        new Thread(() -> {
-            List<Addons.Stream> found = Addons.of(a).streams(type, id);
+        final long asked = System.currentTimeMillis();
+        Addons.of(a).streams(type, id, (soFar, done) -> {
+            final List<Addons.Stream> found = soFar;
             // A torrent plays here like anything else, through the engine's address on this device.
             // On the rare processor the engine isn't built for, it goes to Stremio if that's installed, and isn't listed if not.
             boolean engine = TorrentEngine.usable(), stremio = a.playerPackage(Prefs.PLAY_STREMIO) != null;
@@ -90,39 +91,67 @@ final class StreamScreen implements Overlay {
             }
             // The quality chosen in Settings goes to the top; everything else stays, underneath.
             VideoSupport.sortByPreference(found, StreamScreen::describe, a.prefs.preferredQuality());
-            a.main.post(() -> {
-                streams = found;
-                if (mayAutoPlay && a.prefs.autoPlayFirst()) {
-                    // Auto-play takes the first source this device can show, and brings the next few
-                    // along: if the first turns out to be dead, the player moves on by itself.
-                    // Sources this device likely can't show a picture for go to the back of the line.
-                    List<Addons.Stream> line = new ArrayList<>(), doubtful = new ArrayList<>();
-                    // Direct links first, since they start at once; torrents next; what may not show, last.
-                    List<Addons.Stream> swarms = new ArrayList<>();
-                    for (Addons.Stream s : found) {
-                        if (!s.playable()) continue;
-                        (!VideoSupport.likelyToShow(describe(s)) ? doubtful : s.infoHash != null ? swarms : line).add(s);
-                    }
-                    line.addAll(swarms);
-                    line.addAll(doubtful);
-                    if (!line.isEmpty()) {
-                        a.closeOverlay();
-                        play(line.get(0), line.subList(1, Math.min(line.size(), 1 + SPARES)));
-                        return;
-                    }
-                }
-                View f = a.focused();
-                boolean had = f != null && HomeActivity.isInside(f, root);
-                build();
-                if (had && a.usingRemote() && firstFocus != null) firstFocus.requestFocus();
-            });
-        }, "phonetv-sources").start();
+            a.main.post(() -> arrived(found, done, System.currentTimeMillis() - asked));
+        });
     }
+
+    /** Set once auto-play has started something, or the viewer has: later arrivals then only fill the list. */
+    private boolean settled;
+    private boolean stillAsking = true;
+
+    /**
+     * More sources are in. They go on screen straight away. If this visit is to auto-play,
+     * it starts as soon as there is a direct link to start, without waiting for the slower
+     * add-ons; with only torrents so far it gives the others a moment first, since a direct
+     * link starts sooner than a torrent does.
+     */
+    private void arrived(List<Addons.Stream> found, boolean done, long waitedMs) {
+        if (root.getParent() == null && streams != null) return; // the page was closed while an add-on was still answering
+        streams = found;
+        stillAsking = !done;
+        if (!settled && mayAutoPlay && a.prefs.autoPlayFirst()) {
+            // Sources this device likely can't show a picture for go to the back of the line.
+            List<Addons.Stream> line = new ArrayList<>(), doubtful = new ArrayList<>(), swarms = new ArrayList<>();
+            for (Addons.Stream s : found) {
+                if (!s.playable()) continue;
+                (!VideoSupport.likelyToShow(describe(s)) ? doubtful : s.infoHash != null ? swarms : line).add(s);
+            }
+            boolean direct = !line.isEmpty();
+            line.addAll(swarms);
+            line.addAll(doubtful);
+            if (!line.isEmpty() && (direct || done || waitedMs > TORRENT_ONLY_WAIT_MS)) {
+                settled = true;
+                a.closeOverlay();
+                // The next few ride along: if the first turns out to be dead, the player moves on by itself.
+                play(line.get(0), line.subList(1, Math.min(line.size(), 1 + SPARES)));
+                return;
+            }
+            if (!done) return; // keep the "asking" page up; nothing to choose from yet
+        }
+        if (done) settled = true;
+        // Redraw with what's here, leaving the remote on the source it was on.
+        View f = a.focused();
+        boolean had = f != null && HomeActivity.isInside(f, root);
+        Addons.Stream on = null;
+        for (Map.Entry<Addons.Stream, View> e : cards.entrySet()) if (e.getValue() == f) on = e.getKey();
+        build();
+        View same = on == null ? null : cards.get(on);
+        if (had && a.usingRemote()) {
+            if (same != null) same.requestFocus();
+            else if (firstFocus != null) firstFocus.requestFocus();
+        }
+    }
+
+    /** With only torrents answered, how long auto-play holds on for a direct link before starting one. */
+    private static final long TORRENT_ONLY_WAIT_MS = 2_500;
+    /** Each source's card on the page now, so focus can be put back on the same source after a redraw. */
+    private final Map<Addons.Stream, View> cards = new java.util.IdentityHashMap<>();
 
     private void build() {
         root.removeAllViews();
         root.setBackgroundColor(Ui.BG);
         firstFocus = null;
+        cards.clear();
         boolean land = a.land();
 
         // Artwork behind, faded towards the list, as on the title page.
@@ -161,6 +190,11 @@ final class StreamScreen implements Overlay {
             asking.setPadding(0, ui.dp(10), 0, ui.dp(12)); // this page has its own side margins
             column.addView(asking);
             column.addView(Loading.rows(a, 4, 72));
+        } else if (streams.isEmpty() && stillAsking) {
+            View asking = Loading.line(a, a.getString(R.string.sources_loading, Addons.of(a).all().size()));
+            asking.setPadding(0, ui.dp(10), 0, ui.dp(12));
+            column.addView(asking);
+            column.addView(Loading.rows(a, 4, 72));
         } else if (streams.isEmpty()) {
             column.addView(note(a.getString(R.string.sources_none)));
         } else {
@@ -174,7 +208,17 @@ final class StreamScreen implements Overlay {
             // The same pick auto-play would make: the first one that plays here and should show a picture.
             Addons.Stream best = null;
             for (Addons.Stream s : showing) if (s.playable() && VideoSupport.likelyToShow(describe(s))) { best = s; break; }
-            for (Addons.Stream s : showing) column.addView(card(s, s == best && showing.size() > 1));
+            for (Addons.Stream s : showing) {
+                View card = card(s, s == best && showing.size() > 1);
+                cards.put(s, card);
+                column.addView(card);
+            }
+            // Some add-ons are still thinking: say so under what has arrived, quietly.
+            if (stillAsking) {
+                View asking = Loading.line(a, a.getString(R.string.sources_more_coming));
+                asking.setPadding(0, ui.dp(10), 0, ui.dp(12));
+                column.addView(asking);
+            }
         }
 
         TextView back = ui.label("←", 17, Ui.TEXT, Ui.BOLD);
