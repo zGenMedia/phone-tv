@@ -3,20 +3,32 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.25.1 — 2026-11-29
+
+### Fixed
+- **Settings no longer jumps to the top** after a choice is made; the page
+  stays where it was.
+- **Picking My channels works.** The picker lists channels straight away and
+  narrows as you type any words of a name, in any order.
+- **Fire TV: pressing the Phone TV icon opens it.** Fire TV ignores a press
+  on the icon of an app that can be the Home app, so the TV icon is now its
+  own entry.
+
+### Changed
+- The TV guide's settings are under Settings › Sources.
+- A channel card shows what is on and next, and opens the title's page.
+
 ## 0.25.0 — 2026-11-29
 
 ### Added
 - **What's on, from your own TV guide.** Give Phone TV the address of an
-  XMLTV guide (the one an IPTV app such as TiviMate uses) under Settings ›
-  Home screen › TV guide, and For you gains two rows:
+  XMLTV guide (the one an IPTV app uses) under Settings › Sources › TV
+  guide, and For you gains two rows:
   - **On my channels now**: up to five favourite channels, each with what is
     showing, how long is left and what follows, kept current by the minute.
   - **Films on TV**: films that are on or start in the next six hours. It
     looks through the major US networks to begin with; the setting offers
     every channel in the guide, or one country's.
-  Choosing a card opens TiviMate when it is installed. TiviMate shares its
-  guide with no other app and its backup file is sealed, so the address is
-  typed in once rather than read from it.
 - **The focus outline glides between cards** instead of switching off one
   and on the next, and stays wrapped round the card as it zooms and the page
   scrolls. Settings › Look has the switch.

@@ -32,9 +32,8 @@ import java.util.zip.GZIPInputStream;
 /**
  * The viewer's own TV guide: what is on their channels now and for the rest of the day.
  *
- * It is read from an XMLTV address, the same one an IPTV app such as TiviMate is given.
- * TiviMate itself can't be asked: it shares its guide with no other app, and its backup
- * file is sealed. So the address is typed in once, in Settings.
+ * It is read from an XMLTV address, the same one an IPTV app is given. IPTV apps keep
+ * their guides to themselves, so the address is typed in once, in Settings.
  *
  * A guide can list ten thousand channels for a fortnight and run past a hundred
  * megabytes. Very little of that is wanted here, so it is read as a stream and only two
