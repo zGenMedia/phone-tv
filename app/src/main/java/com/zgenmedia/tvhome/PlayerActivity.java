@@ -665,7 +665,7 @@ public final class PlayerActivity extends Activity {
         if (!spares.isEmpty()) main.postDelayed(slowStart, torrent ? 3 * START_PATIENCE_MS : START_PATIENCE_MS);
         if (prefs.fastBuffering() == Prefs.FAST_ALWAYS
                 || (prefs.fastBuffering() == Prefs.FAST_AUTO && SLOW_HOSTS.contains(Uri.parse(url).getHost()))) severalConnections = true;
-        if (torrent) severalConnections = false; // the engine is on this device; more connections to it gain nothing
+        if (torrent) severalConnections = false; // it is served from this device; more connections to it gain nothing
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setUserAgent(Http.USER_AGENT)
                 .setAllowCrossProtocolRedirects(true)
@@ -1203,6 +1203,7 @@ public final class PlayerActivity extends Activity {
         if (player != null) { player.release(); player = null; }
         if (cards != null) cards.release();
         if (coverImages != null) coverImages.shutdown();
+        TorrentEngine.release(); // a torrent is only kept while it plays
         if (panorama != null) panorama.release();
         super.onDestroy();
     }

@@ -1,79 +1,296 @@
 package com.zgenmedia.tvhome;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
+import org.libtorrent4j.FileStorage;
+import org.libtorrent4j.Priority;
+import org.libtorrent4j.SessionManager;
+import org.libtorrent4j.Sha1Hash;
+import org.libtorrent4j.TorrentFlags;
+import org.libtorrent4j.TorrentHandle;
+import org.libtorrent4j.TorrentInfo;
+import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Torrent sources, played in Phone TV's own player by way of Stremio.
+ * Plays a torrent source in the built-in player.
  *
- * Phone TV carries no torrent engine of its own. Stremio does: while the Stremio app is
- * running, its engine listens on this device (and only this device) and will hand any
- * torrent over as an ordinary video address, which the built-in player can play like any
- * other. So a torrent source is offered only where Stremio is installed; it plays here
- * when Stremio's engine answers, and opens in Stremio itself when it doesn't.
+ * The player only knows how to play an address. So this stands between: it joins the
+ * torrent, and serves the one video file in it from an address on this device (loopback,
+ * unreachable from outside). The player reads that address like any other, and seeking is
+ * a request for a different part of the file, which is fetched ahead of everything else.
+ *
+ * One torrent at a time, and nothing is kept: what was downloaded is deleted when the
+ * player closes. While a film plays, the parts already fetched are shared with other
+ * peers, as the protocol expects.
+ *
+ * No Android classes here on purpose, so it can be run and tested on any machine.
  */
 final class TorrentEngine {
-    /** Where Stremio's engine listens. Loopback: nothing outside the device can reach it. */
-    static final String BASE = "http://127.0.0.1:11470";
+    /** How long to wait for the torrent's file list before giving the source up. */
+    private static final long METADATA_PATIENCE_MS = 90_000;
+    /** How long a single piece may take before the read is abandoned (the player then moves on). */
+    private static final long PIECE_PATIENCE_MS = 120_000;
+    /** Pieces asked for ahead of the one being read, each a little less urgent than the last. */
+    private static final int AHEAD = 8;
+    private static final String[] VIDEO = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".webm", ".ts", ".m2ts", ".wmv", ".mpg", ".mpeg"};
+
+    private static File home;                 // where the playing torrent's data lives
+    private static SessionManager session;
+    private static ServerSocket server;
+    private static Boolean usable;            // whether the native library loads on this device
+    /** Trackers and peers each known torrent came with, by info hash. */
+    private static final Map<String, List<String>> sources = new ConcurrentHashMap<>();
+
+    /** Held while joining or leaving a torrent, which can take a while; never taken on the main thread. */
+    private static final Object swarm = new Object();
+    private static Playing current;           // guarded by swarm
+
+    /** The torrent being played, once its contents are known. */
+    private static final class Playing {
+        String hash;
+        TorrentHandle handle;
+        TorrentInfo info;
+    }
 
     private TorrentEngine() {}
 
-    /** True for an address this engine serves; the player gives these more time to start. */
-    static boolean serves(String url) { return url != null && url.startsWith(BASE + "/"); }
-
-    /** Whether Stremio's engine is answering right now. Blocking, but only for a moment. */
-    static boolean running() {
-        try { Http.get(BASE + "/settings", new HashMap<String, String>(), 1_200); return true; }
-        catch (IOException | RuntimeException asleep) { return false; }
+    /** Whether torrents can be played on this device at all (the engine is built for its processor). */
+    static synchronized boolean usable() {
+        if (usable == null) {
+            try { org.libtorrent4j.LibTorrent.version(); usable = true; }
+            catch (Throwable missing) { usable = false; } // UnsatisfiedLinkError on a processor it wasn't built for
+        }
+        return usable;
     }
 
-    /** The address a torrent's file will play from, when the add-on said which file it is. Null otherwise. */
-    static String address(Addons.Stream s) {
-        return s.infoHash == null || s.fileIdx < 0 ? null : BASE + "/" + s.infoHash.toLowerCase(Locale.ROOT) + "/" + s.fileIdx;
+    /** True for an address served from here; the player gives these longer to start. */
+    static boolean serves(String url) {
+        ServerSocket s = server;
+        return s != null && url != null && url.startsWith("http://127.0.0.1:" + s.getLocalPort() + "/");
     }
 
     /**
-     * Hands the torrent to the engine, with the trackers the add-on named, and returns the
-     * address its video will play from. When the add-on didn't say which file is the video,
-     * the engine is asked, and failing that the largest file is taken. Blocking: the engine
-     * answers once it has found the torrent's contents, which can take a little while.
+     * The address a torrent's video will play from. Nothing is joined or downloaded until
+     * the player actually asks for it, so a line-up of spare sources costs nothing.
+     *
+     * @param dir     a folder this app may fill and empty
+     * @param fileIdx which file in the torrent, or -1 for "the video" (the largest one)
+     * @param from    the add-on's "sources": trackers as "tracker:udp://…"; anything else is passed over
+     * @param name    the file's name if known; only its ending matters, for the player to tell the format
      */
-    static String prepare(Addons.Stream s) throws IOException, JSONException {
-        String hash = s.infoHash.toLowerCase(Locale.ROOT);
-        JSONArray from = new JSONArray().put("dht:" + hash);
-        for (String source : s.sources) from.put(source);
-        JSONObject ask = new JSONObject()
-                .put("torrent", new JSONObject().put("infoHash", hash))
-                .put("peerSearch", new JSONObject().put("sources", from).put("min", 40).put("max", 150));
-        if (s.fileIdx < 0) ask.put("guessFileIdx", new JSONObject());
-        HashMap<String, String> headers = new HashMap<>();
-        headers.put("Content-Type", "application/json");
-        JSONObject told;
-        try {
-            told = new JSONObject(new String(Http.post(BASE + "/" + hash + "/create", headers, ask.toString(), 60_000), StandardCharsets.UTF_8));
-        } catch (IOException | JSONException slow) {
-            // Knowing the file, the plain address works without this step: the engine finds the torrent on first read.
-            if (s.fileIdx >= 0) return address(s);
-            throw slow;
+    static synchronized String address(File dir, String infoHash, int fileIdx, List<String> from, String name) throws IOException {
+        if (home == null) { home = new File(dir, "torrent"); wipe(home); }
+        if (server == null) {
+            server = new ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"));
+            final ServerSocket listening = server;
+            Thread t = new Thread(() -> {
+                while (!listening.isClosed()) {
+                    try { final Socket s = listening.accept(); new Thread(() -> answer(s), "phonetv-torrent-read").start(); }
+                    catch (IOException closed) { return; }
+                }
+            }, "phonetv-torrent-http");
+            t.setDaemon(true);
+            t.start();
         }
-        int file = s.fileIdx >= 0 ? s.fileIdx : told.optInt("guessedFileIdx", -1);
-        if (file < 0) file = largest(told.optJSONArray("files"));
-        if (file < 0) throw new IOException("no video in this torrent");
-        return BASE + "/" + hash + "/" + file;
+        String hash = infoHash.toLowerCase(Locale.ROOT);
+        sources.put(hash, from == null ? new ArrayList<String>() : new ArrayList<>(from));
+        String ending = ".mkv";
+        if (name != null) for (String e : VIDEO) if (name.toLowerCase(Locale.ROOT).endsWith(e)) ending = e;
+        return "http://127.0.0.1:" + server.getLocalPort() + "/" + hash + "/" + fileIdx + "/video" + ending;
     }
 
-    private static int largest(JSONArray files) {
-        int at = -1;
-        long most = 0;
-        for (int i = 0; files != null && i < files.length(); i++) {
-            long size = files.optJSONObject(i) == null ? 0 : files.optJSONObject(i).optLong("length");
-            if (size > most) { most = size; at = i; }
+    /** The player has closed: leave the swarm and delete what was fetched. Safe to call when nothing is playing. */
+    static void release() {
+        if (home == null) return;
+        new Thread(() -> {
+            synchronized (swarm) { drop(); }
+        }, "phonetv-torrent-release").start();
+    }
+
+    // ------------------------------------------------------------ joining
+
+    /** Joins the torrent if it isn't the one already playing, and waits until its file list is known. */
+    private static Playing join(String hash) throws IOException {
+        synchronized (swarm) { return joinLocked(hash); }
+    }
+
+    private static Playing joinLocked(String hash) throws IOException {
+        if (current != null && current.hash.equals(hash) && current.handle.isValid()) return current;
+        drop();
+        if (session == null) {
+            session = new SessionManager();
+            session.start();
         }
-        return at;
+        StringBuilder magnet = new StringBuilder("magnet:?xt=urn:btih:").append(hash);
+        List<String> from = sources.get(hash);
+        if (from != null) for (String s : from) {
+            if (s.startsWith("tracker:")) magnet.append("&tr=").append(URLEncoder.encode(s.substring(8), "UTF-8"));
+            else if (s.startsWith("peer:")) magnet.append("&x.pe=").append(s.substring(5)); // a peer named outright
+        }
+        File dir = new File(home, hash);
+        if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("no room for the torrent");
+        session.download(magnet.toString(), dir, TorrentFlags.SEQUENTIAL_DOWNLOAD);
+        Sha1Hash key = Sha1Hash.parseHex(hash);
+        long until = System.currentTimeMillis() + METADATA_PATIENCE_MS;
+        TorrentHandle handle = null;
+        while (System.currentTimeMillis() < until) {
+            if (handle == null || !handle.isValid()) handle = session.find(key);
+            if (handle != null && handle.isValid() && handle.status().hasMetadata() && handle.torrentFile() != null) break;
+            pause(250);
+        }
+        if (handle == null || !handle.isValid() || !handle.status().hasMetadata() || handle.torrentFile() == null) {
+            if (handle != null && handle.isValid()) session.remove(handle);
+            throw new IOException("nobody is sharing this torrent");
+        }
+        Playing p = new Playing();
+        p.hash = hash;
+        p.handle = handle;
+        p.info = handle.torrentFile();
+        current = p;
+        return p;
+    }
+
+    private static void drop() {
+        if (current != null) {
+            try { if (current.handle.isValid()) session.remove(current.handle); } catch (RuntimeException gone) { /* already left */ }
+            current = null;
+            pause(300); // the files are let go a moment after the torrent is
+        }
+        if (home != null) wipe(home);
+    }
+
+    /** The video among a torrent's files: the one asked for, or the largest that looks like video. */
+    private static int pick(TorrentInfo info, int wanted) {
+        FileStorage files = info.files();
+        if (wanted >= 0 && wanted < files.numFiles()) return wanted;
+        int best = -1, bestAny = 0;
+        for (int i = 0; i < files.numFiles(); i++) {
+            String name = files.fileName(i).toLowerCase(Locale.ROOT);
+            boolean video = false;
+            for (String e : VIDEO) video |= name.endsWith(e);
+            if (video && (best < 0 || files.fileSize(i) > files.fileSize(best))) best = i;
+            if (files.fileSize(i) > files.fileSize(bestAny)) bestAny = i;
+        }
+        return best >= 0 ? best : bestAny;
+    }
+
+    // ------------------------------------------------------------ serving
+
+    /** One request from the player: "GET /hash/file/video.mkv", usually with a Range. */
+    private static void answer(Socket socket) {
+        try (Socket s = socket) {
+            BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), "ISO-8859-1"));
+            String first = in.readLine(), line, range = null;
+            if (first == null) return;
+            while ((line = in.readLine()) != null && !line.isEmpty()) {
+                if (line.toLowerCase(Locale.ROOT).startsWith("range:")) range = line.substring(6).trim();
+            }
+            OutputStream out = s.getOutputStream();
+            String[] path = first.split(" ").length > 1 ? first.split(" ")[1].split("/") : new String[0];
+            if (path.length < 3) { refuse(out, "404 Not Found"); return; }
+
+            Playing p;
+            int file;
+            try {
+                p = join(path[1]);
+                file = pick(p.info, Integer.parseInt(path[2]));
+            } catch (IOException | RuntimeException nobody) { refuse(out, "504 Gateway Timeout"); return; }
+
+            FileStorage files = p.info.files();
+            long size = files.fileSize(file), start = files.fileOffset(file);
+            File onDisk = new File(home, p.hash + "/" + files.filePath(file));
+            if (size > home.getUsableSpace() + onDisk.length()) { refuse(out, "507 Insufficient Storage"); return; }
+            // Only this file is wanted; the rest of the torrent is left alone.
+            Priority[] wanted = new Priority[files.numFiles()];
+            for (int i = 0; i < wanted.length; i++) wanted[i] = i == file ? Priority.DEFAULT : Priority.IGNORE;
+            p.handle.prioritizeFiles(wanted);
+
+            long from = 0, to = size - 1;
+            if (range != null && range.startsWith("bytes=")) {
+                String[] r = range.substring(6).split("-", -1);
+                if (!r[0].isEmpty()) from = Long.parseLong(r[0]);
+                if (r.length > 1 && !r[1].isEmpty()) to = Math.min(size - 1, Long.parseLong(r[1]));
+            }
+            if (from > to || from >= size) { refuse(out, "416 Range Not Satisfiable"); return; }
+            out.write(((range != null ? "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes " + from + "-" + to + "/" + size + "\r\n" : "HTTP/1.1 200 OK\r\n")
+                    + "Content-Length: " + (to - from + 1) + "\r\nContent-Type: " + type(files.fileName(file))
+                    + "\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n").getBytes("ISO-8859-1"));
+
+            // A new request is the player starting or jumping: what was urgent a moment ago no longer is.
+            p.handle.clearPieceDeadlines();
+            int pieceLength = p.info.pieceLength(), asked = -1;
+            byte[] buf = new byte[64 * 1024];
+            RandomAccessFile reader = null;
+            try {
+                long at = from;
+                while (at <= to) {
+                    int piece = (int) ((start + at) / pieceLength);
+                    if (piece != asked) {
+                        // This piece now, the next few right behind it.
+                        for (int k = 0; k < AHEAD && piece + k < p.info.numPieces(); k++) p.handle.setPieceDeadline(piece + k, 400 * k);
+                        asked = piece;
+                    }
+                    long waited = 0;
+                    while (!p.handle.havePiece(piece)) {
+                        if (!p.handle.isValid() || (waited += 100) > PIECE_PATIENCE_MS) return; // hanging up tells the player to move on
+                        pause(100);
+                    }
+                    if (reader == null) reader = open(onDisk);
+                    long pieceEnd = (long) (piece + 1) * pieceLength - start; // first byte of the file that isn't in this piece
+                    int n = (int) Math.min(buf.length, Math.min(to + 1, pieceEnd) - at);
+                    reader.seek(at);
+                    reader.readFully(buf, 0, n);
+                    out.write(buf, 0, n);
+                    at += n;
+                }
+                out.flush();
+            } finally {
+                if (reader != null) reader.close();
+            }
+        } catch (IOException | RuntimeException hungUp) {
+            // The player closed the connection: it is seeking, or has stopped. Nothing to do.
+        }
+    }
+
+    /** A finished piece is on disk a beat after it is reported; the file itself may be that new too. */
+    private static RandomAccessFile open(File f) throws IOException {
+        for (int tries = 0; tries < 50 && !f.exists(); tries++) pause(100);
+        return new RandomAccessFile(f, "r");
+    }
+
+    private static void refuse(OutputStream out, String status) throws IOException {
+        out.write(("HTTP/1.1 " + status + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes("ISO-8859-1"));
+        out.flush();
+    }
+
+    private static String type(String name) {
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.endsWith(".mp4") || n.endsWith(".m4v") ? "video/mp4" : n.endsWith(".webm") ? "video/webm"
+                : n.endsWith(".avi") ? "video/x-msvideo" : n.endsWith(".ts") || n.endsWith(".m2ts") ? "video/mp2t" : "video/x-matroska";
+    }
+
+    private static void wipe(File dir) {
+        File[] inside = dir.listFiles();
+        if (inside != null) for (File f : inside) {
+            if (f.isDirectory()) wipe(f);
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
+    }
+
+    private static void pause(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 }

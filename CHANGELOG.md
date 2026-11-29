@@ -3,6 +3,23 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.24.0 — 2026-11-29
+
+### Added
+- **Torrent sources play in the built-in player, with nothing else
+  installed.** Phone TV now has its own torrent engine. A torrent source
+  from an add-on is listed with the direct links and plays like them, with
+  the same controls, seeking, picture modes and cards. Only the video file
+  is fetched, and it is deleted when the player closes. Auto-play still
+  starts with direct links, which begin at once, and keeps torrents as the
+  next in line.
+
+### Changed
+- This replaces 0.23.0's route through Stremio's engine. Stremio is no
+  longer needed for torrents, and they no longer depend on it being open.
+- The download is larger (about 29 MB, from 7) because the engine is built
+  in for every processor Android runs on.
+
 ## 0.23.0 — 2026-11-28
 
 ### Added

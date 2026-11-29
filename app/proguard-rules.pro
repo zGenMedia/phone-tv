@@ -7,3 +7,6 @@
 # and its native half calls back into these classes by name too. Renaming either breaks sound.
 -keep class androidx.media3.decoder.ffmpeg.** { *; }
 -keep class androidx.media3.decoder.** { native <methods>; }
+
+# The torrent engine's native half calls back into these by name.
+-keep class org.libtorrent4j.** { *; }

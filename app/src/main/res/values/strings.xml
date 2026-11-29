@@ -453,8 +453,7 @@
     <string name="sources_none">None of your add-ons have a source for this. Try again later, or add another add-on in Settings › Add-ons.</string>
     <string name="sources_all">All · %1$d</string>
     <string name="sources_torrent">Torrent · opens in Stremio</string>
-    <string name="sources_torrent_here">Torrent · plays here through Stremio</string>
-    <string name="sources_torrent_readying">Getting the torrent ready…</string>
+    <string name="sources_torrent_here">Torrent · may take a moment to start</string>
     <string name="sources_youtube">Opens in YouTube</string>
     <string name="sources_web">Opens a web page</string>
     <string name="sources_best">BEST MATCH FOR THIS DEVICE</string>

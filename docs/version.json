@@ -1,7 +1,7 @@
 {
-  "versionCode": 50,
-  "versionName": "0.23.0",
+  "versionCode": 51,
+  "versionName": "0.24.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "7d785e118abb0c1119568ab689580eebbef5edfa6415df012a175af9809a6b3f",
-  "notes": "Sources that used to open in Stremio now play in the built-in player while Stremio is running."
+  "sha256": "c300912ef15eb83f72710e05297d6626f4d7819d6613bd5743a7b7eb8bdfcd37",
+  "notes": "Every kind of source an add-on offers now plays in the built-in player. This update is a larger download (29 MB)."
 }
