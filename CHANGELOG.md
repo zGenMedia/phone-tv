@@ -3,6 +3,32 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.25.0 — 2026-11-29
+
+### Added
+- **What's on, from your own TV guide.** Give Phone TV the address of an
+  XMLTV guide (the one an IPTV app such as TiviMate uses) under Settings ›
+  Home screen › TV guide, and For you gains two rows:
+  - **On my channels now**: up to five favourite channels, each with what is
+    showing, how long is left and what follows, kept current by the minute.
+  - **Films on TV**: films that are on or start in the next six hours. It
+    looks through the major US networks to begin with; the setting offers
+    every channel in the guide, or one country's.
+  Choosing a card opens TiviMate when it is installed. TiviMate shares its
+  guide with no other app and its backup file is sealed, so the address is
+  typed in once rather than read from it.
+- **The focus outline glides between cards** instead of switching off one
+  and on the next, and stays wrapped round the card as it zooms and the page
+  scrolls. Settings › Look has the switch.
+- **Tabs open as you move along the top menu**, after the remote rests on
+  one for a moment; no need to press OK. Also a switch under Settings › Look.
+
+### Improved
+- Card zooms and fades are drawn as a single texture while they run, which
+  is lighter work for small TV boxes.
+- The guide is read and kept off the main thread, and the time-left labels
+  update in place rather than by redrawing the page.
+
 ## 0.24.0 — 2026-11-29
 
 ### Added

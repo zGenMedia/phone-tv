@@ -1,7 +1,7 @@
 {
-  "versionCode": 51,
-  "versionName": "0.24.0",
+  "versionCode": 52,
+  "versionName": "0.25.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "c300912ef15eb83f72710e05297d6626f4d7819d6613bd5743a7b7eb8bdfcd37",
-  "notes": "Every kind of source an add-on offers now plays in the built-in player. This update is a larger download (29 MB)."
+  "sha256": "ecb282775e13809adbd24482e3527336afbd60d5cec00f91745cadfd65923ddc",
+  "notes": "What's on from your own TV guide, a focus outline that glides between cards, and tabs that open as you move across them."
 }
