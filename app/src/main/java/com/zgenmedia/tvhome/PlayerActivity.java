@@ -247,6 +247,8 @@ public final class PlayerActivity extends Activity {
         subtitleButton = option(buttons, R.string.player_subtitles, () -> pickTrack(C.TRACK_TYPE_TEXT));
         pictureButton = option(buttons, R.string.player_picture, this::pickPicture);
         speedButton = option(buttons, R.string.player_speed, this::pickSpeed);
+        timingButton = option(buttons, R.string.player_sub_timing, this::pickSubtitleTiming);
+        sleepButton = option(buttons, R.string.player_sleep, this::pickSleep);
 
         gap(buttons);
         if (nextEpisode != null) nextButton = button(buttons, getString(R.string.player_next), () -> leave(RESULT_NEXT));
@@ -444,7 +446,7 @@ public final class PlayerActivity extends Activity {
         finish();
     }
 
-    private TextView audioButton, subtitleButton, pictureButton, speedButton;
+    private TextView audioButton, subtitleButton, pictureButton, speedButton, timingButton, sleepButton;
 
     /** A little air and a hairline between groups of buttons. */
     private void gap(LinearLayout row) {
@@ -482,6 +484,8 @@ public final class PlayerActivity extends Activity {
         setOption(speedButton, player == null ? getString(R.string.player_speed_normal) : speedName(player.getPlaybackParameters().speed));
         setOption(audioButton, chosenTrack(C.TRACK_TYPE_AUDIO));
         setOption(subtitleButton, chosenTrack(C.TRACK_TYPE_TEXT));
+        setOption(timingButton, timingName(subtitleShift()));
+        setOption(sleepButton, sleepName());
     }
 
     /** The track playing now, briefly: "English · 5.1", or "Off" for subtitles. */
@@ -608,6 +612,97 @@ public final class PlayerActivity extends Activity {
                 .setSingleChoiceItems(names, chosen, (d, which) -> { player.setPlaybackSpeed(SPEEDS[which]); refreshOptions(); d.dismiss(); }).show();
     }
 
+    // Subtitles that run ahead of the talking, or behind it. Kept for the show, so a marathon is fixed once.
+    private static final long[] SHIFTS_MS = {-10_000, -5_000, -3_000, -2_000, -1_500, -1_000, -750, -500, -250, 0,
+            250, 500, 750, 1_000, 1_500, 2_000, 3_000, 5_000, 10_000};
+    private static final Map<String, Long> SHIFTED = new java.util.HashMap<>();
+    private PlayerDecoders decoders;
+
+    private long subtitleShift() {
+        Long ms = SHIFTED.get(pictureKey());
+        return ms == null ? 0 : ms;
+    }
+
+    private void pickSubtitleTiming() {
+        String[] names = new String[SHIFTS_MS.length];
+        int chosen = 0;
+        for (int i = 0; i < SHIFTS_MS.length; i++) {
+            names[i] = timingName(SHIFTS_MS[i]);
+            if (SHIFTS_MS[i] == subtitleShift()) chosen = i;
+        }
+        new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_sub_timing)
+                .setSingleChoiceItems(names, chosen, (d, which) -> {
+                    if (SHIFTS_MS[which] == 0) SHIFTED.remove(pictureKey()); else SHIFTED.put(pictureKey(), SHIFTS_MS[which]);
+                    if (decoders != null) decoders.shiftSubtitles(SHIFTS_MS[which]);
+                    refreshOptions();
+                    d.dismiss();
+                }).show();
+    }
+
+    private String timingName(long ms) {
+        if (ms == 0) return getString(R.string.player_sub_timing_none);
+        String seconds = new java.text.DecimalFormat("0.##").format(Math.abs(ms) / 1000.0);
+        return getString(ms > 0 ? R.string.player_sub_later : R.string.player_sub_earlier, seconds);
+    }
+
+    // Falling asleep in front of it. The timer belongs to the sitting, not the episode, so it
+    // carries on counting when the next one starts.
+    private static final int[] SLEEP_MINUTES = {0, 15, 30, 45, 60, 90, 120};
+    private static long sleepAt;          // on the clock that keeps running while the device dozes; 0 for none
+    private static boolean sleepAfterThis;
+    private final Runnable goToSleep = () -> {
+        clearSleep();
+        if (player != null) player.pause();
+        leave(RESULT_CANCELED);
+    };
+
+    private static void clearSleep() { sleepAt = 0; sleepAfterThis = false; }
+
+    private void armSleep() {
+        main.removeCallbacks(goToSleep);
+        if (sleepAt > 0) main.postDelayed(goToSleep, Math.max(0, sleepAt - android.os.SystemClock.elapsedRealtime()));
+    }
+
+    private void pickSleep() {
+        String[] names = new String[SLEEP_MINUTES.length + 1];
+        names[0] = getString(R.string.player_off);
+        for (int i = 1; i < SLEEP_MINUTES.length; i++) names[i] = getString(R.string.player_sleep_minutes, SLEEP_MINUTES[i]);
+        names[SLEEP_MINUTES.length] = getString(R.string.player_sleep_end);
+        new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_sleep)
+                .setSingleChoiceItems(names, sleepAfterThis ? SLEEP_MINUTES.length : sleepAt > 0 ? -1 : 0, (d, which) -> {
+                    clearSleep();
+                    if (which == SLEEP_MINUTES.length) sleepAfterThis = true;
+                    else if (which > 0) sleepAt = android.os.SystemClock.elapsedRealtime() + SLEEP_MINUTES[which] * 60_000L;
+                    armSleep();
+                    refreshOptions();
+                    d.dismiss();
+                }).show();
+    }
+
+    private String sleepName() {
+        if (sleepAfterThis) return getString(R.string.player_sleep_end_short);
+        if (sleepAt == 0) return getString(R.string.player_off);
+        long left = Math.max(1, (sleepAt - android.os.SystemClock.elapsedRealtime() + 59_999) / 60_000);
+        return getString(R.string.player_sleep_minutes, (int) left);
+    }
+
+    /** On a TV that can, runs the screen at the film's own rate. Asked once per start. */
+    private boolean screenMatched;
+
+    private void matchScreen(Tracks tracks) {
+        if (screenMatched || !prefs.matchFrameRate()) return;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_VIDEO) continue;
+            for (int i = 0; i < g.length; i++) {
+                float rate = g.getTrackFormat(i).frameRate;
+                if (!g.isTrackSelected(i) || rate <= 0) continue;
+                screenMatched = true;
+                FrameRate.match(getWindow(), rate);
+                return;
+            }
+        }
+    }
+
     private String speedName(float speed) {
         return speed == 1f ? getString(R.string.player_speed_normal) : (speed == Math.round(speed) ? String.valueOf(Math.round(speed)) : String.valueOf(speed)) + "×";
     }
@@ -658,6 +753,8 @@ public final class PlayerActivity extends Activity {
     private void startPlayer(long resumeMs) {
         if (url == null) { finish(); return; }
         hasPlayed = false;
+        screenMatched = false;
+        armSleep();
         quietSince = android.os.SystemClock.uptimeMillis();
         main.removeCallbacks(slowStart);
         // A torrent has to find its peers before the first byte; it gets longer before the next source is tried.
@@ -673,10 +770,10 @@ public final class PlayerActivity extends Activity {
                 .setDefaultRequestProperties(headers);
         // Sound: the device's own decoders first; for formats it lacks (Dolby and DTS on most phones
         // and PC emulators) the bundled software decoder takes over, so a film is never silent.
-        androidx.media3.exoplayer.DefaultRenderersFactory renderers = new androidx.media3.exoplayer.DefaultRenderersFactory(this)
-                .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-                .setEnableDecoderFallback(true);
-        player = new ExoPlayer.Builder(this, renderers)
+        // Picture: the same order. Formats the device has no chip for are decoded in software.
+        decoders = new PlayerDecoders(this);
+        decoders.shiftSubtitles(subtitleShift());
+        player = new ExoPlayer.Builder(this, decoders)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(
                         severalConnections && plainFile() ? new ParallelSource.Factory(http, Uri.parse(url), prefs.bufferConnections()) : http))
                 .build();
@@ -698,6 +795,8 @@ public final class PlayerActivity extends Activity {
             selector.setParameters(selector.buildUponParameters()
                     .setExceedRendererCapabilitiesIfNecessary(true)
                     .setExceedVideoConstraintsIfNecessary(true)
+                    // Tunnelling hands sound and picture to the TV's own pipeline. It needs a plain surface.
+                    .setTunnelingEnabled(prefs.tunneling() && !bending)
                     .clearViewportSizeConstraints());
         }
         player.addListener(new Player.Listener() {
@@ -712,13 +811,28 @@ public final class PlayerActivity extends Activity {
             @Override public void onPositionDiscontinuity(Player.PositionInfo from, Player.PositionInfo to, int reason) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) quietSince = android.os.SystemClock.uptimeMillis();
             }
-            @Override public void onRenderedFirstFrame() { dropCover(); }
+            @Override public void onRenderedFirstFrame() {
+                dropCover();
+                // It's playing. The other links have a minute left to be useful, then they're forgotten.
+                main.removeCallbacks(forgetSpares);
+                main.postDelayed(forgetSpares, KEEP_SPARES_MS);
+            }
             @Override public void onPlaybackStateChanged(int state) {
                 if (android.os.SystemClock.uptimeMillis() >= noticeUntil) status.setText("");
                 buffering.setVisibility(state == Player.STATE_BUFFERING ? View.VISIBLE : View.GONE);
-                if (state == Player.STATE_READY) { hasPlayed = true; main.removeCallbacks(slowStart); cards.onStarted(); }
+                if (state == Player.STATE_READY) {
+                    if (tooShortToBeIt()) { nextSource(); return; }
+                    hasPlayed = true;
+                    main.removeCallbacks(slowStart);
+                    cards.onStarted();
+                }
                 if (state == Player.STATE_BUFFERING && hasPlayed && player != null && player.getPlayWhenReady()) noteStall();
-                if (state == Player.STATE_ENDED) { markFinished(); if (nextEpisode != null) leave(RESULT_NEXT); else finish(); }
+                if (state == Player.STATE_ENDED) {
+                    markFinished();
+                    boolean bedtime = sleepAfterThis;
+                    if (bedtime) clearSleep();
+                    if (nextEpisode != null && !bedtime) leave(RESULT_NEXT); else finish();
+                }
             }
             @Override public void onIsPlayingChanged(boolean playing) {
                 playButton.setText(playing ? "❚❚" : "▶");
@@ -747,6 +861,7 @@ public final class PlayerActivity extends Activity {
                     if (unplayed == null && g.length > 0) unplayed = describeVideo(g.getTrackFormat(0));
                 }
                 if (hasVideo && !showing && !toldNoPicture) { toldNoPicture = true; noPicture(unplayed); }
+                matchScreen(tracks);
             }
             @Override public void onPlayerError(PlaybackException e) { failed(e); }
         });
@@ -817,6 +932,24 @@ public final class PlayerActivity extends Activity {
     // ------------------------------------------------------------ the next source
 
     private final java.util.ArrayDeque<Bundle> spares = new java.util.ArrayDeque<>();
+    /** How long the other links are kept once a source is showing. They live in memory only and are never written to the device. */
+    private static final long KEEP_SPARES_MS = 60_000;
+    /** A "film" shorter than this is a placeholder (a host's "file removed" clip, a sample), not the film. */
+    private static final long TOO_SHORT_MS = 5 * 60_000;
+    private final Runnable forgetSpares = () -> { spares.clear(); refreshSourceLine(); };
+
+    /** True when what has loaded is a few minutes long and there is another source to try instead. */
+    private boolean tooShortToBeIt() {
+        if (plex != null || spares.isEmpty() || player == null) return false;
+        long length = player.getDuration();
+        if (length == C.TIME_UNSET || length <= 0 || length >= TOO_SHORT_MS) return false;
+        say(getString(R.string.player_too_short), 5000);
+        return true;
+    }
+
+    private void refreshSourceLine() {
+        if (sourceLine != null) sourceLine.setText(TextUtils.join("  ·  ", nonEmpty(label, addon)));
+    }
     private int sourceNumber = 1, sourceCount = 1;
     private TextView sourceLine;
     /** A source that hasn't shown a frame after this long is treated as dead, when there's another to try. */
@@ -847,8 +980,9 @@ public final class PlayerActivity extends Activity {
         toldNoPicture = false;
         main.removeCallbacks(saver);
         main.removeCallbacks(slowStart);
+        main.removeCallbacks(forgetSpares);
         if (player != null) { player.release(); player = null; }
-        if (sourceLine != null) sourceLine.setText(TextUtils.join("  ·  ", nonEmpty(label, addon)));
+        refreshSourceLine();
         startPlayer(at);
         say(getString(R.string.player_next_source, sourceNumber, sourceCount), 6000);
         return true;

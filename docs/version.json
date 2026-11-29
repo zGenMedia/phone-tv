@@ -1,7 +1,7 @@
 {
-  "versionCode": 55,
-  "versionName": "0.26.1",
+  "versionCode": 56,
+  "versionName": "0.27.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "fb67b4d557c4678e1067d5ed485bd85e07f0840d10ae7777674234f8689b587d",
-  "notes": "Fixes the slowdown after adding a TV guide, shows sources as each add-on answers, and makes joining a household clearer."
+  "sha256": "ccbb9b57589ff45ffad27e969bf25c3fb6465f8033338a0da6b1c6b95fd408c0",
+  "notes": "A source that fails moves on to the next by itself, you can choose which add-on is tried first, more video formats play, and the player gains subtitle timing and a sleep timer."
 }

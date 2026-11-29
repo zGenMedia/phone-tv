@@ -39,7 +39,7 @@ final class StreamScreen implements Overlay {
     /** "Play the first source" may act on this page. False when the viewer asked to see the list. */
     private final boolean mayAutoPlay;
     /** How many other sources ride along with an auto-played one, to fall back on. */
-    private static final int SPARES = 5;
+    private static final int SPARES = 40;
 
     private List<Addons.Stream> streams;  // null while loading
     private String onlyAddon;             // null: all add-ons
@@ -76,7 +76,7 @@ final class StreamScreen implements Overlay {
         final String type = item.isShow() ? "series" : "movie";
         final String id = episodeId != null ? episodeId : item.id;
         final long asked = System.currentTimeMillis();
-        Addons.of(a).streams(type, id, (soFar, done) -> {
+        Addons.of(a).streams(type, id, (soFar, done, waiting) -> {
             final List<Addons.Stream> found = soFar;
             // A torrent plays here like anything else, through the engine's address on this device.
             // On the rare processor the engine isn't built for, it goes to Stremio if that's installed, and isn't listed if not.
@@ -91,7 +91,17 @@ final class StreamScreen implements Overlay {
             }
             // The quality chosen in Settings goes to the top; everything else stays, underneath.
             VideoSupport.sortByPreference(found, StreamScreen::describe, a.prefs.preferredQuality());
-            a.main.post(() -> arrived(found, done, System.currentTimeMillis() - asked));
+            // Then the viewer's chosen add-on ahead of the rest, each side keeping the order it was just given.
+            final String first = a.prefs.firstAddon();
+            if (!first.isEmpty()) {
+                List<Addons.Stream> theirs = new ArrayList<>(), others = new ArrayList<>();
+                for (Addons.Stream s : found) (first.equals(s.addon) ? theirs : others).add(s);
+                found.clear();
+                found.addAll(theirs);
+                found.addAll(others);
+            }
+            final boolean firstPending = !first.isEmpty() && waiting.contains(first);
+            a.main.post(() -> arrived(found, done, firstPending, System.currentTimeMillis() - asked));
         });
     }
 
@@ -105,24 +115,19 @@ final class StreamScreen implements Overlay {
      * add-ons; with only torrents so far it gives the others a moment first, since a direct
      * link starts sooner than a torrent does.
      */
-    private void arrived(List<Addons.Stream> found, boolean done, long waitedMs) {
+    private void arrived(List<Addons.Stream> found, boolean done, boolean firstPending, long waitedMs) {
         if (root.getParent() == null && streams != null) return; // the page was closed while an add-on was still answering
         streams = found;
         stillAsking = !done;
         if (!settled && mayAutoPlay && a.prefs.autoPlayFirst()) {
-            // Sources this device likely can't show a picture for go to the back of the line.
-            List<Addons.Stream> line = new ArrayList<>(), doubtful = new ArrayList<>(), swarms = new ArrayList<>();
-            for (Addons.Stream s : found) {
-                if (!s.playable()) continue;
-                (!VideoSupport.likelyToShow(describe(s)) ? doubtful : s.infoHash != null ? swarms : line).add(s);
-            }
-            boolean direct = !line.isEmpty();
-            line.addAll(swarms);
-            line.addAll(doubtful);
+            // The viewer's chosen add-on hasn't answered yet. It goes first however slow it is; only its failing lets the others in.
+            if (firstPending) return;
+            List<Addons.Stream> line = inOrder(found);
+            boolean direct = !line.isEmpty() && line.get(0).infoHash == null && VideoSupport.likelyToShow(describe(line.get(0)));
             if (!line.isEmpty() && (direct || done || waitedMs > TORRENT_ONLY_WAIT_MS)) {
                 settled = true;
                 a.closeOverlay();
-                // The next few ride along: if the first turns out to be dead, the player moves on by itself.
+                // Every other source rides along: if this one is dead, the player moves to the next by itself.
                 play(line.get(0), line.subList(1, Math.min(line.size(), 1 + SPARES)));
                 return;
             }
@@ -140,6 +145,29 @@ final class StreamScreen implements Overlay {
             if (same != null) same.requestFocus();
             else if (firstFocus != null) firstFocus.requestFocus();
         }
+    }
+
+    /**
+     * The order sources are tried in. The viewer's chosen add-on's come first, then the
+     * rest; within each, direct links (they start at once), then torrents, then anything
+     * this device may not be able to show. The preferred quality has already been put on
+     * top by the sort, and stays on top inside each of those.
+     */
+    private List<Addons.Stream> inOrder(List<Addons.Stream> found) {
+        String first = a.prefs.firstAddon();
+        List<Addons.Stream> out = new ArrayList<>();
+        for (int pass = 0; pass < 2; pass++) {
+            List<Addons.Stream> line = new ArrayList<>(), swarms = new ArrayList<>(), doubtful = new ArrayList<>();
+            for (Addons.Stream s : found) {
+                boolean chosen = !first.isEmpty() && first.equals(s.addon);
+                if (!s.playable() || chosen != (pass == 0)) continue;
+                (!VideoSupport.likelyToShow(describe(s)) ? doubtful : s.infoHash != null ? swarms : line).add(s);
+            }
+            out.addAll(line);
+            out.addAll(swarms);
+            out.addAll(doubtful);
+        }
+        return out;
     }
 
     /** With only torrents answered, how long auto-play holds on for a direct link before starting one. */
@@ -376,7 +404,14 @@ final class StreamScreen implements Overlay {
     }
 
     private void choose(Addons.Stream s) {
-        if (s.playable()) { play(s, null); return; } // chosen by hand: play exactly that one
+        if (s.playable()) {
+            // Chosen by hand: that one plays. The rest still go along, in the usual order, so a dead
+            // link moves on to the next instead of dropping the viewer back on this page.
+            List<Addons.Stream> rest = inOrder(streams);
+            rest.remove(s);
+            play(s, rest.subList(0, Math.min(rest.size(), SPARES)));
+            return;
+        }
         if (s.infoHash != null) {
             // Only reached where the engine can't run: Stremio has one of its own.
             a.openWith(Prefs.PLAY_STREMIO, item, episodeId);
