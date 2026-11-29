@@ -85,6 +85,8 @@ final class Ui {
 
     /** How a focused card shows itself; the user picks these in Settings. */
     int focusStyle = FOCUS_BOTH;
+    /** The outline is drawn once, above the page, and glides between cards (see FocusGlide). */
+    boolean floatingRing;
     float focusScale = FOCUS_SCALES[2];
     float cardRadius = CARD_RADII[2];
 
@@ -202,7 +204,10 @@ final class Ui {
         v.setFocusable(true);
         v.setClickable(true);
         StateListDrawable fx = new StateListDrawable();
-        if (focusStyle != FOCUS_ZOOM) fx.addState(new int[]{android.R.attr.state_focused}, ring(cardRadius));
+        if (focusStyle != FOCUS_ZOOM) {
+            if (floatingRing) v.setTag(R.id.ring_radius, (float) dp(cardRadius));
+            else fx.addState(new int[]{android.R.attr.state_focused}, ring(cardRadius));
+        }
         fx.addState(new int[]{}, ripple(null));
         v.setForeground(fx);
         // ScrollView's built-in reveal jumps instantly; we scroll ourselves (see FocusListener).

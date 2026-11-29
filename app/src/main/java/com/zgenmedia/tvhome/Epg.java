@@ -1,0 +1,486 @@
+package com.zgenmedia.tvhome;
+
+import android.content.Context;
+import android.util.Xml;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserException;
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TimeZone;
+import java.util.TreeMap;
+import java.util.zip.GZIPInputStream;
+
+/**
+ * The viewer's own TV guide: what is on their channels now and for the rest of the day.
+ *
+ * It is read from an XMLTV address, the same one an IPTV app such as TiviMate is given.
+ * TiviMate itself can't be asked: it shares its guide with no other app, and its backup
+ * file is sealed. So the address is typed in once, in Settings.
+ *
+ * A guide can list ten thousand channels for a fortnight and run past a hundred
+ * megabytes. Very little of that is wanted here, so it is read as a stream and only two
+ * things are kept: everything on the viewer's favourite channels, and the films on the
+ * group of channels they chose to look through, both for the hours just ahead. The file
+ * as downloaded is kept too, so changing those choices re-reads it rather than fetching
+ * it again.
+ */
+final class Epg {
+    static final class Channel {
+        String id, name, icon = "";
+    }
+
+    static final class Show {
+        String channel, title, icon = "", year = "";
+        /** The catalog's id for a film, when its name was found there; gives it artwork and an "about" page. */
+        String imdb = "";
+        long start, end;
+        boolean film;
+        /** Only while reading: the guide gave no category, so its length will have to decide. */
+        boolean unlabelled;
+
+        boolean onAt(long t) { return start <= t && t < end; }
+    }
+
+    static final class Guide {
+        long fetchedAt;
+        final List<Channel> channels = new ArrayList<>();
+        final List<Show> shows = new ArrayList<>(); // in start order
+        private final Map<String, Channel> byId = new HashMap<>();
+
+        Channel channel(String id) { return byId.get(id); }
+
+        /** What a channel is showing at a moment, or null when the guide has a gap there. */
+        Show on(String channelId, long at) {
+            for (Show s : shows) if (s.channel.equals(channelId) && s.onAt(at)) return s;
+            return null;
+        }
+
+        /** What follows a show on its channel. */
+        Show after(Show now) {
+            for (Show s : shows) if (s.channel.equals(now.channel) && s.start >= now.end) return s;
+            return null;
+        }
+
+        /**
+         * Films that are on, or start within {@code aheadMs}: the ones on now first, then by
+         * start time. A film shown on several feeds of one network (East, West, HD) is listed
+         * once, at its earliest showing.
+         */
+        List<Show> films(long at, long aheadMs, int limit) {
+            List<Show> out = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            for (Show s : shows) {
+                if (!s.film || s.end <= at || s.start > at + aheadMs) continue;
+                // Joined in its last ten minutes, a film is just its credits.
+                if (s.onAt(at) && s.end - at < 10 * MINUTE) continue;
+                if (!seen.add(s.title.toLowerCase(Locale.ROOT))) continue;
+                out.add(s);
+                if (out.size() >= limit) break;
+            }
+            return out;
+        }
+
+        /** Country endings found among the channel ids ("uk", "ca"), most channels first: the other groups on offer. */
+        List<String> countries() {
+            final Map<String, Integer> counts = new HashMap<>();
+            for (Channel c : channels) {
+                String end = ending(c.id);
+                if (!end.isEmpty()) counts.put(end, counts.containsKey(end) ? counts.get(end) + 1 : 1);
+            }
+            List<String> out = new ArrayList<>(counts.keySet());
+            Collections.sort(out, (x, y) -> counts.get(y) - counts.get(x));
+            return out;
+        }
+    }
+
+    /** Groups of channels to look through for films. Anything else is a country ending, as in "uk". */
+    static final String GROUP_US_MAJOR = "us", GROUP_ALL = "all";
+    static final int FAVOURITES = 5;
+
+    static final long MINUTE = 60_000L, HOUR = 60 * MINUTE;
+    /** A guide older than this is fetched again. */
+    static final long FRESH_FOR = 6 * HOUR;
+    /** How far ahead of now is kept. Whatever is on now is kept however long ago it began. */
+    private static final long KEEP_AHEAD = 18 * HOUR;
+    private static final long TOO_BIG = 600L * 1024 * 1024;
+
+    /**
+     * The networks most US line-ups carry that show films or scripted series, as guides
+     * usually spell them once feed and picture-quality tags are stripped (see {@link #plain}).
+     */
+    private static final Set<String> US_MAJOR = new HashSet<>(java.util.Arrays.asList(
+            "hbo", "hbo 2", "hbo family", "hbo signature", "hbo comedy", "hbo zone", "hbo latino",
+            "cinemax", "moremax", "actionmax", "5starmax", "thrillermax", "moviemax",
+            "showtime", "showtime 2", "showtime extreme", "showtime showcase", "showtime next", "showtime women", "paramount with showtime",
+            "starz", "starz encore", "starz cinema", "starz edge", "starz comedy", "starz kids family", "starz encore action", "starz encore classic",
+            "mgm", "mgm plus", "epix", "epix 2", "the movie channel", "tmc", "flix", "hdnet movies", "sony movies", "sony movie channel",
+            "amc", "tnt", "tbs", "fx", "fxx", "fxm", "fx movie channel", "usa", "usa network", "syfy", "paramount network",
+            "tcm", "turner classic movies", "ifc", "sundancetv", "sundance tv", "freeform", "lifetime", "lmn", "lifetime movies", "lifetime movie network",
+            "hallmark", "hallmark channel", "hallmark movies mysteries", "hallmark mystery", "hallmark family",
+            "bet", "bet her", "comedy central", "a e", "ae", "bravo", "e", "tv one", "own", "we tv", "oxygen", "pop", "reelz", "ovation",
+            "abc", "nbc", "cbs", "fox", "the cw", "cw", "ion", "ion television", "pbs", "mytv", "grit", "gettv", "bounce", "bounce tv",
+            "disney channel", "disney xd", "disney junior", "cartoon network", "nickelodeon", "nick", "mtv", "vh1", "tru tv", "trutv"));
+
+    private static Guide loaded; // the parsed guide, kept between screens
+
+    private Epg() {}
+
+    // ------------------------------------------------------------ on disk
+
+    private static File raw(Context c) { return new File(c.getFilesDir(), "guide.xmltv"); }
+    private static File kept(Context c) { return new File(c.getFilesDir(), "guide.json"); }
+
+    /** The guide as last read, or null when none has been. Quick: it reads the small kept copy, not the download. */
+    static synchronized Guide saved(Context c) {
+        if (loaded != null) return loaded;
+        File f = kept(c);
+        if (!f.exists()) return null;
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] all = new byte[(int) f.length()];
+            int got = 0;
+            while (got < all.length) {
+                int n = in.read(all, got, all.length - got);
+                if (n < 0) break;
+                got += n;
+            }
+            loaded = fromJson(new JSONObject(new String(all, 0, got, StandardCharsets.UTF_8)));
+        } catch (IOException | JSONException damaged) {
+            return null;
+        }
+        return loaded;
+    }
+
+    static boolean stale(Guide g) {
+        if (g == null) return true;
+        long now = System.currentTimeMillis();
+        if (now - g.fetchedAt > FRESH_FOR) return true;
+        // Fresh by the clock but nearly run out: the download only covered a few hours.
+        return !g.shows.isEmpty() && g.shows.get(g.shows.size() - 1).end < now + 2 * HOUR;
+    }
+
+    /** Forgets the guide entirely: the address was removed. */
+    static synchronized void forget(Context c) {
+        loaded = null;
+        //noinspection ResultOfMethodCallIgnored
+        raw(c).delete();
+        //noinspection ResultOfMethodCallIgnored
+        kept(c).delete();
+    }
+
+    /**
+     * Reads the guide afresh. Blocking, and for a large guide on a small box it can take
+     * the better part of a minute.
+     *
+     * @param download fetch the address again; false re-reads the copy already here, which
+     *                 is all a change of favourites or group needs
+     */
+    static Guide refresh(Context c, Prefs prefs, boolean download) throws IOException {
+        String address = prefs.epgUrl();
+        if (address.isEmpty()) throw new IOException("no guide address");
+        File file = raw(c);
+        long fetched = file.lastModified();
+        if (download || !file.exists()) {
+            fetch(address, file);
+            fetched = System.currentTimeMillis();
+        }
+        Guide g;
+        try (InputStream in = open(file)) {
+            g = parse(in, System.currentTimeMillis(), prefs.epgGroup(), new HashSet<>(prefs.epgFavourites()));
+        } catch (XmlPullParserException notXmltv) {
+            throw new IOException("that address isn't an XMLTV guide");
+        }
+        if (g.channels.isEmpty()) throw new IOException("the guide lists no channels");
+        g.fetchedAt = fetched;
+        nameFilms(g);
+        try (FileOutputStream out = new FileOutputStream(kept(c))) {
+            out.write(toJson(g).toString().getBytes(StandardCharsets.UTF_8));
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+        synchronized (Epg.class) { loaded = g; }
+        return g;
+    }
+
+    private static void fetch(String address, File into) throws IOException {
+        File part = new File(into.getPath() + ".part");
+        HttpURLConnection http = null;
+        String next = address;
+        try {
+            for (int hop = 0; hop < 5; hop++) {
+                http = (HttpURLConnection) new URL(next).openConnection();
+                http.setConnectTimeout(20_000);
+                http.setReadTimeout(40_000);
+                http.setInstanceFollowRedirects(false); // followed by hand, so http → https moves are allowed
+                http.setRequestProperty("User-Agent", "PhoneTV");
+                int code = http.getResponseCode();
+                if (code / 100 == 3 && http.getHeaderField("Location") != null) {
+                    next = new URL(new URL(next), http.getHeaderField("Location")).toString();
+                    http.disconnect();
+                    continue;
+                }
+                if (code != 200) throw new IOException("the guide's server answered " + code);
+                break;
+            }
+            try (InputStream in = http.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
+                byte[] buf = new byte[64 * 1024];
+                long total = 0;
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    if ((total += n) > TOO_BIG) throw new IOException("the guide is too large to keep");
+                }
+            }
+            if (!part.renameTo(into)) throw new IOException("couldn't save the guide");
+        } finally {
+            if (http != null) http.disconnect();
+            //noinspection ResultOfMethodCallIgnored
+            part.delete();
+        }
+    }
+
+    /** Guides are usually served gzipped, whatever the address ends in; the first two bytes say. */
+    private static InputStream open(File f) throws IOException {
+        BufferedInputStream in = new BufferedInputStream(new FileInputStream(f), 64 * 1024);
+        in.mark(2);
+        int a = in.read(), b = in.read();
+        in.reset();
+        return a == 0x1f && b == 0x8b ? new GZIPInputStream(in, 64 * 1024) : in;
+    }
+
+    // ------------------------------------------------------------ reading XMLTV
+
+    /**
+     * @param favourites channel ids whose every show is kept
+     * @param group      the channels whose films are kept
+     */
+    static Guide parse(InputStream in, long now, String group, Set<String> favourites) throws IOException, XmlPullParserException {
+        Guide g = new Guide();
+        Set<String> searched = new HashSet<>(); // channels in the chosen group
+        XmlPullParser x = Xml.newPullParser();
+        x.setInput(in, null);
+        long until = now + KEEP_AHEAD;
+        for (int e = x.next(); e != XmlPullParser.END_DOCUMENT; e = x.next()) {
+            if (e != XmlPullParser.START_TAG) continue;
+            if ("channel".equals(x.getName())) {
+                Channel c = readChannel(x);
+                if (c.id.isEmpty() || g.byId.containsKey(c.id)) continue;
+                g.channels.add(c);
+                g.byId.put(c.id, c);
+                if (inGroup(c, group)) searched.add(c.id);
+            } else if ("programme".equals(x.getName())) {
+                String channel = nz(x.getAttributeValue(null, "channel"));
+                boolean favourite = favourites.contains(channel);
+                long start = time(x.getAttributeValue(null, "start")), end = time(x.getAttributeValue(null, "stop"));
+                boolean wanted = (favourite || searched.contains(channel)) && end > now && start < until && end > start;
+                if (!wanted) { skip(x); continue; }
+                Show s = readShow(x);
+                s.channel = channel;
+                s.start = start;
+                s.end = end;
+                // A guide with no categories at all: a dated, unnumbered programme of film length is taken for one.
+                if (s.unlabelled) s.film = end - start >= 75 * MINUTE && end - start <= 4 * HOUR;
+                if (!s.title.isEmpty() && (favourite || s.film)) g.shows.add(s);
+            }
+        }
+        Collections.sort(g.shows, (a, b) -> Long.compare(a.start, b.start));
+        return g;
+    }
+
+    private static Channel readChannel(XmlPullParser x) throws IOException, XmlPullParserException {
+        Channel c = new Channel();
+        c.id = nz(x.getAttributeValue(null, "id"));
+        int depth = x.getDepth();
+        for (int e = x.next(); !(e == XmlPullParser.END_TAG && x.getDepth() == depth); e = x.next()) {
+            if (e != XmlPullParser.START_TAG) continue;
+            if ("display-name".equals(x.getName())) {
+                String name = x.nextText().trim();
+                if (c.name == null && !name.isEmpty()) c.name = name; // the first is the one people know it by
+            } else if ("icon".equals(x.getName())) {
+                c.icon = nz(x.getAttributeValue(null, "src"));
+            }
+        }
+        if (c.name == null) c.name = c.id;
+        return c;
+    }
+
+    private static Show readShow(XmlPullParser x) throws IOException, XmlPullParserException {
+        Show s = new Show();
+        s.title = "";
+        boolean saidFilm = false, numbered = false, categorised = false;
+        int depth = x.getDepth();
+        for (int e = x.next(); !(e == XmlPullParser.END_TAG && x.getDepth() == depth); e = x.next()) {
+            if (e != XmlPullParser.START_TAG) continue;
+            switch (x.getName()) {
+                case "title": if (s.title.isEmpty()) s.title = x.nextText().trim(); break;
+                case "category": {
+                    String c = x.nextText().toLowerCase(Locale.ROOT);
+                    categorised = true;
+                    saidFilm |= c.contains("movie") || c.contains("film") || c.contains("cine");
+                    break;
+                }
+                case "date": {
+                    String d = x.nextText().trim();
+                    if (d.length() >= 4) s.year = d.substring(0, 4);
+                    break;
+                }
+                case "episode-num": numbered = true; break;
+                case "icon": if (s.icon.isEmpty()) s.icon = nz(x.getAttributeValue(null, "src")); break;
+                default: break;
+            }
+        }
+        s.film = saidFilm && !numbered;
+        s.unlabelled = !categorised && !numbered && !s.year.isEmpty();
+        return s;
+    }
+
+    private static void skip(XmlPullParser x) throws IOException, XmlPullParserException {
+        int depth = x.getDepth();
+        for (int e = x.next(); !(e == XmlPullParser.END_TAG && x.getDepth() == depth); e = x.next()) { /* past it */ }
+    }
+
+    /** "20261129203000 -0500": local time and how far it is from UTC. Zero when it can't be read. */
+    static long time(String stamp) {
+        if (stamp == null || stamp.length() < 12) return 0;
+        try {
+            Calendar c = Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US);
+            c.clear();
+            c.set(Integer.parseInt(stamp.substring(0, 4)), Integer.parseInt(stamp.substring(4, 6)) - 1, Integer.parseInt(stamp.substring(6, 8)),
+                    Integer.parseInt(stamp.substring(8, 10)), Integer.parseInt(stamp.substring(10, 12)),
+                    stamp.length() >= 14 && Character.isDigit(stamp.charAt(12)) ? Integer.parseInt(stamp.substring(12, 14)) : 0);
+            long t = c.getTimeInMillis();
+            int sign = Math.max(stamp.indexOf('+', 12), stamp.indexOf('-', 12));
+            if (sign > 0 && stamp.length() >= sign + 5) {
+                long off = Integer.parseInt(stamp.substring(sign + 1, sign + 3)) * HOUR + Integer.parseInt(stamp.substring(sign + 3, sign + 5)) * MINUTE;
+                t += stamp.charAt(sign) == '+' ? -off : off;
+            }
+            return t;
+        } catch (NumberFormatException garbled) {
+            return 0;
+        }
+    }
+
+    // ------------------------------------------------------------ groups
+
+    static boolean inGroup(Channel c, String group) {
+        if (GROUP_ALL.equals(group)) return true;
+        String end = ending(c.id);
+        if (!GROUP_US_MAJOR.equals(group)) return end.equals(group);
+        // A US network by name, and not another country's channel of the same name ("FOX" in Portugal).
+        return (end.isEmpty() || end.equals("us")) && US_MAJOR.contains(plain(c.name));
+    }
+
+    /** The two-letter country a channel id ends in ("HBO.us" → "us"), or nothing. */
+    static String ending(String id) {
+        int dot = id.lastIndexOf('.');
+        if (dot < 0 || id.length() - dot != 3) return "";
+        String end = id.substring(dot + 1).toLowerCase(Locale.ROOT);
+        return Character.isLetter(end.charAt(0)) && Character.isLetter(end.charAt(1)) ? end : "";
+    }
+
+    /**
+     * A channel's name without the decoration providers add: "US: HBO 2 HD (East)" → "hbo 2".
+     * What is left is compared with {@link #US_MAJOR}.
+     */
+    static String plain(String name) {
+        String n = " " + name.toLowerCase(Locale.ROOT).replace("&", " ").replace("+", " plus ").replaceAll("[^a-z0-9]+", " ") + " ";
+        for (String tag : new String[]{"hd", "fhd", "uhd", "4k", "sd", "hevc", "east", "west", "pacific", "eastern", "us", "usa", "plus"}) {
+            // "plus" goes too: "MGM+" and "Paramount+ with Showtime" are listed without it.
+            // Twice, because two of the same tag side by side share the space between them.
+            n = n.replace(" " + tag + " ", " ").replace(" " + tag + " ", " ");
+        }
+        return n.trim().replaceAll(" +", " ");
+    }
+
+    // ------------------------------------------------------------ artwork for films
+
+    /**
+     * Guides rarely carry a film's poster. The first couple of dozen films are looked up in
+     * the catalog by name and year, which gives them artwork and an "about" page. A film
+     * the catalog doesn't know keeps its plain card.
+     */
+    private static void nameFilms(Guide g) {
+        Map<String, String> found = new HashMap<>();
+        long now = System.currentTimeMillis();
+        int asked = 0;
+        for (Show s : g.films(now, 8 * HOUR, 24)) {
+            String key = s.title.toLowerCase(Locale.ROOT) + "|" + s.year;
+            if (!found.containsKey(key)) {
+                if (asked++ >= 24) break;
+                try { found.put(key, WatchExtras.findByName(s.title, s.year, false)); }
+                catch (IOException | JSONException | RuntimeException unknown) { found.put(key, ""); }
+            }
+        }
+        for (Show s : g.shows) {
+            String id = s.film ? found.get(s.title.toLowerCase(Locale.ROOT) + "|" + s.year) : null;
+            if (id != null) s.imdb = id;
+        }
+    }
+
+    // ------------------------------------------------------------ the kept copy
+
+    private static JSONObject toJson(Guide g) throws JSONException {
+        JSONArray channels = new JSONArray(), shows = new JSONArray();
+        for (Channel c : g.channels) channels.put(new JSONArray().put(c.id).put(c.name).put(c.icon));
+        for (Show s : g.shows) {
+            shows.put(new JSONArray().put(s.channel).put(s.title).put(s.start).put(s.end).put(s.film).put(s.year).put(s.icon).put(s.imdb));
+        }
+        return new JSONObject().put("at", g.fetchedAt).put("channels", channels).put("shows", shows);
+    }
+
+    private static Guide fromJson(JSONObject o) throws JSONException {
+        Guide g = new Guide();
+        g.fetchedAt = o.optLong("at");
+        JSONArray channels = o.getJSONArray("channels"), shows = o.getJSONArray("shows");
+        for (int i = 0; i < channels.length(); i++) {
+            JSONArray a = channels.getJSONArray(i);
+            Channel c = new Channel();
+            c.id = a.getString(0);
+            c.name = a.getString(1);
+            c.icon = a.optString(2);
+            g.channels.add(c);
+            g.byId.put(c.id, c);
+        }
+        for (int i = 0; i < shows.length(); i++) {
+            JSONArray a = shows.getJSONArray(i);
+            Show s = new Show();
+            s.channel = a.getString(0);
+            s.title = a.getString(1);
+            s.start = a.getLong(2);
+            s.end = a.getLong(3);
+            s.film = a.getBoolean(4);
+            s.year = a.optString(5);
+            s.icon = a.optString(6);
+            s.imdb = a.optString(7);
+            g.shows.add(s);
+        }
+        return g;
+    }
+
+    /** Channels sorted by name, for the favourites picker. */
+    static List<Channel> byName(Guide g) {
+        TreeMap<String, Channel> sorted = new TreeMap<>();
+        for (Channel c : g.channels) sorted.put(c.name.toLowerCase(Locale.ROOT) + "\u0000" + c.id, c);
+        return new ArrayList<>(sorted.values());
+    }
+
+    private static String nz(String s) { return s == null ? "" : s; }
+}

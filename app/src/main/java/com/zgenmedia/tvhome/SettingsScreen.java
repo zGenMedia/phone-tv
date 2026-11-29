@@ -305,6 +305,12 @@ final class SettingsScreen implements Overlay {
                 prefs.sizeIndex(), i -> { prefs.setSizeIndex(i); apply(EVERYTHING); });
         choice(size, "focus", R.string.set_focus, R.string.set_focus_hint, names(R.string.focus_outline, R.string.focus_zoom, R.string.focus_both),
                 prefs.focusStyle() % 3, i -> { prefs.setFocusStyle(i); apply(EVERYTHING); });
+        if (prefs.focusStyle() != Ui.FOCUS_ZOOM) {
+            toggle(size, "floatingOutline", R.string.set_floating_outline, R.string.set_floating_outline_hint, prefs.floatingOutline(),
+                    () -> { prefs.setFloatingOutline(!prefs.floatingOutline()); apply(EVERYTHING); });
+        }
+        toggle(size, "tabsFollow", R.string.set_tabs_follow, R.string.set_tabs_follow_hint, prefs.tabsFollowFocus(),
+                () -> { prefs.setTabsFollowFocus(!prefs.tabsFollowFocus()); apply(PANE); });
         choice(size, "zoom", R.string.set_zoom, R.string.set_zoom_hint, names(R.string.zoom_subtle, R.string.zoom_medium, R.string.zoom_strong),
                 prefs.focusZoom(), i -> { prefs.setFocusZoom(i); apply(EVERYTHING); });
         choice(size, "corners", R.string.set_corners, 0, names(R.string.corners_sharp, R.string.corners_soft, R.string.corners_classic, R.string.corners_round),
@@ -384,9 +390,26 @@ final class SettingsScreen implements Overlay {
         for (String key : prefs.rowOrder(HomeActivity.ROW_ORDER)) {
             boolean plexRow = key.equals(HomeActivity.ROW_PLEX_CONTINUE) || key.equals(HomeActivity.ROW_PLEX_RECENT);
             if (plexRow && !a.plex.isLinked()) continue;
+            boolean guideRow = key.equals(HomeActivity.ROW_TV_CHANNELS) || key.equals(HomeActivity.ROW_TV_FILMS);
+            if (guideRow && !a.guide.configured()) continue;
             action(rows, "row:" + key, a.getString(HomeActivity.rowLabel(key)), null,
                     a.getString(prefs.rowShown(key) ? R.string.row_state_on : R.string.row_state_off),
                     () -> a.arrangeRow(key, () -> apply(HOME_SCREEN)));
+        }
+
+        // The viewer's own TV guide, for the two "what's on" rows.
+        LinearLayout tv = group(R.string.set_group_tv_guide);
+        action(tv, "guideAddress", a.getString(R.string.set_tv_guide_address), a.getString(R.string.set_tv_guide_address_hint),
+                a.guide.status(), () -> a.guide.editAddress(() -> apply(HOME_SCREEN)));
+        if (a.guide.ready()) {
+            final List<String> groups = a.guide.groups();
+            String[] names = new String[groups.size()];
+            for (int i = 0; i < names.length; i++) names[i] = a.guide.groupName(groups.get(i));
+            choice(tv, "guideGroup", R.string.set_tv_group, R.string.set_tv_group_hint, names, Math.max(0, groups.indexOf(prefs.epgGroup())),
+                    i -> { a.guide.setGroup(groups.get(i)); apply(HOME_SCREEN); });
+            action(tv, "guideChannels", a.getString(R.string.set_tv_channels), a.getString(R.string.set_tv_channels_hint, Epg.FAVOURITES),
+                    a.getString(R.string.set_tv_channels_count, prefs.epgFavourites().size(), Epg.FAVOURITES), () -> a.guide.pickChannels(() -> apply(HOME_SCREEN)));
+            action(tv, "guideUpdate", a.getString(R.string.set_tv_update), null, null, () -> a.guide.updateNow(() -> apply(HOME_SCREEN)));
         }
 
         int hidden = prefs.hiddenApps().size();

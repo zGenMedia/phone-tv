@@ -89,6 +89,8 @@ public class HomeActivity extends Activity {
     private static final float HERO_ART_WIDTH = 0.72f;
     private static final String TVMATE_HINT = "tvmate";
 
+    /** How long the remote rests on a tab before the tab opens by itself. */
+    static final int TAB_FOLLOW_MS = 260;
     private static final int TAB_FOR_YOU = 0, TAB_MOVIES = 1, TAB_SHOWS = 2, TAB_LIBRARY = 3, TAB_APPS = 4, TAB_DISCOVER = 5, TAB_CHANNELS = 6;
     private static final int[] TAB_ORDER = {TAB_FOR_YOU, TAB_CHANNELS, TAB_MOVIES, TAB_SHOWS, TAB_LIBRARY, TAB_DISCOVER, TAB_APPS};
     private static final int[] TAB_LABELS = {R.string.tab_for_you, R.string.tab_movies, R.string.tab_shows, R.string.tab_library, R.string.tab_apps, R.string.tab_discover, R.string.tab_channels};
@@ -101,9 +103,9 @@ public class HomeActivity extends Activity {
     // Rows on "For you" that can be switched off in Settings. Keys are stored; don't rename.
     static final String ROW_PLEX_CONTINUE = "plexContinue", ROW_PLEX_RECENT = "plexRecent",
             ROW_LIBRARY = "library", ROW_CONTINUE = "continue", ROW_TOP_PICKS = "topPicks", ROW_SHOWS = "popularShows", ROW_MOVIES = "popularMovies", ROW_TOP_RATED = "topRated",
-            ROW_TRAKT = "trakt";
+            ROW_TRAKT = "trakt", ROW_TV_CHANNELS = "tvChannels", ROW_TV_FILMS = "tvFilms";
     /** The For you rows in their starting order; Settings › Home screen can rearrange and hide them. */
-    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_LIBRARY, ROW_TOP_PICKS, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED};
+    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_TOP_PICKS, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED};
 
     static int rowLabel(String key) {
         switch (key) {
@@ -115,6 +117,8 @@ public class HomeActivity extends Activity {
             case ROW_TRAKT: return R.string.row_trakt_lists;
             case ROW_SHOWS: return R.string.row_popular_shows;
             case ROW_MOVIES: return R.string.row_popular_movies;
+            case ROW_TV_CHANNELS: return R.string.row_tv_channels;
+            case ROW_TV_FILMS: return R.string.row_tv_films;
             default: return R.string.row_top_rated;
         }
     }
@@ -183,6 +187,9 @@ public class HomeActivity extends Activity {
     // Screen state. "home" holds the launcher; pages (details, settings) are added to root above it.
     private FrameLayout root, home;
     private Overlay overlay; // the page on top, if any
+    private FocusGlide focusGlide;
+    GuideRows guide; // the viewer's own TV guide, when they've given its address
+    private Runnable tabFollow; // opens the tab the remote has come to rest on
 
     /** The page on top, if any. */
     Overlay topPage() { return overlay; }
@@ -260,6 +267,7 @@ public class HomeActivity extends Activity {
         tileArt = new TileArt(this, ui);
         catalog = new CatalogRepository(this, io);
         plex = new PlexClient(prefs);
+        guide = new GuideRows(this);
         trakt = new TraktClient(this, prefs);
         library = Library.of(this);
         people = new People(this);
@@ -298,6 +306,7 @@ public class HomeActivity extends Activity {
         // Coming back from Plex: what was watched or marked there should be gone from the row now.
         else if (plex.isLinked() && System.currentTimeMillis() - plexRefreshedAt > 15_000) refreshPlex();
         if (updater.due()) checkForUpdate(false);
+        guide.resume();
         if (appsChanged) renderPreservingScroll();
         else restartHeroTimer();
         resumed = true;
@@ -310,6 +319,7 @@ public class HomeActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        guide.pause();
         stopTrailer();
         forgetOldTrailers();
         main.removeCallbacks(heroAdvance);
@@ -354,6 +364,8 @@ public class HomeActivity extends Activity {
         Ui.applyTheme(prefs);
         ui.setScale(prefs.scale());
         ui.focusStyle = prefs.focusStyle();
+        ui.floatingRing = prefs.floatingOutline() && ui.focusStyle != Ui.FOCUS_ZOOM;
+        if (focusGlide != null) focusGlide.setEnabled(ui.floatingRing);
         ui.focusScale = Ui.FOCUS_SCALES[prefs.focusZoom()];
         ui.cardRadius = Ui.CARD_RADII[prefs.cardCorners()];
         if (root != null) root.setBackgroundColor(Ui.BG);
@@ -680,7 +692,7 @@ public class HomeActivity extends Activity {
     }
 
     /** TV on-screen keyboards only open on request; do it whenever a text box is selected. */
-    private void keyboardOnSelect(EditText box) {
+    void keyboardOnSelect(EditText box) {
         box.setOnClickListener(v -> showKeyboard(box));
         // Insets held back while typing are applied once the box is let go.
         box.setOnFocusChangeListener((v, has) -> { if (!has && insetsWaiting) root.post(root::requestApplyInsets); });
@@ -1184,7 +1196,7 @@ public class HomeActivity extends Activity {
         dialog.show();
     }
 
-    private TextView dialogText(String text) {
+    TextView dialogText(String text) {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextColor(Ui.TEXT_DIM);
@@ -1206,7 +1218,7 @@ public class HomeActivity extends Activity {
         return t;
     }
 
-    private LinearLayout dialogForm(View... parts) {
+    LinearLayout dialogForm(View... parts) {
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0);
@@ -1256,6 +1268,8 @@ public class HomeActivity extends Activity {
         home = new FrameLayout(this);
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        focusGlide = new FocusGlide(root, Math.max(3, ui.dp(2.5f)));
+        focusGlide.setEnabled(ui.floatingRing);
         root.getViewTreeObserver().addOnGlobalLayoutListener(images::flush);
         root.setOnApplyWindowInsetsListener((v, in) -> {
             int t, b, l, r;
@@ -1540,6 +1554,7 @@ public class HomeActivity extends Activity {
         Object key = had == null ? null : had.getTag(R.id.focus_key);
         restoreFocusKey = key instanceof String ? (String) key : null;
         focusTargets.clear();
+        guide.forgetCards();
         rowSeq = 0;
         heroHeightPx = 0;
         heroBackdropWidthPx = 0;
@@ -1626,6 +1641,8 @@ public class HomeActivity extends Activity {
                 if (!prefs.rowShown(key)) continue;
                 switch (key) {
                     case ROW_CONTINUE: continueRow(column); break;
+                    case ROW_TV_CHANNELS: guide.channelsRow(column); break;
+                    case ROW_TV_FILMS: guide.filmsRow(column); break;
                     case ROW_LIBRARY: posterRow(column, getString(R.string.row_library), library.titles(Library.SORT_RECENT, Library.ONLY_ALL)); break;
                     case ROW_TOP_PICKS: if (!catalog.isEmpty()) backdropRow(column, getString(R.string.row_top_picks), slice(movies, 4, 20)); break;
                     case ROW_PLEX_CONTINUE: if (plex.isLinked()) backdropRow(column, getString(R.string.row_plex_continue), plexContinue); break;
@@ -1869,7 +1886,16 @@ public class HomeActivity extends Activity {
             focusKey(chip, "tab:" + i);
             if (selected) chip.setId(selectedChipId);
             if (heroWatchId != 0) chip.setNextFocusDownId(heroWatchId);
-            chip.setOnFocusChangeListener((v, has) -> { if (has) { setTopBarVisible(true); setHeroCollapsed(true); } });
+            chip.setOnFocusChangeListener((v, has) -> {
+                if (!has) return;
+                setTopBarVisible(true);
+                setHeroCollapsed(true);
+                // Resting on a tab opens it. The short wait lets the remote pass over tabs on its way to another.
+                main.removeCallbacks(tabFollow);
+                if (index == tab || !prefs.tabsFollowFocus()) return;
+                tabFollow = () -> { if (v.isFocused() && tab != index) v.performClick(); };
+                main.postDelayed(tabFollow, TAB_FOLLOW_MS);
+            });
             chip.setOnClickListener(v -> {
                 if (tab == index) return;
                 tab = index;
@@ -3118,7 +3144,7 @@ public class HomeActivity extends Activity {
     // ================================================================ media rows
 
     /** Media card width: the given dp, scaled by Display size and by the Card size setting. */
-    private int cardWidth(float dp) { return (int) (ui.dp(dp) * Prefs.CARD_SCALES[prefs.cardSize()]); }
+    int cardWidth(float dp) { return (int) (ui.dp(dp) * Prefs.CARD_SCALES[prefs.cardSize()]); }
 
     private void backdropRow(LinearLayout column, String title, List<MediaItem> items) {
         if (items.isEmpty()) return;
@@ -3140,7 +3166,7 @@ public class HomeActivity extends Activity {
      * Fills a card with 16:9 artwork, a bottom scrim and the title (its logo when one exists).
      * @param lazy wait until the card is near the screen before downloading anything.
      */
-    private View wideArt(FrameLayout card, MediaItem m, int w, boolean lazy) {
+    View wideArt(FrameLayout card, MediaItem m, int w, boolean lazy) {
         FrameLayout layer = new FrameLayout(this);
         ImageView art = new Art(this);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -3247,7 +3273,7 @@ public class HomeActivity extends Activity {
         card.addView(fill, new FrameLayout.LayoutParams(cardWidth * percent / 100, ui.dp(3), Gravity.BOTTOM | Gravity.START));
     }
 
-    private FrameLayout card() {
+    FrameLayout card() {
         FrameLayout c = new FrameLayout(this);
         c.setBackground(ui.round(Ui.SURFACE, ui.cardRadius));
         c.setClipToOutline(true);
@@ -3264,14 +3290,14 @@ public class HomeActivity extends Activity {
         v.setOnLongClickListener(x -> { if (own) showDetails(m); else play(m); return true; });
     }
 
-    private TextView rowTitle(String s) {
+    TextView rowTitle(String s) {
         TextView t = ui.label(s, 15, Ui.TEXT, Ui.MEDIUM);
         t.setPadding(gutter(), ui.dp(16), ui.dp(20), ui.dp(2));
         return t;
     }
 
     /** Horizontal shelf. Pass a parent to attach it; the returned row's parent is the scroller. */
-    private LinearLayout rowContainer(LinearLayout parent) {
+    LinearLayout rowContainer(LinearLayout parent) {
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         hs.setClipToPadding(false);

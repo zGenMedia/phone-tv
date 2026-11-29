@@ -158,6 +158,32 @@ final class Prefs {
     boolean endCard() { return sp.getBoolean("endCard", true); }
     void setEndCard(boolean on) { sp.edit().putBoolean("endCard", on).apply(); }
 
+    // ---- The viewer's TV guide (see Epg)
+
+    /** The XMLTV address; empty until one is given. */
+    String epgUrl() { return sp.getString("epgUrl", ""); }
+    void setEpgUrl(String url) { sp.edit().putString("epgUrl", url).apply(); }
+
+    /** Which channels are looked through for films: Epg.GROUP_US_MAJOR, GROUP_ALL, or a country ending. */
+    String epgGroup() { return sp.getString("epgGroup", Epg.GROUP_US_MAJOR); }
+    void setEpgGroup(String group) { sp.edit().putString("epgGroup", group).apply(); }
+
+    /** Up to five channel ids for the home row, in the order they were picked. */
+    List<String> epgFavourites() {
+        List<String> out = new ArrayList<>();
+        for (String id : sp.getString("epgFavourites", "").split("\n")) if (!id.isEmpty()) out.add(id);
+        return out;
+    }
+    void setEpgFavourites(List<String> ids) { sp.edit().putString("epgFavourites", android.text.TextUtils.join("\n", ids)).apply(); }
+
+    /** Moving along the top menu opens each tab as it is reached, without pressing OK. */
+    boolean tabsFollowFocus() { return sp.getBoolean("tabsFollowFocus", true); }
+    void setTabsFollowFocus(boolean on) { sp.edit().putBoolean("tabsFollowFocus", on).apply(); }
+
+    /** The focus outline glides from card to card instead of blinking off one and on the next. */
+    boolean floatingOutline() { return sp.getBoolean("floatingOutline", true); }
+    void setFloatingOutline(boolean on) { sp.edit().putBoolean("floatingOutline", on).apply(); }
+
     /** A title that's on one of the viewer's streaming apps is offered there first. */
     boolean servicesFirst() { return sp.getBoolean("servicesFirst", true); }
     void setServicesFirst(boolean on) { sp.edit().putBoolean("servicesFirst", on).apply(); }
