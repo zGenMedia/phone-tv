@@ -2705,40 +2705,96 @@ public class HomeActivity extends Activity {
     private List<Library.Person> foundActors = Collections.emptyList();
     private List<MediaItem> foundTitles = Collections.emptyList();
 
+    /** How long typing must pause before the network is asked. */
+    private static final int SEARCH_PAUSE_MS = 300;
+    private static final int SEARCHES_KEPT = 24;
+
+    /** What one search found. Each part is null until its lookup has answered. */
+    private static final class Found {
+        List<MediaItem> films, shows;
+        List<Library.Person> actors;
+
+        boolean complete() { return films != null && shows != null && actors != null; }
+
+        List<MediaItem> titles() {
+            List<MediaItem> all = new ArrayList<>();
+            if (films != null) all.addAll(films);
+            if (shows != null) all.addAll(shows);
+            return all;
+        }
+    }
+
+    /** Recent searches, so going back to one (or deleting a letter) costs nothing. */
+    private final Map<String, Found> searched = new java.util.LinkedHashMap<String, Found>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Found> eldest) { return size() > SEARCHES_KEPT; }
+    };
+
+    /** Three lookups at a time: films, shows and actors, none waiting on another. */
+    private final ExecutorService lookups = Executors.newFixedThreadPool(3, r -> {
+        Thread t = new Thread(r, "search");
+        t.setDaemon(true);
+        return t;
+    });
+
     /**
-     * Looks the typed text up as actors (Wikidata) and as movies and shows (the catalog,
-     * which also matches cast names), once typing has paused.
+     * Looks the typed text up as movies, as shows (the catalog, which also matches cast
+     * names) and as actors (Wikidata), once typing has paused. The three are asked at once
+     * and each is shown as soon as it answers; titles don't wait for the slower actor search.
      */
     private void searchElsewhere(String typed) {
         final String q = typed.trim();
         final int ticket = ++searchTicket;
         if (q.length() < 3) { foundActors = Collections.emptyList(); foundTitles = Collections.emptyList(); shownSearch = ""; fillSearchResults(); return; }
         if (q.equalsIgnoreCase(shownSearch)) { fillSearchResults(); return; } // a rebuild of the tab, same words
+        final String key = q.toLowerCase(Locale.ROOT);
+        Found before = searched.get(key);
+        if (before != null && before.complete()) { showFound(q, before); return; }
         main.postDelayed(() -> {
             if (ticket != searchTicket) return;
-            io.execute(() -> {
-                List<Library.Person> actors;
-                List<MediaItem> titles = new ArrayList<>();
-                try { actors = people.search(q); } catch (IOException | JSONException e) { actors = Collections.emptyList(); }
-                for (String type : new String[]{"movie", "series"}) {
-                    try { titles.addAll(CatalogRepository.search(type, q)); } catch (IOException | JSONException ignored) { /* the other type may still answer */ }
-                }
-                final List<Library.Person> a = actors;
-                main.post(() -> {
-                    if (ticket != searchTicket) return;
-                    foundActors = a;
-                    foundTitles = titles;
-                    shownSearch = q;
-                    fillSearchResults();
-                });
+            final Found found = new Found();
+            lookups.execute(() -> {
+                List<MediaItem> films = titlesFor("movie", q);
+                main.post(() -> { found.films = films; landed(ticket, q, key, found); });
             });
-        }, 450);
+            lookups.execute(() -> {
+                List<MediaItem> shows = titlesFor("series", q);
+                main.post(() -> { found.shows = shows; landed(ticket, q, key, found); });
+            });
+            lookups.execute(() -> {
+                List<Library.Person> actors;
+                try { actors = people.search(q); } catch (IOException | JSONException | RuntimeException e) { actors = Collections.emptyList(); }
+                final List<Library.Person> a = actors;
+                main.post(() -> { found.actors = a; landed(ticket, q, key, found); });
+            });
+        }, SEARCH_PAUSE_MS);
+    }
+
+    private static List<MediaItem> titlesFor(String type, String q) {
+        try { return CatalogRepository.search(type, q); }
+        catch (IOException | JSONException | RuntimeException unanswered) { return Collections.emptyList(); } // the other type may still answer
+    }
+
+    /** One of the three lookups has answered. */
+    private void landed(int ticket, String q, String key, Found found) {
+        if (found.complete()) searched.put(key, found);
+        if (ticket == searchTicket) showFound(q, found);
+    }
+
+    private void showFound(String q, Found found) {
+        foundTitles = found.titles();
+        foundActors = found.actors == null ? Collections.<Library.Person>emptyList() : found.actors;
+        if (found.complete()) shownSearch = q;
+        fillSearchResults();
     }
 
     private void fillSearchResults() {
         if (searchResults == null) return;
         View focused = focused();
         boolean inside = focused != null && isInside(focused, searchResults);
+        // More results can land while one is in focus; it keeps the focus.
+        Object held = null;
+        for (View at = focused; inside && held == null && at != searchResults; at = (View) at.getParent()) held = at.getTag(R.id.search_item);
+        View again = null;
         searchResults.removeAllViews();
         int g = gutter();
         if (!foundActors.isEmpty()) {
@@ -2748,7 +2804,10 @@ public class HomeActivity extends Activity {
             for (Library.Person p : foundActors) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size + ui.dp(30), -2);
                 lp.rightMargin = ui.dp(8);
-                row.addView(personCell(p, null, size, () -> showPerson(p)), lp);
+                View cell = personCell(p, null, size, () -> showPerson(p));
+                cell.setTag(R.id.search_item, "person:" + p.id);
+                if (("person:" + p.id).equals(held)) again = cell;
+                row.addView(cell, lp);
             }
         }
         if (!foundTitles.isEmpty()) {
@@ -2758,11 +2817,17 @@ public class HomeActivity extends Activity {
             for (MediaItem m : foundTitles) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, -2);
                 lp.rightMargin = ui.dp(12);
-                row.addView(posterCell(m, null, m.year, w, () -> showDetails(m), null), lp);
+                View cell = posterCell(m, null, m.year, w, () -> showDetails(m), null);
+                cell.setTag(R.id.search_item, Library.key(m));
+                if (Library.key(m).equals(held)) again = cell;
+                row.addView(cell, lp);
             }
         }
         if (searchResults.getChildCount() > 0) searchResults.addView(rowTitle(getString(R.string.search_apps)));
-        if (inside && usingRemote()) { View first = searchResults.findFocus(); if (first == null) searchResults.requestFocus(View.FOCUS_DOWN); }
+        if (inside && usingRemote()) {
+            if (again != null) again.requestFocus();
+            else if (searchResults.findFocus() == null) searchResults.requestFocus(View.FOCUS_DOWN);
+        }
         searchResults.post(images::flush);
     }
 

@@ -3,6 +3,19 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.27.2 — 2026-11-30
+
+### Changed
+- **Search answers faster.** Films, shows and actors are now looked up at
+  the same time and each is shown as soon as it answers. Before, the three
+  were asked one after another, actors first, and nothing appeared until
+  the last had answered; they also queued behind whatever else the home
+  screen was loading.
+- The pause after typing is shorter (0.3 s, was 0.45 s).
+- Recent searches are remembered while the app is open, so deleting a
+  letter or returning to a search shows its results at once.
+- A result in focus keeps the focus when more results arrive.
+
 ## 0.27.1 — 2026-11-30
 
 ### Fixed

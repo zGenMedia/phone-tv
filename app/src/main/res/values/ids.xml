@@ -6,6 +6,7 @@
     <item name="scroll_anim" type="id" />
     <!-- On a card: the corner radius (px) of its focus outline, for the outline that glides between cards. -->
     <item name="ring_radius" type="id" />
+    <item name="search_item" type="id" />
     <item name="size_anim" type="id" />
     <!-- On a page's ScrollView: bottom edge (px) of the header area that pins the page to the top. -->
     <item name="top_zone" type="id" />
