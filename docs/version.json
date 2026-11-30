@@ -1,7 +1,7 @@
 {
-  "versionCode": 56,
-  "versionName": "0.27.0",
+  "versionCode": 57,
+  "versionName": "0.27.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "ccbb9b57589ff45ffad27e969bf25c3fb6465f8033338a0da6b1c6b95fd408c0",
-  "notes": "A source that fails moves on to the next by itself, you can choose which add-on is tried first, more video formats play, and the player gains subtitle timing and a sleep timer."
+  "sha256": "dcc9b281d6efba4374690cdae509382422cb377d9debf26fd198ab91de30b23f",
+  "notes": "Fixes the floating outline sitting off the card it belongs to."
 }

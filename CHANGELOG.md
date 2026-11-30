@@ -3,6 +3,16 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.27.1 — 2026-11-30
+
+### Fixed
+- **The floating outline sitting off its card.** On some cards (the
+  companies row of a title page was the easiest to catch) the outline was
+  drawn the size of the zoomed card but from the card's un-zoomed corner,
+  so it hung off to the right and below. It is now measured from where the
+  card is actually drawn. It also follows a page that is sliding into
+  place, and re-checks its card whenever anything scrolls.
+
 ## 0.27.0 — 2026-11-29
 
 ### Added

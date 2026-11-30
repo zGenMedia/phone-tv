@@ -21,11 +21,12 @@ import android.view.ViewTreeObserver;
  * in from wherever it last was.
  *
  * Two things keep it in place. While it travels or fades it runs on the display's own
- * frame clock. Once it has arrived it stops asking for frames and simply re-measures
- * its card whenever the page draws anyway, which is every frame of a scroll or a zoom
- * and never otherwise, so a still screen costs nothing.
+ * frame clock. Once it has arrived it stops asking for frames and re-measures its card
+ * whenever the page draws or anything scrolls, and never otherwise, so a still screen
+ * costs nothing.
  */
-final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocusChangeListener, ViewTreeObserver.OnPreDrawListener {
+final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocusChangeListener, ViewTreeObserver.OnPreDrawListener,
+        ViewTreeObserver.OnScrollChangedListener {
     private static final long TRAVEL_MS = 200, FADE_MS = 120;
     /** A scroll settling slowly can sit on one pixel for many frames before its last few; this outlasts that. */
     private static final int STILL_FRAMES = 90;
@@ -33,7 +34,6 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
     private final ViewGroup host;
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF shown = new RectF(), from = new RectF(), to = new RectF();
-    private final android.graphics.Rect box = new android.graphics.Rect();
 
     private View aim;            // the card the outline belongs to now
     private float radius, opacity, fadeFrom; // fadeFrom: how visible it was when the current fade began
@@ -52,6 +52,7 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
         host.getOverlay().add(this);
         host.getViewTreeObserver().addOnGlobalFocusChangeListener(this);
         host.getViewTreeObserver().addOnPreDrawListener(this);
+        host.getViewTreeObserver().addOnScrollChangedListener(this);
     }
 
     /** Off: cards draw their own outline, as they did before. */
@@ -96,6 +97,11 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
         return true;
     }
 
+    /** Something scrolled. If it carried the card, the outline goes with it, however long it had been still. */
+    @Override public void onScrollChanged() {
+        if (enabled && aim != null) { still = 0; nextFrame(); }
+    }
+
     /**
      * Works out where the outline belongs this instant and how visible it is.
      *
@@ -114,13 +120,7 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
         boolean changed = opacity != before;
         boolean busy = aim == null ? opacity > 0f : opacity < 1f;
         if (aim != null) {
-            // Where the card sits in the page's own coordinates, scrolling included...
-            box.set(0, 0, aim.getWidth(), aim.getHeight());
-            host.offsetDescendantRectToMyCoords(aim, box);
-            // ...then its zoom, which grows it about its pivot, so the outline wraps the zoomed card.
-            float sx = aim.getScaleX(), sy = aim.getScaleY(), px = aim.getPivotX(), py = aim.getPivotY();
-            float left = box.left + aim.getTranslationX() + px * (1 - sx), top = box.top + aim.getTranslationY() + py * (1 - sy);
-            to.set(left, top, left + aim.getWidth() * sx, top + aim.getHeight() * sy);
+            if (!measure(aim, to)) return busy;
             float p = Math.min(1f, (t - movedAt) / (float) TRAVEL_MS);
             float eased = Motion.STANDARD.getInterpolation(p);
             float l = from.left + (to.left - from.left) * eased, tp = from.top + (to.top - from.top) * eased;
@@ -134,6 +134,27 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
         }
         if (changed) invalidateSelf();
         return busy;
+    }
+
+    /**
+     * Where a card is drawn, in the page's own coordinates: its zoom, every scroller it sits in,
+     * and anything above it that is sliding into place. Each view's own matrix is asked for
+     * rather than rebuilt from its scale and pivot, because a view that has never been asked
+     * can still report a pivot of zero, and the outline then sits off its corner.
+     *
+     * @return false if the card is no longer under the page
+     */
+    private boolean measure(View card, RectF out) {
+        out.set(0, 0, card.getWidth(), card.getHeight());
+        View at = card;
+        while (at != host) {
+            if (!(at.getParent() instanceof View)) return false;
+            at.getMatrix().mapRect(out);
+            View parent = (View) at.getParent();
+            out.offset(at.getLeft() - parent.getScrollX(), at.getTop() - parent.getScrollY());
+            at = parent;
+        }
+        return true;
     }
 
     @Override public void draw(Canvas canvas) {
