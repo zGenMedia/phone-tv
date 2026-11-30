@@ -1,7 +1,7 @@
 {
-  "versionCode": 57,
-  "versionName": "0.27.1",
+  "versionCode": 58,
+  "versionName": "0.27.2",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "dcc9b281d6efba4374690cdae509382422cb377d9debf26fd198ab91de30b23f",
-  "notes": "Fixes the floating outline sitting off the card it belongs to."
+  "sha256": "1178ff422059f50f27961ebcc62d5fc3ddfcbd72e447d93fa808a8eac749b5ec",
+  "notes": "Search is faster: films, shows and actors are looked up together and shown as each answers."
 }
