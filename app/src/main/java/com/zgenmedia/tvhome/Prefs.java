@@ -207,6 +207,10 @@ final class Prefs {
     static final int FAST_AUTO = 0, FAST_ALWAYS = 1, FAST_OFF = 2;
     static final int[] CONNECTIONS = {2, 4, 6, 8};
     /** Automatic: only when a stream keeps stopping to load. */
+    /** A line of drawing figures in the corner, for finding out what is slow on a device. */
+    boolean speedReadout() { return sp.getBoolean("speedReadout", false); }
+    void setSpeedReadout(boolean on) { sp.edit().putBoolean("speedReadout", on).apply(); }
+
     /** Run the screen at the film's frame rate, where the screen can. Off until asked for: a TV blanks for a moment as it switches. */
     boolean matchFrameRate() { return sp.getBoolean("matchFrameRate", false); }
     void setMatchFrameRate(boolean on) { sp.edit().putBoolean("matchFrameRate", on).apply(); }

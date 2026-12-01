@@ -3,6 +3,28 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.29.0 — 2026-12-01
+
+### Added
+- **New episodes for you**, a row on the home screen. For the shows in
+  your history, Continue watching and library it shows the next episode
+  and its day: Today, Tomorrow, a weekday or a date. One that came out in
+  the last two days is marked as out. It can be hidden or moved like any
+  other row in Settings › Home screen.
+- **Show speed readout** (Settings › System › Help). A line in the corner
+  with how long frames take to draw, how many are late and how much is on
+  the page, for finding out what is slow on a particular device.
+
+### Changed
+- **A lighter home screen.** A long row is now built a stretch at a time:
+  about two screens of cards to begin with, and more as focus or a finger
+  nears the end. Before, every card of every row was built up front,
+  most of them never seen. The page is roughly half the size to lay out
+  and draw, and is put together faster.
+- **The icon in a TV's apps row returns to where the app was left**, the
+  way holding it and choosing Open does. It used to send the app back to
+  the top of For you each time.
+
 ## 0.28.2 — 2026-12-01
 
 ### Fixed
