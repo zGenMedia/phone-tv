@@ -3,6 +3,23 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.28.1 — 2026-12-01
+
+### Fixed
+- **"Update didn't install: … No such file".** A downloaded update waited
+  in the cache folder, which a device short of room empties without
+  asking; by the time Install was pressed the file was gone. Updates now
+  wait with the app's own files, and one that has gone missing is fetched
+  again instead of failing.
+- Old update downloads are cleared out. Earlier versions left each one
+  behind, which on a small device is what filled it up.
+- The update is written straight to storage as it downloads, not held in
+  memory first.
+- Before downloading, free space is checked, and a shortage is said in
+  plain numbers.
+- A failed install shows its whole reason in a box, not a line that runs
+  off the screen.
+
 ## 0.28.0 — 2026-12-01
 
 ### Added
