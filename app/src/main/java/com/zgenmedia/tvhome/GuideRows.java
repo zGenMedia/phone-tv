@@ -333,8 +333,7 @@ final class GuideRows {
         work(() -> {
             String id = "";
             try {
-                id = WatchExtras.findByName(s.title, s.year, !s.film);
-                if (id.isEmpty()) id = WatchExtras.findByName(s.title, s.year, s.film); // filed the other way round
+                id = Epg.identify(s);
             } catch (IOException | org.json.JSONException | RuntimeException unknown) { /* said below */ }
             final String found = id;
             a.main.post(() -> {

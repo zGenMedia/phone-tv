@@ -69,7 +69,9 @@ final class Motion {
      */
     static final class Glide implements android.view.Choreographer.FrameCallback {
         /** Stiffness: settles in about a third of a second without overshoot. */
-        private static final float OMEGA = 13f;
+        private static final float OMEGA = 22f;
+        /** The longest gap between frames that is believed; beyond it the app was paused, not slow. */
+        private static final float LONGEST_FRAME = 0.25f;
         private final View view;
         private final boolean horizontal;
         int target;
@@ -99,11 +101,13 @@ final class Motion {
         public void doFrame(long now) {
             if (!alive) return;
             if (!view.isAttachedToWindow() || Math.abs(current() - written) > 1) { cancel(); return; } // a finger took over
-            float dt = lastNanos == 0 ? 1f / 60 : Math.min(1f / 30, (now - lastNanos) / 1e9f);
+            float dt = lastNanos == 0 ? 1f / 60 : Math.min(LONGEST_FRAME, (now - lastNanos) / 1e9f);
             lastNanos = now;
-            // Critically damped: a = w²(target - x) - 2w·v. Semi-implicit Euler is stable at these steps.
-            velocity += (OMEGA * OMEGA * (target - pos) - 2 * OMEGA * velocity) * dt;
-            pos += velocity * dt;
+            // Critically damped, solved exactly for the time that really passed. A device that
+            // can only draw twenty frames a second then takes bigger steps, not longer to arrive.
+            float away = pos - target, pull = velocity + OMEGA * away, decay = (float) Math.exp(-OMEGA * dt);
+            pos = target + (away + pull * dt) * decay;
+            velocity = (velocity - pull * OMEGA * dt) * decay;
             if (Math.abs(target - pos) < 0.5f && Math.abs(velocity) < 12f) pos = target;
             written = Math.round(pos);
             if (horizontal) view.scrollTo(written, view.getScrollY()); else view.scrollTo(view.getScrollX(), written);

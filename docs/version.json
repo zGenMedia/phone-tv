@@ -1,7 +1,7 @@
 {
-  "versionCode": 60,
-  "versionName": "0.28.1",
+  "versionCode": 61,
+  "versionName": "0.28.2",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "be629e6d01779a349c0ba8b9323305fd61ec351940160141b6618ab95bf38899",
-  "notes": "Fixes updates failing with \"No such file\" on devices short of space, and clears out old update downloads."
+  "sha256": "15370cc8e258b9574b8c3a24363c21f9e93f028f98eff13c646dec375b89612a",
+  "notes": "Moving around is faster on TV sticks, and a film on a TV channel is no longer shown as the series of the same name."
 }

@@ -214,6 +214,7 @@ final class Epg {
 
     static boolean stale(Guide g) {
         if (g == null) return true;
+        if (relearn) { relearn = false; return true; }
         long now = System.currentTimeMillis();
         if (now - g.fetchedAt > FRESH_FOR) return true;
         // Fresh by the clock but nearly run out: the download only covered a few hours.
@@ -689,22 +690,72 @@ final class Epg {
             try { names = new JSONObject(new String(Http.readAll(new FileInputStream(kept)), StandardCharsets.UTF_8)); }
             catch (IOException | JSONException none) { names = new JSONObject(); }
         }
-        String key = s.title.toLowerCase(Locale.ROOT) + "|" + s.year + "|" + (s.film ? "f" : "s");
-        if (names.has(key)) return names.optString(key);
+        if (names.optInt(NAMES_MADE_BY) != NAMES_VERSION) {
+            // Kept by a version that matched names less carefully: start again, and redo the guide with it.
+            names = new JSONObject();
+            relearn = true;
+        }
+        String key = s.title.toLowerCase(Locale.ROOT) + "|" + s.year + "|" + (filmFirst(s) ? "f" : "s");
+        if (names.has(key)) return remembered(s, names.optString(key));
         if (budget[0] <= 0) return "";
         budget[0]--;
         String id;
+        boolean wasFilm = s.film;
         try {
-            id = WatchExtras.findByName(s.title, s.year, !s.film);
-            // A guide that doesn't mark films may list one as a plain programme; the other shelf is worth a look.
-            if (id.isEmpty() && !s.film && s.season == 0 && s.end - s.start >= 75 * MINUTE) id = WatchExtras.findByName(s.title, s.year, false);
+            id = identify(s);
         } catch (IOException | JSONException | RuntimeException unreachable) {
             return ""; // not remembered: the catalog may answer next time
         }
         try {
-            names.put(key, id);
+            names.put(NAMES_MADE_BY, NAMES_VERSION);
+            names.put(key, id.isEmpty() ? "" : (s.film ? "f:" : "s:") + id);
+            if (id.isEmpty()) s.film = wasFilm;
             try (FileOutputStream out = new FileOutputStream(kept)) { out.write(names.toString().getBytes(StandardCharsets.UTF_8)); }
         } catch (IOException | JSONException unsaved) { /* asked again next time */ }
+        return id;
+    }
+
+    private static final String NAMES_MADE_BY = "_version";
+    private static final int NAMES_VERSION = 2;
+    /** Set when the kept names were thrown away; the guide is then worth doing again. */
+    private static volatile boolean relearn;
+
+    /** A remembered answer says which shelf the title was found on as well as its id. */
+    private static String remembered(Show s, String kept) {
+        if (kept.length() < 3) return "";
+        s.film = kept.startsWith("f:");
+        return kept.substring(2);
+    }
+
+    /**
+     * Whether a programme is looked for among films before series. The guide's own word comes
+     * first; when it doesn't say, a programme with no episode number that runs the length of
+     * a film is taken for one. Many films share a name with a series, and a two-hour slot on
+     * a film channel is not an episode.
+     */
+    static boolean filmFirst(Show s) {
+        if (s.film) return true;
+        if (s.season > 0 || s.episode > 0) return false;
+        long runs = s.end - s.start;
+        return runs >= 75 * MINUTE && runs <= 4 * HOUR;
+    }
+
+    /**
+     * Finds a programme in the catalog by name and year, on the likelier shelf first and then
+     * the other. Sets {@code s.film} to the shelf it was found on. Blocking.
+     *
+     * @return its id, or "" when the catalog has nothing by that name
+     */
+    static String identify(Show s) throws IOException, JSONException {
+        boolean film = filmFirst(s);
+        String id = WatchExtras.findByName(s.title, s.year, !film);
+        if (id.isEmpty()) {
+            // An episode with a number is never a film; anything else may simply be filed the other way round.
+            if (!film && (s.season > 0 || s.episode > 0)) return "";
+            film = !film;
+            id = WatchExtras.findByName(s.title, s.year, !film);
+        }
+        if (!id.isEmpty()) s.film = film;
         return id;
     }
 
