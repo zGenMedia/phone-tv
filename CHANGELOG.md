@@ -3,6 +3,17 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.29.1 — 2026-12-01
+
+### Changed
+- **Title pages show their picture whole.** On a TV or a phone held
+  sideways, a film or show's picture now fills the screen undimmed. It
+  used to fade into the page across the left half. The title logo
+  carries a soft dark edge made from its own shape, the words under it
+  have a shadow, and only the corner they sit in is lightly shaded.
+  Settings › Look › Clear picture on title pages turns it off, for the
+  look as it was.
+
 ## 0.29.0 — 2026-12-01
 
 ### Added

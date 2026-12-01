@@ -143,6 +143,28 @@ final class Ui {
         return d;
     }
 
+    /**
+     * Shade for one corner of a picture: darkest at the bottom-left, gone well before the
+     * middle. It sits under a block of text so the text reads and the rest of the picture is
+     * left as it was made.
+     */
+    static Drawable corner(int rgb, float[] stops, float[] alphas) {
+        final int[] colors = new int[alphas.length];
+        for (int i = 0; i < alphas.length; i++) colors[i] = (rgb & 0x00FFFFFF) | (Math.round(alphas[i] * 255) << 24);
+        PaintDrawable d = new PaintDrawable();
+        d.setShape(new RectShape());
+        d.setShaderFactory(new ShapeDrawable.ShaderFactory() {
+            @Override public Shader resize(int w, int h) {
+                Shader s = new android.graphics.RadialGradient(0, h * 0.70f, Math.max(1, w), colors, stops, Shader.TileMode.CLAMP);
+                android.graphics.Matrix tall = new android.graphics.Matrix();
+                tall.setScale(1f, h * 0.95f / Math.max(1, w), 0, h * 0.70f);
+                s.setLocalMatrix(tall);
+                return s;
+            }
+        });
+        return d;
+    }
+
     /** Touch ripple; pass null content to use it as a foreground over images. */
     Drawable ripple(Drawable content) {
         GradientDrawable mask = new GradientDrawable();
@@ -307,7 +329,52 @@ final class Ui {
 
     /** Fits a title logo inside its box, resting bottom-left so it lines up with the text under it. */
     static final class LogoView extends PlacedImageView {
+        private float haloPx;
+        private android.graphics.Bitmap halo, haloOf;
+        private final int[] haloAt = new int[2];
+        private final android.graphics.Paint haloPaint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+
         LogoView(Context c) { super(c); }
+
+        /**
+         * Puts a soft dark copy of the logo's own shape behind it, a little larger than the
+         * logo, so it reads on any picture without the picture having to be dimmed.
+         *
+         * @param px how far the dark spreads past the logo's edge, on screen
+         */
+        void halo(float px) { haloPx = px; haloOf = null; invalidate(); }
+
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            Drawable d = getDrawable();
+            if (haloPx > 0 && d instanceof android.graphics.drawable.BitmapDrawable) {
+                android.graphics.Bitmap logo = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
+                if (logo != haloOf) spread(logo);
+                if (halo != null) {
+                    canvas.save();
+                    canvas.concat(getImageMatrix());
+                    haloPaint.setColor(0xD9000000);
+                    // Twice: one pass is a haze, two is dark enough under white lettering.
+                    canvas.drawBitmap(halo, haloAt[0], haloAt[1], haloPaint);
+                    canvas.drawBitmap(halo, haloAt[0], haloAt[1], haloPaint);
+                    canvas.restore();
+                }
+            }
+            super.onDraw(canvas);
+        }
+
+        /** The logo's outline, blurred outwards. Made once per picture. */
+        private void spread(android.graphics.Bitmap logo) {
+            haloOf = logo;
+            halo = null;
+            if (logo == null || logo.isRecycled() || getWidth() == 0) return;
+            float[] m = new float[9];
+            getImageMatrix().getValues(m);
+            float scale = m[android.graphics.Matrix.MSCALE_X] <= 0 ? 1f : m[android.graphics.Matrix.MSCALE_X];
+            android.graphics.Paint blur = new android.graphics.Paint();
+            blur.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1f, haloPx / scale), android.graphics.BlurMaskFilter.Blur.NORMAL));
+            try { halo = logo.extractAlpha(blur, haloAt); }
+            catch (RuntimeException noPixels) { halo = null; } // a picture held only on the graphics chip
+        }
 
         @Override void arrange(android.graphics.Matrix m, float w, float h, float iw, float ih) {
             float s = Math.min(w / iw, h / ih);
