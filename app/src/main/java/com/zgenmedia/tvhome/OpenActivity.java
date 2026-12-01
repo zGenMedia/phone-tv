@@ -12,10 +12,15 @@ import android.os.Bundle;
  * ordinary activity with no window that opens the home screen and steps aside.
  */
 public class OpenActivity extends Activity {
+    /** Marks a plain "open the app", as against the Home button, which also means "go to the top". */
+    static final String JUST_OPEN = "com.zgenmedia.tvhome.JUST_OPEN";
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        startActivity(new Intent(this, HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        startActivity(new Intent(this, HomeActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra(JUST_OPEN, true));
         finish();
+        overridePendingTransition(0, 0);
     }
 }

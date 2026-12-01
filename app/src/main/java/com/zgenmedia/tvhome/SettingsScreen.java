@@ -591,6 +591,8 @@ final class SettingsScreen implements Overlay {
     private void system() {
         LinearLayout help = group(R.string.set_group_help);
         action(help, "guide", a.getString(R.string.guide_title), a.getString(R.string.guide_hint), null, this::showGuide);
+        toggle(help, "speedReadout", R.string.set_speed, R.string.set_speed_hint, prefs.speedReadout(),
+                () -> { prefs.setSpeedReadout(!prefs.speedReadout()); a.showSpeed(prefs.speedReadout()); apply(PANE); });
 
         LinearLayout homeGroup = group(R.string.set_group_home_app);
         if (a.tvDevice) {

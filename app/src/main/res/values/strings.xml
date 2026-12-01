@@ -693,6 +693,13 @@
     <string name="library_clear_companies_body">This removes every saved network and studio from this profile. Your saved titles and actors stay.</string>
     <string name="tab_channels">Channels</string>
     <string name="row_tv_channels">On my channels now</string>
+    <string name="set_speed">Show speed readout</string>
+    <string name="set_speed_hint">A line in the corner with how long each frame takes to draw, how many are late and how much is on the page. For finding out what is slow on a device.</string>
+    <string name="row_upcoming">New episodes for you</string>
+    <string name="coming_today">Today</string>
+    <string name="coming_tomorrow">Tomorrow</string>
+    <string name="coming_yesterday">Out yesterday</string>
+    <string name="coming_aired">Out %1$s</string>
     <string name="row_tv_films">Films on TV</string>
     <string name="tv_left_minutes">%1$d min left</string>
     <string name="tv_left_hours">%1$d h %2$d min left</string>

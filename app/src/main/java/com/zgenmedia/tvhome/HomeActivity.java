@@ -105,9 +105,9 @@ public class HomeActivity extends Activity {
     // Rows on "For you" that can be switched off in Settings. Keys are stored; don't rename.
     static final String ROW_PLEX_CONTINUE = "plexContinue", ROW_PLEX_RECENT = "plexRecent",
             ROW_LIBRARY = "library", ROW_CONTINUE = "continue", ROW_TOP_PICKS = "topPicks", ROW_SHOWS = "popularShows", ROW_MOVIES = "popularMovies", ROW_TOP_RATED = "topRated",
-            ROW_TRAKT = "trakt", ROW_TV_CHANNELS = "tvChannels", ROW_TV_FILMS = "tvFilms";
+            ROW_TRAKT = "trakt", ROW_TV_CHANNELS = "tvChannels", ROW_TV_FILMS = "tvFilms", ROW_UPCOMING = "upcoming";
     /** The For you rows in their starting order; Settings › Home screen can rearrange and hide them. */
-    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_TOP_PICKS, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED};
+    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_UPCOMING, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_TOP_PICKS, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED};
 
     static int rowLabel(String key) {
         switch (key) {
@@ -121,6 +121,7 @@ public class HomeActivity extends Activity {
             case ROW_MOVIES: return R.string.row_popular_movies;
             case ROW_TV_CHANNELS: return R.string.row_tv_channels;
             case ROW_TV_FILMS: return R.string.row_tv_films;
+            case ROW_UPCOMING: return R.string.row_upcoming;
             default: return R.string.row_top_rated;
         }
     }
@@ -314,6 +315,7 @@ public class HomeActivity extends Activity {
         else if (plex.isLinked() && System.currentTimeMillis() - plexRefreshedAt > 15_000) refreshPlex();
         if (updater.due()) checkForUpdate(false);
         guide.resume();
+        refreshUpcoming();
         household.open();
         if (appsChanged) renderPreservingScroll();
         else restartHeroTimer();
@@ -413,6 +415,8 @@ public class HomeActivity extends Activity {
         super.onNewIntent(intent);
         if (Updater.ACTION_INSTALL_STATUS.equals(intent.getAction())) { onInstallStatus(intent); return; }
         if (openShared(intent)) return;
+        // The icon in a TV's apps row: come back to where things were, as any app does.
+        if (intent.getBooleanExtra(OpenActivity.JUST_OPEN, false)) return;
         goHome();
         caseDismissed = false; // Home on the phone puts the case screen back
         syncTvLink();
@@ -691,6 +695,7 @@ public class HomeActivity extends Activity {
             shelf.offsetDescendantRectToMyCoords(v, r);
             int visible = shelf.getWidth() - shelf.getPaddingLeft() - shelf.getPaddingRight();
             Motion.glideX(shelf, r.centerX() - shelf.getPaddingLeft() - (int) (visible * Motion.PIVOT));
+            growRow(shelf, v);
         }
         v.getDrawingRect(r);
         page.offsetDescendantRectToMyCoords(v, r);
@@ -1398,6 +1403,7 @@ public class HomeActivity extends Activity {
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         focusGlide = new FocusGlide(root, Math.max(3, ui.dp(2.5f)));
+        showSpeed(prefs.speedReadout());
         focusGlide.setEnabled(ui.floatingRing);
         root.getViewTreeObserver().addOnGlobalLayoutListener(images::flush);
         root.setOnApplyWindowInsetsListener((v, in) -> {
@@ -1682,9 +1688,23 @@ public class HomeActivity extends Activity {
         if (y > 0) scroll.post(() -> scroll.scrollTo(0, y));
     }
 
+    private SpeedReadout speed;
+
+    /** Puts the speed readout in the corner, or takes it away. */
+    void showSpeed(boolean on) {
+        if (speed != null) { speed.stop(); speed = null; }
+        if (on && root != null) speed = new SpeedReadout(getWindow(), root, root, ui);
+    }
+
     void render() {
         // A reply from the network can arrive after the screen has closed; there is nothing left to draw on.
         if (root == null || isFinishing() || isDestroyed()) return;
+        long began = android.os.SystemClock.uptimeMillis();
+        build();
+        if (speed != null) speed.pageBuiltIn(android.os.SystemClock.uptimeMillis() - began);
+    }
+
+    private void build() {
         main.removeCallbacks(heroAdvance);
         images.clearDeferred(home);
         View had = focused();
@@ -1778,6 +1798,7 @@ public class HomeActivity extends Activity {
                 if (!prefs.rowShown(key)) continue;
                 switch (key) {
                     case ROW_CONTINUE: continueRow(column); break;
+                    case ROW_UPCOMING: upcomingRow(column); break;
                     case ROW_TV_CHANNELS: guide.channelsRow(column); break;
                     case ROW_TV_FILMS: guide.filmsRow(column); break;
                     case ROW_LIBRARY: posterRow(column, getString(R.string.row_library), library.titles(Library.SORT_RECENT, Library.ONLY_ALL)); break;
@@ -3353,11 +3374,133 @@ public class HomeActivity extends Activity {
         column.addView(rowTitle(title));
         LinearLayout row = rowContainer(column);
         int w = cardWidth(land() ? 280 : 236), h = w * 9 / 16;
-        for (MediaItem m : items) {
+        fillRow(row, items, WIDE_AT_ONCE, m -> {
             FrameLayout card = card();
             wideArt(card, m, w, true);
             if (m.progressPercent > 0) addProgressBar(card, w, m.progressPercent);
             bindItem(card, m);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
+            lp.rightMargin = ui.dp(10);
+            row.addView(card, lp);
+        });
+    }
+
+    /** How many cards a row is built with: about two screens' worth. The rest are added as the end comes near. */
+    private static final int POSTERS_AT_ONCE = 14, WIDE_AT_ONCE = 8;
+
+    interface CardMaker { void add(MediaItem m); }
+
+    /**
+     * Builds a row a stretch at a time. A long row is mostly off the screen, and every card
+     * in it is views to lay out and draw around; on a TV stick that adds up to a slow page.
+     * So a row starts with what fits on a couple of screens and grows when focus, or a
+     * finger, gets within a few cards of its end.
+     */
+    private void fillRow(LinearLayout row, List<MediaItem> items, int atOnce, CardMaker maker) {
+        final int number = rowSeq;
+        final int[] built = {0};
+        final View shelf = (View) row.getParent();
+        Runnable more = new Runnable() {
+            @Override public void run() {
+                int upTo = Math.min(items.size(), built[0] + atOnce), now = rowSeq;
+                rowSeq = number; // cards are named after the row they belong to, not the last one built
+                while (built[0] < upTo) maker.add(items.get(built[0]++));
+                rowSeq = now;
+                if (built[0] >= items.size()) shelf.setTag(R.id.row_more, null);
+            }
+        };
+        shelf.setTag(R.id.row_more, more);
+        more.run();
+        // Focus is coming back to a card further along this row: build as far as it.
+        String wanted = restoreFocusKey;
+        if (wanted != null && wanted.startsWith("row" + number + ":")) {
+            while (shelf.getTag(R.id.row_more) != null && !focusTargets.containsKey(wanted)) more.run();
+        }
+    }
+
+    /** Adds the next stretch of a row when this card is near the end of what has been built. */
+    private void growRow(HorizontalScrollView shelf, View card) {
+        Object more = shelf.getTag(R.id.row_more);
+        if (!(more instanceof Runnable) || shelf.getChildCount() == 0) return;
+        ViewGroup row = (ViewGroup) shelf.getChildAt(0);
+        View cell = card;
+        while (cell.getParent() != row && cell.getParent() instanceof View) cell = (View) cell.getParent();
+        if (row.indexOfChild(cell) >= row.getChildCount() - 4) { ((Runnable) more).run(); images.flush(); }
+    }
+
+    // ============================================================== new episodes
+
+    private List<Upcoming.Coming> comingUp = Collections.emptyList();
+    private long comingCheckedAt;
+    private boolean comingChecking;
+
+    /** The shows somebody here watches: in progress, in the history, or saved. Most recent first, each once. */
+    private List<MediaItem> followedShows() {
+        Map<String, MediaItem> shows = new java.util.LinkedHashMap<>();
+        for (Progress.Entry e : Progress.of(this).recent()) {
+            MediaItem m = e.item();
+            if (m.isShow() && m.id.startsWith("tt")) shows.put(m.id, m);
+        }
+        for (Library.Watch w : library.history(remoteHistory(), Library.SORT_RECENT)) {
+            if (w.item.isShow() && w.item.id.startsWith("tt") && !shows.containsKey(w.item.id)) shows.put(w.item.id, w.item);
+        }
+        for (MediaItem m : library.titles(Library.SORT_RECENT, Library.ONLY_ALL)) {
+            if (m.isShow() && m.id.startsWith("tt") && !shows.containsKey(m.id)) shows.put(m.id, m);
+        }
+        List<MediaItem> out = new ArrayList<>(shows.values());
+        return out.size() > Upcoming.SHOWS ? out.subList(0, Upcoming.SHOWS) : out;
+    }
+
+    /** Looks for new episodes in the background, a few times a day, and redraws only if the answer changed. */
+    private void refreshUpcoming() {
+        if (!prefs.rowShown(ROW_UPCOMING) || comingChecking) return;
+        final List<MediaItem> shows = followedShows();
+        final long now = System.currentTimeMillis();
+        if (comingUp.isEmpty()) comingUp = Upcoming.remembered(this, shows, now);
+        if (shows.isEmpty() || now - comingCheckedAt < 3 * 60 * 60_000L) return;
+        comingChecking = true;
+        Thread t = new Thread(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            List<Upcoming.Coming> found = Upcoming.refresh(this, catalog, shows, now);
+            main.post(() -> {
+                comingChecking = false;
+                comingCheckedAt = now;
+                boolean same = found.size() == comingUp.size();
+                for (int i = 0; same && i < found.size(); i++) {
+                    Upcoming.Coming a = found.get(i), b = comingUp.get(i);
+                    same = a.show.id.equals(b.show.id) && a.airs == b.airs;
+                }
+                comingUp = found;
+                if (!same && tab == TAB_FOR_YOU && overlay == null) renderPreservingScroll();
+            });
+        }, "phonetv-upcoming");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void upcomingRow(LinearLayout column) {
+        if (comingUp.isEmpty()) return;
+        column.addView(rowTitle(getString(R.string.row_upcoming)));
+        LinearLayout row = rowContainer(column);
+        int w = cardWidth(land() ? 280 : 236), h = w * 9 / 16;
+        long now = System.currentTimeMillis();
+        for (Upcoming.Coming c : comingUp) {
+            FrameLayout card = card();
+            wideArt(card, c.show, w, true);
+            boolean out = c.airs <= now;
+            TextView tag = ui.label(Library.episodeLabel(c.season, c.number) + "  ·  " + Upcoming.when(this, c.airs, now), 11, Ui.TEXT, Ui.MEDIUM);
+            tag.setMaxLines(1);
+            tag.setEllipsize(TextUtils.TruncateAt.END);
+            tag.setPadding(ui.dp(7), ui.dp(3), ui.dp(7), ui.dp(3));
+            // Out already: the tag is lit, so what can be watched tonight stands apart from what is only promised.
+            tag.setBackground(ui.round(out ? Ui.ACCENT : 0xB3000000, 8));
+            if (out) tag.setTextColor(0xFF000000);
+            FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+            tlp.setMargins(ui.dp(8), ui.dp(8), ui.dp(8), 0);
+            card.addView(tag, tlp);
+            focusKey(card, "row" + rowSeq + ":" + c.show.id);
+            card.setOnClickListener(x -> showDetails(c.show));
+            card.setContentDescription(c.show.title + ", " + tag.getText());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
             lp.rightMargin = ui.dp(10);
             row.addView(card, lp);
@@ -3407,7 +3550,7 @@ public class HomeActivity extends Activity {
         LinearLayout row = rowContainer(column);
         boolean labels = prefs.posterLabels();
         int w = cardWidth(land() ? 116 : 104), h = w * 3 / 2;
-        for (MediaItem m : items) {
+        fillRow(row, items, POSTERS_AT_ONCE, m -> {
             FrameLayout card = card();
             TextView fallback = ui.label(m.title, 12, Ui.MUTED, null);
             fallback.setGravity(Gravity.CENTER);
@@ -3422,7 +3565,7 @@ public class HomeActivity extends Activity {
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(labels ? -2 : w, labels ? -2 : h);
             lp.rightMargin = ui.dp(10);
-            if (!labels) { row.addView(card, lp); continue; }
+            if (!labels) { row.addView(card, lp); return; }
             // Title under the poster: the card stays the focus target, the caption rides along.
             LinearLayout cell = new LinearLayout(this);
             cell.setOrientation(LinearLayout.VERTICAL);
@@ -3434,7 +3577,7 @@ public class HomeActivity extends Activity {
             caption.setPadding(ui.dp(2), ui.dp(9), ui.dp(2), 0);
             cell.addView(caption, new LinearLayout.LayoutParams(w, -2));
             row.addView(cell, lp);
-        }
+        });
     }
 
     /**
@@ -3506,7 +3649,12 @@ public class HomeActivity extends Activity {
         // Room above and below (and no clipping) so a zoomed card isn't cut off by its row.
         hs.setPadding(gutter(), ui.dp(10), insetRight + ui.dp(10), ui.dp(10));
         hs.setClipChildren(false);
-        hs.setOnScrollChangeListener((v, x, y, ox, oy) -> images.flush());
+        hs.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+            // Dragged by a finger towards the end of what's built: add the next stretch.
+            Object more = hs.getTag(R.id.row_more);
+            if (more instanceof Runnable && hs.getChildCount() > 0 && x + hs.getWidth() * 2 > hs.getChildAt(0).getWidth()) ((Runnable) more).run();
+            images.flush();
+        });
         rowSeq++;
         LinearLayout row = new LinearLayout(this);
         row.setClipChildren(false);

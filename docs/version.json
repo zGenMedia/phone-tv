@@ -1,7 +1,7 @@
 {
-  "versionCode": 61,
-  "versionName": "0.28.2",
+  "versionCode": 62,
+  "versionName": "0.29.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "15370cc8e258b9574b8c3a24363c21f9e93f028f98eff13c646dec375b89612a",
-  "notes": "Moving around is faster on TV sticks, and a film on a TV channel is no longer shown as the series of the same name."
+  "sha256": "79859f187f78384482d6b2456a9d4b014ea3fd843b6a613b4247897c47392dcc",
+  "notes": "A new row shows new episodes of the shows you watch, the home screen is lighter on TV sticks, and the TV icon returns to where you left off."
 }
