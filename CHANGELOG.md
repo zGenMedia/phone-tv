@@ -3,6 +3,22 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.28.2 — 2026-12-01
+
+### Fixed
+- **Moving around was slow on weaker devices.** Scrolling to a card was
+  timed by frames drawn, so a stick that draws fifteen or twenty frames a
+  second took two to four times as long to get there. It is now timed by
+  the clock: a slow device takes bigger steps and arrives when a fast one
+  does. The scroll is also a little quicker everywhere.
+- **A film on a TV channel shown as the series of the same name** (Robin
+  Hood, The Usual Suspects). A programme with no episode number that runs
+  the length of a film is now looked for among films first; before, only
+  programmes the guide itself marked as films were. The names already
+  matched are looked up afresh, once.
+- Opening a programme that was found on the other shelf now opens it as
+  what it is.
+
 ## 0.28.1 — 2026-12-01
 
 ### Fixed
