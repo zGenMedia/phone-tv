@@ -22,16 +22,21 @@ import java.util.ArrayList;
  * (HEVC and AV1 on older sticks, MPEG-2 and VC-1 from disc rips, 10-bit H.264 from anime
  * releases), and it is only reached when nothing in front of it will take the format.
  *
- * Subtitles pass through a thin wrapper so their timing can be nudged while a film plays.
+ * When the viewer has asked for subtitles to be moved, they pass through a thin wrapper that
+ * does it. Until then nothing stands between the player and its subtitles.
  */
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 final class PlayerDecoders extends DefaultRenderersFactory {
 
     /** How far subtitles are moved, in milliseconds. Above zero they appear later. */
     private volatile long subtitleShiftMs;
+    /** Whether subtitles can be moved in this player. When they can't, they are exactly the player's own. */
+    final boolean movable;
 
-    PlayerDecoders(Context context) {
+    /** @param movableSubtitles false leaves the subtitle path untouched; a later shift then needs a new player */
+    PlayerDecoders(Context context, boolean movableSubtitles) {
         super(context);
+        movable = movableSubtitles;
         setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON);
         setEnableDecoderFallback(true);
     }
@@ -60,6 +65,7 @@ final class PlayerDecoders extends DefaultRenderersFactory {
     protected void buildTextRenderers(Context context, TextOutput output, Looper looper, int extensionRendererMode, ArrayList<Renderer> out) {
         int from = out.size();
         super.buildTextRenderers(context, output, looper, extensionRendererMode, out);
+        if (!movable) return;
         for (int i = from; i < out.size(); i++) out.set(i, new Shifted(out.get(i)));
     }
 

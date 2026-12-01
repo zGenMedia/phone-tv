@@ -404,6 +404,13 @@ final class DetailsScreen implements Overlay {
 
         List<Integer> seasons = details.seasons();
         if (!seasons.contains(season)) season = seasons.get(0);
+        // A new episode on the way: say which, and when.
+        CatalogRepository.Episode coming = HomeActivity.upcoming(details, System.currentTimeMillis());
+        if (coming != null) {
+            TextView soon = ui.label(a.getString(R.string.details_next_airs, Library.episodeLabel(coming.season, coming.number), day(coming.released)), 13, Ui.ACCENT, Ui.MEDIUM);
+            soon.setPadding(a.gutter(), ui.dp(10), ui.dp(20), 0);
+            extras.addView(soon);
+        }
         TextView heading = ui.label(a.getString(R.string.details_episodes), 15, Ui.TEXT, Ui.MEDIUM);
         heading.setPadding(a.gutter(), ui.dp(10), ui.dp(20), 0);
         extras.addView(heading);
@@ -639,6 +646,7 @@ final class DetailsScreen implements Overlay {
             name.setPadding(ui.dp(2), ui.dp(10), ui.dp(2), 0);
             cell.addView(name, new LinearLayout.LayoutParams(w, -2));
             String aired = date(e.released);
+            if (!aired.isEmpty() && e.unaired(System.currentTimeMillis())) aired = a.getString(R.string.details_airs, aired);
             String blurb = aired.isEmpty() ? e.overview : e.overview.isEmpty() ? aired : aired + "  ·  " + e.overview;
             TextView about = ui.label(blurb, 11, Ui.MUTED, null);
             about.setMaxLines(2);
@@ -727,6 +735,12 @@ final class DetailsScreen implements Overlay {
     }
 
     /** ISO timestamp to the device's medium date, e.g. "Apr 17, 2011". */
+    /** The day an episode airs, in the viewer's own time zone and with the weekday: "Fri, Dec 4, 2026". */
+    private static String day(String released) {
+        long at = CatalogRepository.airTime(released);
+        return at == 0 ? "" : new SimpleDateFormat("EEE, ", Locale.getDefault()).format(new Date(at)) + DateFormat.getDateInstance(DateFormat.MEDIUM).format(new Date(at));
+    }
+
     private static String date(String iso) {
         if (iso == null || iso.length() < 10) return "";
         try {

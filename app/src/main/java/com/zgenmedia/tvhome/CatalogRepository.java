@@ -111,6 +111,31 @@ final class CatalogRepository {
     static final class Episode {
         String id, title, overview, thumbnail, released;
         int season, number;
+
+        /** The catalog lists it, but it hasn't been shown yet. */
+        boolean unaired(long now) { return airTime(released) > now; }
+    }
+
+    /** When the catalog says an episode airs ("2026-12-04T05:00:00.000Z", or just the day), or 0 if it doesn't say. */
+    static long airTime(String released) {
+        if (released == null || released.length() < 10) return 0;
+        boolean timed = released.length() >= 19 && released.charAt(10) == 'T';
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(timed ? "yyyy-MM-dd'T'HH:mm:ss" : "yyyy-MM-dd", java.util.Locale.US);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        try {
+            java.util.Date d = f.parse(released.substring(0, timed ? 19 : 10));
+            return d == null ? 0 : d.getTime();
+        } catch (java.text.ParseException unreadable) {
+            return 0;
+        }
+    }
+
+    /** Season and episode from an episode id ("tt0944947:1:2"), or null when it isn't written that way. */
+    static int[] numbered(String episodeId) {
+        String[] parts = episodeId == null ? new String[0] : episodeId.split(":");
+        if (parts.length < 3) return null;
+        try { return new int[]{Integer.parseInt(parts[parts.length - 2]), Integer.parseInt(parts[parts.length - 1])}; }
+        catch (NumberFormatException notNumbers) { return null; }
     }
 
     /** What the details page shows beyond what a row card already carries. */

@@ -3,6 +3,30 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.28.0 — 2026-12-01
+
+### Added
+- **When the next episode airs.** A show with an episode still to come says
+  so on its page, above the episode list: which episode, and the day. In
+  the list, an episode that hasn't been shown yet reads "Airs" with its
+  date.
+- **How to set things up** (Settings › System › Help). Short directions
+  for each part of the app: streaming apps, add-ons, Plex, the TV guide,
+  Trakt and TMDB, more than one device, the player, the home screen and
+  the remote. Each ends with a button that opens the right settings.
+
+### Fixed
+- **The next-episode card missing on some shows.** The episode playing is
+  now found by its season and episode numbers when its id is written
+  differently from the catalog's, which used to leave the player with no
+  "next" at all.
+- An episode that is listed but hasn't aired is no longer offered as next.
+- **Subtitles are left exactly as the player makes them** unless Subtitle
+  timing has been used. In 0.27.0 they always passed through the part that
+  moves them, even when set to move by nothing. Choosing a shift for the
+  first time now restarts the video at the same spot, keeping the sound
+  and subtitle choices.
+
 ## 0.27.2 — 2026-11-30
 
 ### Changed
@@ -36,7 +60,7 @@ version is shown in the app's footer and at the top of Settings.
   the picture appears.
 - **A "film" under five minutes is treated as a failed source** when there
   is another to try: it is almost always a host's placeholder clip.
-- **Add-on to try first** (Settings › Sources › Player). When a title plays
+- **Add-on to try first** (Settings › Playback › Phone TV player). When a title plays
   by itself, the chosen add-on's sources are tried before the others, even
   if it answers more slowly; the others come in only if it has nothing or
   fails. Preferred quality is picked within it first. Automatic until
