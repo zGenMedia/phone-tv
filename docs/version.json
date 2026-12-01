@@ -1,7 +1,7 @@
 {
-  "versionCode": 62,
-  "versionName": "0.29.0",
+  "versionCode": 63,
+  "versionName": "0.29.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "79859f187f78384482d6b2456a9d4b014ea3fd843b6a613b4247897c47392dcc",
-  "notes": "A new row shows new episodes of the shows you watch, the home screen is lighter on TV sticks, and the TV icon returns to where you left off."
+  "sha256": "7d3851adcafb741ae29c01216771310522beaf58a8ebbe94ccd0447d0a96a78e",
+  "notes": "Title pages show their picture whole, without the fade across it."
 }

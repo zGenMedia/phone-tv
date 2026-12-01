@@ -736,6 +736,8 @@
     <string name="set_tv_channels_count">%1$d of %2$d</string>
     <string name="set_tv_channels_pick">Pick up to %1$d channels</string>
     <string name="set_tv_update">Update the guide now</string>
+    <string name="set_clear_art">Clear picture on title pages</string>
+    <string name="set_clear_art_hint">A film or show\'s page shows its picture whole, with a dark edge behind the title and a shade only where the words are. Off: the picture fades into the page, as before.</string>
     <string name="set_floating_outline">Outline glides between cards</string>
     <string name="set_floating_outline_hint">The outline travels from one card to the next instead of switching off and on.</string>
     <string name="set_tabs_follow">Tabs open as you move</string>

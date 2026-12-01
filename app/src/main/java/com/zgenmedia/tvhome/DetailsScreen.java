@@ -149,14 +149,20 @@ final class DetailsScreen implements Overlay {
 
         // Artwork keeps its top edge. Landscape: it fills the right of the screen and melts
         // into the page on the left, where the details sit. Portrait: a band across the top.
-        int artW = land ? (int) (screenW * 0.78f) : screenW;
+        // Clear: the picture is shown whole and undimmed, and only the corner the words sit in is shaded.
+        boolean clear = a.prefs.clearTitleArt();
+        int artW = land ? (clear ? screenW : (int) (screenW * 0.78f)) : screenW;
         int artH = land ? screenH : Math.max(ui.dp(300), (int) (screenW * 0.86f));
-        ImageView art = new Ui.TopCropImageView(a, land ? 1f : 0.5f);
+        ImageView art = new Ui.TopCropImageView(a, land && !clear ? 1f : 0.5f);
         root.addView(art, new FrameLayout.LayoutParams(artW, artH, Gravity.TOP | Gravity.END));
         int request = land ? artW : screenW * 7 / 4; // portrait crops 16:9 into a tall frame
         String backdrop = item.backdrop(request);
         if (backdrop != null) a.images.load(art, backdrop, request, false, null);
-        if (land) {
+        if (land && clear) {
+            View shade = new View(a);
+            shade.setBackground(Ui.corner(Ui.BG, new float[]{0f, 0.42f, 0.76f, 1f}, new float[]{0.84f, 0.66f, 0.28f, 0f}));
+            root.addView(shade, new FrameLayout.LayoutParams((int) (screenW * 0.70f), -1, Gravity.START));
+        } else if (land) {
             View side = new View(a);
             side.setBackground(Ui.fade(true, Ui.BG, new float[]{0f, 0.25f, 0.55f, 0.80f, 1f}, new float[]{1f, 0.90f, 0.62f, 0.22f, 0f}));
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (artW * 0.62f), -1, Gravity.START);
@@ -164,7 +170,10 @@ final class DetailsScreen implements Overlay {
             root.addView(side, lp);
         }
         View floor = new View(a);
-        floor.setBackground(land
+        floor.setBackground(land && clear
+                // Only the foot of the picture melts into the page, where the rows begin.
+                ? Ui.fade(false, Ui.BG, new float[]{0f, 0.74f, 0.90f, 1f}, new float[]{0f, 0f, 0.72f, 1f})
+                : land
                 ? Ui.fade(false, Ui.BG, new float[]{0f, 0.45f, 0.78f, 1f}, new float[]{0f, 0.15f, 0.70f, 1f})
                 : Ui.fade(false, Ui.BG, new float[]{0f, 0.35f, 0.62f, 0.85f, 1f}, new float[]{0.25f, 0f, 0.55f, 0.95f, 1f}));
         root.addView(floor, new FrameLayout.LayoutParams(-1, artH, Gravity.TOP));
@@ -191,8 +200,14 @@ final class DetailsScreen implements Overlay {
         TextView title = ui.label(item.title, land ? 30 : 26, Ui.TEXT, Ui.BOLD);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        ImageView logo = new Ui.LogoView(a);
+        Ui.LogoView logo = new Ui.LogoView(a);
         logo.setVisibility(View.GONE);
+        if (clear) {
+            logo.halo(ui.dp(9));
+            // Room for the dark to spread past the logo's own edges without being cut off.
+            head.setClipChildren(false);
+            head.setClipToPadding(false);
+        }
         LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams((int) (screenW * (land ? 0.30f : 0.62f)), ui.dp(land ? 78 : 72));
         logoLp.bottomMargin = ui.dp(10);
         head.addView(logo, logoLp);
@@ -215,6 +230,13 @@ final class DetailsScreen implements Overlay {
         credits.setEllipsize(TextUtils.TruncateAt.END);
         credits.setPadding(0, ui.dp(8), 0, 0);
         head.addView(credits);
+
+        if (clear) {
+            // The words carry their own shadow now that the picture behind them is brighter.
+            for (TextView words : new TextView[]{title, metaLine, summary, credits}) words.setShadowLayer(ui.dp(5), 0, ui.dp(1), 0xE6000000);
+            summary.setTextColor(0xFFE8EAED);
+            credits.setTextColor(0xFFC4C7CC);
+        }
 
         head.addView(buildActions());
 

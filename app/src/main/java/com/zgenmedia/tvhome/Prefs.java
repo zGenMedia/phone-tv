@@ -188,6 +188,10 @@ final class Prefs {
     void setTabsFollowFocus(boolean on) { sp.edit().putBoolean("tabsFollowFocus", on).apply(); }
 
     /** The focus outline glides from card to card instead of blinking off one and on the next. */
+    /** Title pages show their picture whole, shading only the corner the words are in. Off: the older look, the picture fading into the page. */
+    boolean clearTitleArt() { return sp.getBoolean("clearTitleArt", true); }
+    void setClearTitleArt(boolean on) { sp.edit().putBoolean("clearTitleArt", on).apply(); }
+
     boolean floatingOutline() { return sp.getBoolean("floatingOutline", true); }
     void setFloatingOutline(boolean on) { sp.edit().putBoolean("floatingOutline", on).apply(); }
 
