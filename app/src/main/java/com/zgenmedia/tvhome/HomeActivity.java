@@ -1507,14 +1507,22 @@ public class HomeActivity extends Activity {
             toast(getString(opened ? R.string.update_allow : isFireTv() ? R.string.update_allow_tv : R.string.update_allow_android_tv));
             return;
         }
-        java.io.File apk = readyApk;
-        io.execute(() -> {
-            try { updater.install(this, apk); }
+        final Updater.Release release = readyUpdate;
+        final boolean missing = readyApk.length() == 0; // the device cleared it while it waited
+        if (missing) toast(getString(R.string.update_downloading, release.versionName));
+        new Thread(() -> {
+            try {
+                java.io.File apk = updater.ensure(release);
+                main.post(() -> readyApk = apk);
+                updater.install(this, apk);
+            }
             catch (IOException | RuntimeException e) {
                 final String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-                main.post(() -> toast(getString(R.string.update_failed, reason)));
+                // Said in a box, not a passing line at the foot of the screen: the reason is the useful part.
+                main.post(() -> showNotice(getString(R.string.update_failed_title), reason,
+                        new String[]{getString(R.string.close)}, new Runnable[]{() -> { }}));
             }
-        });
+        }, "phonetv-install").start();
     }
 
     @SuppressWarnings("deprecation") // getParcelableExtra(String) is the API 26-32 path

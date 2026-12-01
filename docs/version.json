@@ -1,7 +1,7 @@
 {
-  "versionCode": 59,
-  "versionName": "0.28.0",
+  "versionCode": 60,
+  "versionName": "0.28.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "8bd0a3b96122295e08d9a820ed203ef9fa810abfb4bc93665b807713a095990d",
-  "notes": "Shows say when their next episode airs, Settings has setup directions, the next-episode card appears on more shows, and subtitles are left untouched unless you move them."
+  "sha256": "be629e6d01779a349c0ba8b9323305fd61ec351940160141b6618ab95bf38899",
+  "notes": "Fixes updates failing with \"No such file\" on devices short of space, and clears out old update downloads."
 }
