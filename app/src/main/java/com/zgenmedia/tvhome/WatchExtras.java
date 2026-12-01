@@ -258,7 +258,7 @@ final class WatchExtras {
         return show ? durationMs - 60_000 : Math.round(durationMs * 0.95);
     }
 
-    /** The episode that follows, in viewing order, from the catalog's own list. Specials (season 0) are skipped. */
+    /** The episode that follows, in viewing order, from the catalog's own list. Specials (season 0) are skipped, and so is one that hasn't aired. */
     void findNext(JSONArray videos, String episodeId) {
         if (videos == null) return;
         List<JSONObject> order = new ArrayList<>();
@@ -268,14 +268,18 @@ final class WatchExtras {
         }
         java.util.Collections.sort(order, (a, b) -> a.optInt("season") != b.optInt("season")
                 ? Integer.compare(a.optInt("season"), b.optInt("season")) : Integer.compare(number(a), number(b)));
-        for (int i = 0; i < order.size() - 1; i++) {
-            if (!order.get(i).optString("id").equals(episodeId)) continue;
-            JSONObject after = order.get(i + 1);
-            nextTitle = after.optString("name", after.optString("title", ""));
-            nextLabel = Library.episodeLabel(after.optInt("season"), number(after));
-            nextId = after.optString("id");
-            return;
-        }
+        int at = -1;
+        for (int i = 0; i < order.size() && at < 0; i++) if (order.get(i).optString("id").equals(episodeId)) at = i;
+        // Ids aren't always written the same way twice; the season and episode numbers in them are.
+        int[] n = at < 0 ? CatalogRepository.numbered(episodeId) : null;
+        for (int i = 0; n != null && i < order.size() && at < 0; i++) if (order.get(i).optInt("season") == n[0] && number(order.get(i)) == n[1]) at = i;
+        if (at < 0 || at + 1 >= order.size()) return;
+        JSONObject after = order.get(at + 1);
+        // Listed but not shown yet: there is nothing to play, so nothing is offered.
+        if (CatalogRepository.airTime(after.optString("released", after.optString("firstAired", ""))) > System.currentTimeMillis()) return;
+        nextTitle = after.optString("name", after.optString("title", ""));
+        nextLabel = Library.episodeLabel(after.optInt("season"), number(after));
+        nextId = after.optString("id");
     }
 
     private static int number(JSONObject video) { return video.optInt("episode", video.optInt("number", 0)); }

@@ -4891,12 +4891,31 @@ public class HomeActivity extends Activity {
         openOverlay(new StreamScreen(this, m, episodeId, label, next, nextLabel, mayAutoPlay));
     }
 
-    /** The episode after this one, in viewing order, skipping specials; null at the end. */
+    /**
+     * The episode after this one, in viewing order, skipping specials. Null at the end, and
+     * null when the one after hasn't aired: there is nothing to play yet.
+     */
     static CatalogRepository.Episode nextEpisode(CatalogRepository.Details d, String episodeId) {
         List<CatalogRepository.Episode> order = new ArrayList<>();
         for (int season : d.seasons()) if (season != 0) order.addAll(d.season(season));
-        for (int i = 0; i < order.size() - 1; i++) if (order.get(i).id.equals(episodeId)) return order.get(i + 1);
-        return null;
+        int at = -1;
+        for (int i = 0; i < order.size() && at < 0; i++) if (order.get(i).id.equals(episodeId)) at = i;
+        // Ids aren't always written the same way twice; the season and episode numbers in them are.
+        int[] n = at < 0 ? CatalogRepository.numbered(episodeId) : null;
+        for (int i = 0; n != null && i < order.size() && at < 0; i++) if (order.get(i).season == n[0] && order.get(i).number == n[1]) at = i;
+        if (at < 0 || at + 1 >= order.size()) return null;
+        CatalogRepository.Episode after = order.get(at + 1);
+        return after.unaired(System.currentTimeMillis()) ? null : after;
+    }
+
+    /** The first episode still to come, by the catalog's dates; null when none is announced. */
+    static CatalogRepository.Episode upcoming(CatalogRepository.Details d, long now) {
+        CatalogRepository.Episode soonest = null;
+        for (CatalogRepository.Episode e : d.episodes) {
+            if (e.season == 0 || !e.unaired(now)) continue;
+            if (soonest == null || CatalogRepository.airTime(e.released) < CatalogRepository.airTime(soonest.released)) soonest = e;
+        }
+        return soonest;
     }
 
     void startPlayer(MediaItem m, String episodeId, String label, String url, Map<String, String> headers, String addon,

@@ -633,10 +633,28 @@ public final class PlayerActivity extends Activity {
         new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_sub_timing)
                 .setSingleChoiceItems(names, chosen, (d, which) -> {
                     if (SHIFTS_MS[which] == 0) SHIFTED.remove(pictureKey()); else SHIFTED.put(pictureKey(), SHIFTS_MS[which]);
-                    if (decoders != null) decoders.shiftSubtitles(SHIFTS_MS[which]);
+                    if (decoders != null && (decoders.movable || SHIFTS_MS[which] == 0)) decoders.shiftSubtitles(SHIFTS_MS[which]);
+                    else startOverForSubtitles();
                     refreshOptions();
                     d.dismiss();
                 }).show();
+    }
+
+    private androidx.media3.common.TrackSelectionParameters keptChoices;
+
+    /**
+     * Subtitles are left exactly as the player makes them until a shift is asked for. The first
+     * time one is, the player is started again at the same spot with the part that moves them.
+     */
+    private void startOverForSubtitles() {
+        if (player == null) return;
+        long at = Math.max(0, player.getCurrentPosition());
+        keptChoices = player.getTrackSelectionParameters();
+        main.removeCallbacks(saver);
+        main.removeCallbacks(slowStart);
+        player.release();
+        player = null;
+        startPlayer(at);
     }
 
     private String timingName(long ms) {
@@ -771,7 +789,7 @@ public final class PlayerActivity extends Activity {
         // Sound: the device's own decoders first; for formats it lacks (Dolby and DTS on most phones
         // and PC emulators) the bundled software decoder takes over, so a film is never silent.
         // Picture: the same order. Formats the device has no chip for are decoded in software.
-        decoders = new PlayerDecoders(this);
+        decoders = new PlayerDecoders(this, subtitleShift() != 0);
         decoders.shiftSubtitles(subtitleShift());
         player = new ExoPlayer.Builder(this, decoders)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(
@@ -786,6 +804,8 @@ public final class PlayerActivity extends Activity {
                 .setPreferredTextLanguage(prefs.subtitleLanguage())
                 .setPreferredAudioLanguage(prefs.audioLanguage())
                 .build());
+        // Started over for the same source: the sound and subtitles the viewer had picked stay picked.
+        if (keptChoices != null) { player.setTrackSelectionParameters(keptChoices); keptChoices = null; }
         // A device often decodes more than it advertises (4K on a chip that claims 1080p).
         // Without this the player quietly drops such a picture and plays the sound alone;
         // with it the picture is tried, and only a real failure is reported.

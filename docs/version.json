@@ -1,7 +1,7 @@
 {
-  "versionCode": 58,
-  "versionName": "0.27.2",
+  "versionCode": 59,
+  "versionName": "0.28.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "1178ff422059f50f27961ebcc62d5fc3ddfcbd72e447d93fa808a8eac749b5ec",
-  "notes": "Search is faster: films, shows and actors are looked up together and shown as each answers."
+  "sha256": "8bd0a3b96122295e08d9a820ed203ef9fa810abfb4bc93665b807713a095990d",
+  "notes": "Shows say when their next episode airs, Settings has setup directions, the next-episode card appears on more shows, and subtitles are left untouched unless you move them."
 }

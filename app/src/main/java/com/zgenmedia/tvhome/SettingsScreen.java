@@ -559,7 +559,39 @@ final class SettingsScreen implements Overlay {
                 () -> { a.toast(a.getString(R.string.refreshing)); a.refreshContent(); });
     }
 
+    /** What a newcomer sets up, in the order most people do it, and where each thing lives in Settings. */
+    private static final int[][] GUIDE = {
+            // title, directions, the section to open (-1 for none)
+            {R.string.guide_apps, R.string.guide_apps_how, PLAYBACK},
+            {R.string.guide_addons, R.string.guide_addons_how, ADDONS},
+            {R.string.guide_plex, R.string.guide_plex_how, SOURCES},
+            {R.string.guide_tv, R.string.guide_tv_how, SOURCES},
+            {R.string.guide_lists, R.string.guide_lists_how, SOURCES},
+            {R.string.guide_house, R.string.guide_house_how, SYSTEM},
+            {R.string.guide_player, R.string.guide_player_how, PLAYBACK},
+            {R.string.guide_home, R.string.guide_home_how, SYSTEM},
+            {R.string.guide_remote, R.string.guide_remote_how, -1},
+    };
+
+    /** A list of things to set up; picking one gives its directions and a way straight to it. */
+    private void showGuide() {
+        String[] titles = new String[GUIDE.length];
+        for (int i = 0; i < GUIDE.length; i++) titles[i] = a.getString(GUIDE[i][0]);
+        new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.guide_title)
+                .setItems(titles, (d, which) -> {
+                    int[] topic = GUIDE[which];
+                    boolean elsewhere = topic[2] >= 0;
+                    a.showNotice(a.getString(topic[0]), a.getString(topic[1]),
+                            elsewhere ? new String[]{a.getString(R.string.guide_go, a.getString(SECTION_NAMES[topic[2]])), a.getString(R.string.guide_back)}
+                                    : new String[]{a.getString(R.string.guide_back)},
+                            elsewhere ? new Runnable[]{() -> select(topic[2]), this::showGuide} : new Runnable[]{this::showGuide});
+                }).show();
+    }
+
     private void system() {
+        LinearLayout help = group(R.string.set_group_help);
+        action(help, "guide", a.getString(R.string.guide_title), a.getString(R.string.guide_hint), null, this::showGuide);
+
         LinearLayout homeGroup = group(R.string.set_group_home_app);
         if (a.tvDevice) {
             // TVs have no "choose Home app" setting; the opt-in HomeKeeperService stands in for it.
