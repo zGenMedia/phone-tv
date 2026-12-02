@@ -1,7 +1,7 @@
 {
-  "versionCode": 63,
-  "versionName": "0.29.1",
+  "versionCode": 64,
+  "versionName": "0.30.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "7d3851adcafb741ae29c01216771310522beaf58a8ebbe94ccd0447d0a96a78e",
-  "notes": "Title pages show their picture whole, without the fade across it."
+  "sha256": "711e6b516ad99943a4faaacdbc0f2185e293f518b5a18c222f83c7872975bd00",
+  "notes": "History now includes what you watch without finishing, a show's Watch button plays the episode you are on, search says what it is doing, and long messages wait to be read."
 }

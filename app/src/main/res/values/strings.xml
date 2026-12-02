@@ -42,6 +42,11 @@
     <string name="apps_search_hint">Search apps, movies, shows and actors</string>
     <string name="voice_search">Search by voice</string>
     <string name="voice_prompt">Say an app, a title or an actor</string>
+    <string name="search_looking">Searching for “%1$s”…</string>
+    <string name="search_nothing">Nothing found for “%1$s”. Check the spelling, or try fewer words.</string>
+    <string name="details_watch_episode">▶  %1$s on %2$s</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
     <string name="search_actors">Actors</string>
     <string name="search_titles">Movies and shows</string>
     <string name="search_apps">Apps</string>
@@ -153,7 +158,7 @@
     <string name="hero_tune">✎  Tune</string>
     <string name="mood_loading">✎  Finding…</string>
     <string name="mood_title">What are you in the mood for?</string>
-    <string name="mood_help">Type 2–3 words and the banner fills with matching titles. Try: asian romance, latest spanish, nigerian comedy, korean horror, french drama, anime, black films, 90s action.</string>
+    <string name="mood_help">Type 2–3 words and the banner fills with matching titles. Try: asian romance, latest spanish, nigerian comedy, korean horror, french drama, anime, black movies, 90s action.</string>
     <string name="mood_hint">e.g. asian romance</string>
     <string name="mood_show">Show me</string>
     <string name="mood_reset">Back to trending</string>
@@ -264,7 +269,7 @@
     <string name="person_save">Save actor</string>
     <string name="person_saved">✓ Saved</string>
     <string name="person_loading">Looking up their work…</string>
-    <string name="person_no_credits">No film or TV credits were found for this person.</string>
+    <string name="person_no_credits">No movie or TV credits were found for this person.</string>
     <string name="person_unknown">No filmography found for \"%1$s\" yet. Their credits may not be listed in the open databases Phone TV uses.</string>
     <string name="person_filmography">Filmography</string>
     <string name="person_born">Born %1$s</string>
@@ -429,7 +434,7 @@
     <string name="household_other_household">A Phone TV was found, but it belongs to a different household. On that device choose Leave the household, then Join a household, and add it from here.</string>
     <string name="household_nobody_home">Your other devices didn\'t answer. Phone TV needs to be open on them, on the same network as this one.</string>
     <string name="set_household_rule">When devices disagree on a setting</string>
-    <string name="set_household_rule_hint">For example a different colour on two devices. Your library and history are never in dispute: they are added together.</string>
+    <string name="set_household_rule_hint">For example a different color on two devices. Your library and history are never in dispute: they are added together.</string>
     <string name="household_newest">The newest change wins</string>
     <string name="household_mine">This device keeps its own</string>
     <string name="household_theirs">The other device wins</string>
@@ -509,7 +514,7 @@
     <string name="guide_home">Make it the home screen</string>
     <string name="guide_home_how">On a phone or tablet: Settings › System › Make Phone TV my Home screen, and choose Phone TV.\n\nOn a TV box or stick there is no such choice in Android, so Phone TV offers a stand-in under the same heading: it brings Phone TV back whenever Home is pressed, and can be paused or turned off there.</string>
     <string name="guide_remote">Remote and touch</string>
-    <string name="guide_remote_how">Hold OK (or long-press) on a card for more:\n\n• A title: plays it straight away instead of opening its page. For something from your Plex library it is the other way round.\n• A Continue watching card: Show details opens the title\'s page; Remove takes the card off the shelf.\n• An app: favourite it, move it, hide it, change its picture or open its app info.\n• An actor or a company: saves it to your library.\n\nBack closes whatever is on top.</string>
+    <string name="guide_remote_how">Hold OK (or long-press) on a card for more:\n\n• A title: plays it straight away instead of opening its page. For something from your Plex library it is the other way round.\n• A Continue watching card: Show details opens the title\'s page; Remove takes the card off the shelf.\n• An app: favorite it, move it, hide it, change its picture or open its app info.\n• An actor or a company: saves it to your library.\n\nBack closes whatever is on top.</string>
     <string name="player_sub_timing">Subtitle timing</string>
     <string name="player_sub_timing_none">As made</string>
     <string name="player_sub_later">%1$s s later</string>
@@ -518,9 +523,9 @@
     <string name="player_sleep_minutes">%1$d min</string>
     <string name="player_sleep_end">When this one ends</string>
     <string name="player_sleep_end_short">At the end</string>
-    <string name="set_match_rate">Match the screen to the film</string>
-    <string name="set_match_rate_hint">Runs the TV at the film\'s own frame rate so slow pans don\'t stutter. The screen may go black for a second as it switches. Does nothing on screens with a single rate.</string>
-    <string name="set_tunneling">Tunnelled playback</string>
+    <string name="set_match_rate">Match the screen to the movie</string>
+    <string name="set_match_rate_hint">Runs the TV at the movie\'s own frame rate so slow pans don\'t stutter. The screen may go black for a second as it switches. Does nothing on screens with a single rate.</string>
+    <string name="set_tunneling">Tunneled playback</string>
     <string name="set_tunneling_hint">Hands sound and picture straight to the TV\'s own pipeline. Smoother on some sets. Turn it off if the picture goes missing.</string>
     <string name="set_group_device">This device</string>
     <string name="set_device_settings">Device settings</string>
@@ -700,7 +705,7 @@
     <string name="coming_tomorrow">Tomorrow</string>
     <string name="coming_yesterday">Out yesterday</string>
     <string name="coming_aired">Out %1$s</string>
-    <string name="row_tv_films">Films on TV</string>
+    <string name="row_tv_films">Movies on TV</string>
     <string name="tv_left_minutes">%1$d min left</string>
     <string name="tv_left_hours">%1$d h %2$d min left</string>
     <string name="tv_left_then">%1$s  ·  Next: %2$s</string>
@@ -728,16 +733,16 @@
     <string name="tv_guide_help">Paste the address of an XMLTV guide: the same one you would give an IPTV app. Leave it empty to turn this off.</string>
     <string name="set_group_tv_guide">TV guide</string>
     <string name="set_tv_guide_address">Guide address (XMLTV)</string>
-    <string name="set_tv_guide_address_hint">Adds what\'s on your favourite channels and the films on TV to For you, and puts real schedules on Channels.</string>
-    <string name="set_tv_group">Look for films on</string>
-    <string name="set_tv_group_hint">The channels searched for the Films on TV row.</string>
+    <string name="set_tv_guide_address_hint">Adds what\'s on your favorite channels and the movies on TV to For you, and puts real schedules on Channels.</string>
+    <string name="set_tv_group">Look for movies on</string>
+    <string name="set_tv_group_hint">The channels searched for the Movies on TV row.</string>
     <string name="set_tv_channels">My channels</string>
     <string name="set_tv_channels_hint">Up to %1$d channels for the On my channels now row.</string>
     <string name="set_tv_channels_count">%1$d of %2$d</string>
     <string name="set_tv_channels_pick">Pick up to %1$d channels</string>
     <string name="set_tv_update">Update the guide now</string>
     <string name="set_clear_art">Clear picture on title pages</string>
-    <string name="set_clear_art_hint">A film or show\'s page shows its picture whole, with a dark edge behind the title and a shade only where the words are. Off: the picture fades into the page, as before.</string>
+    <string name="set_clear_art_hint">A movie or show\'s page shows its picture whole, with a dark edge behind the title and a shade only where the words are. Off: the picture fades into the page, as before.</string>
     <string name="set_floating_outline">Outline glides between cards</string>
     <string name="set_floating_outline_hint">The outline travels from one card to the next instead of switching off and on.</string>
     <string name="set_tabs_follow">Tabs open as you move</string>
@@ -783,7 +788,7 @@
     <string name="channels_real">New tonight  ·  %1$s</string>
     <string name="channels_listed">From your guide  ·  %1$s</string>
     <string name="channels_guide_title">Channels now follow your TV guide</string>
-    <string name="channels_guide_body">Network channels show what your guide says is really on. Only films and series can be shown, and only the ones the catalog recognises; news, sport and anything unmatched is filled from Phone TV\'s own line-up, so it won\'t be right every time.\n\nChoosing something opens it in a streaming app you have that carries it, or in your add-ons if you have added any.</string>
+    <string name="channels_guide_body">Network channels show what your guide says is really on. Only movies and shows can be shown, and only the ones the catalog recognizes; news, sport and anything unmatched is filled from Phone TV\'s own line-up, so it won\'t be right every time.\n\nChoosing something opens it in a streaming app you have that carries it, or in your add-ons if you have added any.</string>
     <string name="channels_join_live">Join where the channel is</string>
     <string name="channels_join_start">From the beginning</string>
     <string name="channels_starting_next">Nearly over. Starting the next one: %1$s</string>
@@ -830,7 +835,7 @@
     <string name="set_opening_card">Details as a title starts</string>
     <string name="set_opening_card_hint">Shows the score, year and genres for a few seconds, and the age rating if you have added a TMDB key.</string>
     <string name="set_end_card">Suggestions at the credits</string>
-    <string name="set_end_card_hint">Offers the next episode, or for a film what else its lead actor is in.</string>
+    <string name="set_end_card_hint">Offers the next episode, or for a movie what else its lead actor is in.</string>
     <string name="player_picture">Picture</string>
     <string name="player_speed">Speed</string>
     <string name="player_speed_normal">Normal</string>
@@ -872,7 +877,7 @@
     <string name="diag_end_done">already shown</string>
     <string name="diag_end_due">due at %1$s (in %2$s)</string>
     <string name="set_fast_buffering">Faster loading</string>
-    <string name="set_fast_buffering_hint">Loads a film over several connections at once, for hosts that are slow over one. Automatic switches it on only when a stream keeps stopping to load.</string>
+    <string name="set_fast_buffering_hint">Loads a movie over several connections at once, for hosts that are slow over one. Automatic switches it on only when a stream keeps stopping to load.</string>
     <string name="fast_auto">Automatic</string>
     <string name="fast_always">Always</string>
     <string name="fast_off">Off</string>

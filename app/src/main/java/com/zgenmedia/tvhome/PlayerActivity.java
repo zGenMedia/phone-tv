@@ -94,6 +94,10 @@ public final class PlayerActivity extends Activity {
     private SeekBar seek;
     private float videoAspect;
     private boolean finishedMarked, seeking;
+    /** Two minutes of it actually playing is watching it; less is a look. */
+    private static final long HISTORY_AFTER_MS = 2 * 60_000L;
+    private long playedMs;
+    private boolean inHistory;
     private String id, type, episodeId, title, label, url, addon, nextEpisode;
     private final Map<String, String> headers = new HashMap<>();
 
@@ -107,6 +111,8 @@ public final class PlayerActivity extends Activity {
     private int starts;
     private final Runnable saver = new Runnable() {
         @Override public void run() {
+            if (player != null && player.isPlaying()) playedMs += SAVE_EVERY_MS;
+            if (playedMs >= HISTORY_AFTER_MS) noteInHistory();
             saveProgress();
             main.postDelayed(this, SAVE_EVERY_MS);
         }
@@ -485,6 +491,9 @@ public final class PlayerActivity extends Activity {
         setOption(audioButton, chosenTrack(C.TRACK_TYPE_AUDIO));
         setOption(subtitleButton, chosenTrack(C.TRACK_TYPE_TEXT));
         setOption(timingButton, timingName(subtitleShift()));
+        // Nothing to time with subtitles off, unless a shift is already waiting for them.
+        boolean subtitled = !getString(R.string.player_off).equals(chosenTrack(C.TRACK_TYPE_TEXT));
+        timingButton.setVisibility(subtitled || subtitleShift() != 0 ? View.VISIBLE : View.GONE);
         setOption(sleepButton, sleepName());
     }
 
@@ -1151,6 +1160,17 @@ public final class PlayerActivity extends Activity {
                 "phonetv-plex-progress").start();
     }
 
+    /**
+     * Puts what is playing in the history, once. It used to go in only when the end was
+     * reached, so an episode joined part-way on a channel, or anything stopped before its
+     * credits, was never there, while a title handed to another app went in the moment it opened.
+     */
+    private void noteInHistory() {
+        if (inHistory || plex != null || id == null) return;
+        inHistory = true;
+        Library.of(this).watched(MediaItem.catalog(id, type, title, ""), Library.episodeLabel(episodeId), getString(R.string.player_name));
+    }
+
     /** Past 90 %: watched. A movie leaves Continue watching; a show stays as "next episode". */
     private void markFinished() {
         if (plex != null && !finishedMarked) {
@@ -1161,8 +1181,7 @@ public final class PlayerActivity extends Activity {
         }
         if (finishedMarked || id == null) return;
         finishedMarked = true;
-        MediaItem m = MediaItem.catalog(id, type, title, "");
-        Library.of(this).watched(m, Library.episodeLabel(episodeId), getString(R.string.player_name));
+        noteInHistory();
         Progress progress = Progress.of(this);
         if (episodeId == null) { progress.remove(id); return; }
         Progress.Entry e = new Progress.Entry();
