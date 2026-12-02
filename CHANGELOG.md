@@ -3,6 +3,25 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.30.1 — 2026-12-02
+
+### Added
+- **Uninstall Phone TV** (Settings › System › Erase or uninstall), with the
+  choice put plainly: keep your library, history, sign-ins and settings on
+  the device for next time, or have them go with the app. On Android 10
+  and later the system's own uninstall box now offers "Keep app data"
+  for Phone TV, however the app is uninstalled. On older versions, and on
+  TV devices whose box doesn't show the choice, keeping means saving your
+  setup to a file first.
+- **Erase everything**, in the same place: removes all of it from this
+  device and starts Phone TV afresh, without uninstalling.
+
+### Changed
+- One unreadable entry in the library or in Continue watching is passed
+  over. It used to make the whole file count as damaged.
+- The rules that keep each update compatible with the last are written
+  down in COMPATIBILITY.md.
+
 ## 0.30.0 — 2026-12-02
 
 A pass over the whole app for things that were plainly missing.

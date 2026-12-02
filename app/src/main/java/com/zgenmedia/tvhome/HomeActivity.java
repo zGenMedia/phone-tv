@@ -846,6 +846,42 @@ public class HomeActivity extends Activity {
      * "Restore setup" brings everything across. Sign-ins and the Plex link stay behind:
      * the file holds no tokens, so it is safe to keep in a shared folder.
      */
+    /**
+     * Uninstalling, with the choice put plainly: keep what was saved, for a later reinstall,
+     * or remove it with the app. Android asks for the last word either way.
+     */
+    void offerUninstall() {
+        boolean systemAsks = Build.VERSION.SDK_INT >= 29; // its uninstall box has "Keep app data" from Android 10
+        showNotice(getString(R.string.uninstall_title), getString(systemAsks ? R.string.uninstall_body : R.string.uninstall_body_old),
+                new String[]{getString(R.string.uninstall_keep), getString(R.string.uninstall_erase), getString(R.string.cancel)},
+                new Runnable[]{() -> uninstall(true), () -> uninstall(false), null});
+    }
+
+    private void uninstall(boolean keep) {
+        if (keep && Build.VERSION.SDK_INT < 29) {
+            // This Android can't keep an app's data through an uninstall: a file is the way to carry it over.
+            showNotice(getString(R.string.uninstall_keep), getString(R.string.uninstall_save_first),
+                    new String[]{getString(R.string.set_setup_save), getString(R.string.cancel)}, new Runnable[]{this::saveSetup, null});
+            return;
+        }
+        toast(getString(keep ? R.string.uninstall_tick : R.string.uninstall_untick));
+        Intent remove = new Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:" + getPackageName()));
+        if (!startSafely(remove)) {
+            Intent info = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+            if (!startSafely(info)) toast(getString(R.string.keeper_no_settings));
+        }
+    }
+
+    /** Back to how it was on first install: library, history, sign-ins, add-ons and settings all gone. */
+    void offerEraseEverything() {
+        showNotice(getString(R.string.erase_title), getString(R.string.erase_body),
+                new String[]{getString(R.string.erase_do), getString(R.string.cancel)},
+                new Runnable[]{() -> {
+                    household.leave();
+                    ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).clearApplicationUserData();
+                }, null});
+    }
+
     void saveSetup() {
         Intent pick = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/json").putExtra(Intent.EXTRA_TITLE, "PhoneTV-setup.json");

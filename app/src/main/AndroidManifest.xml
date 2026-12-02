@@ -46,6 +46,7 @@
 
     <application
         android:allowBackup="false"
+        android:hasFragileUserData="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
         android:banner="@drawable/banner"

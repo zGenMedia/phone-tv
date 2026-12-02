@@ -1,7 +1,7 @@
 {
-  "versionCode": 64,
-  "versionName": "0.30.0",
+  "versionCode": 65,
+  "versionName": "0.30.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "711e6b516ad99943a4faaacdbc0f2185e293f518b5a18c222f83c7872975bd00",
-  "notes": "History now includes what you watch without finishing, a show's Watch button plays the episode you are on, search says what it is doing, and long messages wait to be read."
+  "sha256": "dbc1de7ec2ea05240ee783447a701b72792e9b55be0061a4121be1e1d09b4296",
+  "notes": "Uninstalling now lets you keep your data or erase everything, and Settings can erase everything without uninstalling."
 }
