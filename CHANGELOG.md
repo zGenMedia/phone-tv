@@ -3,6 +3,36 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.30.0 — 2026-12-02
+
+A pass over the whole app for things that were plainly missing.
+
+### Fixed
+- **History.** Something watched in Phone TV's own player went into the
+  history only if it was watched to the end, so an episode joined on a
+  channel, or anything stopped before the credits, was never there. It
+  now goes in after two minutes of playing. (A title handed to another
+  app already went in when it opened.)
+- **A show's main button did nothing useful.** "Watch on Phone TV" on a
+  show asked for sources without saying which episode, and found none.
+  The button now plays the episode you are on (the unfinished one, the
+  one after the last watched, or the first) and names it: "S2 · E4 on
+  Phone TV". Holding a show's card on the home screen does the same.
+- **A show's page always opened on season 1.** It opens on the season
+  being watched, with the episode row moved along to that episode.
+- **Search said nothing while it looked, and nothing when it found
+  nothing.** It now says "Searching for …", and "Nothing found for …"
+  with what to try.
+- **Long messages vanished before they could be read.** A message too
+  long for a passing line (most failures with a reason) is shown in a
+  box that waits to be closed; medium ones stay up longer.
+
+### Changed
+- One spelling and one word throughout: "favorite", "color", and "movie"
+  everywhere (the row is now "Movies on TV").
+- Subtitle timing is offered in the player only when subtitles are on.
+- The banner's arrows are named for screen readers in the app's language.
+
 ## 0.29.1 — 2026-12-01
 
 ### Changed

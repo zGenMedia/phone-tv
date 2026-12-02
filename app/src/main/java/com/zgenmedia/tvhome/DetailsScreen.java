@@ -314,10 +314,14 @@ final class DetailsScreen implements Overlay {
                     addAction(row, first ? a.getString(R.string.details_watch_on, match.service.name) : match.service.name, first, true, () -> a.openService(match, item));
                 }
             }
+            // A show's button plays an episode, and says which: the one being watched, or the first.
+            final CatalogRepository.Episode episode = upNext();
             for (String player : orderedPlayers()) {
                 boolean first = row.getChildCount() == 0;
                 String name = HomeActivity.playerName(player);
-                addAction(row, first ? a.getString(R.string.details_watch_on, name) : name, first, true, () -> a.openWith(player, item, null));
+                String label = !first ? name : episode == null ? a.getString(R.string.details_watch_on, name)
+                        : a.getString(R.string.details_watch_episode, Library.episodeLabel(episode.season, episode.number), name);
+                addAction(row, label, first, true, () -> a.openWith(player, item, episode == null ? null : episode.id));
             }
             addAction(row, a.getString(R.string.details_trailer), false, true, () -> a.openTrailer(item, details == null ? null : details.trailerId));
             if (item.id != null && item.id.startsWith("tt")) addAction(row, a.getString(R.string.share), false, true, () -> a.share(Share.link(item), item.title, item.backdrop(1280)));
@@ -425,7 +429,9 @@ final class DetailsScreen implements Overlay {
         if (details.episodes.isEmpty()) { addCast(); addMore(); return; }
 
         List<Integer> seasons = details.seasons();
-        if (!seasons.contains(season)) season = seasons.get(0);
+        // Opens on the season being watched, not always the first.
+        CatalogRepository.Episode at = upNext();
+        if (!seasons.contains(season)) season = at != null && seasons.contains(at.season) ? at.season : seasons.get(0);
         // A new episode on the way: say which, and when.
         CatalogRepository.Episode coming = HomeActivity.upcoming(details, System.currentTimeMillis());
         if (coming != null) {
@@ -459,6 +465,7 @@ final class DetailsScreen implements Overlay {
         int shown = season;
         season = Integer.MIN_VALUE; // force the first fill
         showSeason(shown);
+        fillActions(); // the main button can now name the episode it plays
         addCast();
         addMore();
     }
@@ -680,7 +687,41 @@ final class DetailsScreen implements Overlay {
             lp.rightMargin = ui.dp(12);
             episodeRow.addView(cell, lp);
         }
-        episodeRow.post(this::flushThumbnails);
+        // The row starts at the episode being watched, with the one before it still in sight.
+        final CatalogRepository.Episode at = upNext();
+        final HorizontalScrollView shelf = (HorizontalScrollView) episodeRow.getParent();
+        episodeRow.post(() -> {
+            List<CatalogRepository.Episode> listed = details.season(number);
+            int index = at == null || at.season != number ? -1 : listed.indexOf(at);
+            if (index > 0 && index < episodeRow.getChildCount()) shelf.scrollTo(Math.max(0, episodeRow.getChildAt(index - 1).getLeft()), 0);
+            flushThumbnails();
+        });
+    }
+
+    /**
+     * The episode to watch next: the one left unfinished, else the one after the last watched,
+     * else the first. Null for a film, or before the episode list has arrived.
+     */
+    CatalogRepository.Episode upNext() {
+        if (details == null || details.episodes.isEmpty()) return null;
+        List<CatalogRepository.Episode> order = new ArrayList<>();
+        for (int s : details.seasons()) if (s != 0) order.addAll(details.season(s));
+        if (order.isEmpty()) return null;
+        long now = System.currentTimeMillis();
+        Progress.Entry left = Progress.of(a).get(item.id);
+        int last = -1;
+        for (int i = 0; i < order.size(); i++) {
+            CatalogRepository.Episode e = order.get(i);
+            if (left != null && e.id.equals(left.episodeId)) {
+                if (!left.finished()) return e;
+                last = Math.max(last, i);
+            }
+            if (watchedEpisode(e)) last = Math.max(last, i);
+        }
+        if (last < 0) return order.get(0);
+        // Nothing after it yet (the end, or the next hasn't aired): stay on the last one watched.
+        boolean more = last + 1 < order.size() && !order.get(last + 1).unaired(now);
+        return order.get(more ? last + 1 : last);
     }
 
     private java.util.Set<String> watchedLabels;

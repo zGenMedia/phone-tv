@@ -45,7 +45,7 @@ Plenty of us have a 2–6 year old phone that still has a great screen, Wi-Fi, H
 | **Picture modes** | Fit, fill, stretch, zooms, and Panorama: old 4:3 shows fill a widescreen TV with the middle of the picture kept in its true shape |
 | **Faster loading** | The built-in player can load a film over several connections at once when one can't keep up, and backs off by itself if a host objects |
 | **Household** | Several Phone TVs in one home keep the same library, history, Continue watching, add-ons and look, over your own network with no account |
-| **What's on TV** | Add the address of your XMLTV guide and the home screen shows what is on your five favourite channels, with time left, and the films on TV now and next |
+| **What's on TV** | Add the address of your XMLTV guide and the home screen shows what is on your five favorite channels, with time left, and the movies on TV now and next |
 | **Your streaming apps first** | A title that is on Netflix, HBO Max, Disney+ or another streaming app you have installed opens there. Other apps you have (Plex and the like) follow; apps that are not installed are not shown |
 | **Channels** | A guide of always-on line-ups (networks, studios, genres) to tune in to at the live point. Phone TV's own schedules built from each catalog, not the networks' broadcasts |
 | **Pick for me** | One suggestion at a time from what you've watched, with the reason |

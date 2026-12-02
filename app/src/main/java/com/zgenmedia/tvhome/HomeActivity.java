@@ -2292,7 +2292,7 @@ public class HomeActivity extends Activity {
         a.setBackground(ui.ripple(ui.round(0x26FFFFFF, 14)));
         a.setFocusable(true);
         ui.focusRing(a, 14);
-        a.setContentDescription(step < 0 ? "Previous" : "Next");
+        a.setContentDescription(getString(step < 0 ? R.string.previous : R.string.next));
         a.setOnClickListener(v -> stepHero(step));
         return a;
     }
@@ -2773,11 +2773,14 @@ public class HomeActivity extends Activity {
     private void searchElsewhere(String typed) {
         final String q = typed.trim();
         final int ticket = ++searchTicket;
-        if (q.length() < 3) { foundActors = Collections.emptyList(); foundTitles = Collections.emptyList(); shownSearch = ""; fillSearchResults(); return; }
+        if (q.length() < 3) { foundActors = Collections.emptyList(); foundTitles = Collections.emptyList(); shownSearch = ""; searchingFor = null; searchedFor = null; fillSearchResults(); return; }
         if (q.equalsIgnoreCase(shownSearch)) { fillSearchResults(); return; } // a rebuild of the tab, same words
         final String key = q.toLowerCase(Locale.ROOT);
         Found before = searched.get(key);
         if (before != null && before.complete()) { showFound(q, before); return; }
+        searchingFor = q;
+        searchedFor = null;
+        fillSearchResults();
         main.postDelayed(() -> {
             if (ticket != searchTicket) return;
             final Found found = new Found();
@@ -2809,10 +2812,13 @@ public class HomeActivity extends Activity {
         if (ticket == searchTicket) showFound(q, found);
     }
 
+    /** What is being looked up right now, and what the last finished search was for; either may be null. */
+    private String searchingFor, searchedFor;
+
     private void showFound(String q, Found found) {
         foundTitles = found.titles();
         foundActors = found.actors == null ? Collections.<Library.Person>emptyList() : found.actors;
-        if (found.complete()) shownSearch = q;
+        if (found.complete()) { shownSearch = q; searchingFor = null; searchedFor = q; }
         fillSearchResults();
     }
 
@@ -2851,6 +2857,12 @@ public class HomeActivity extends Activity {
                 if (Library.key(m).equals(held)) again = cell;
                 row.addView(cell, lp);
             }
+        }
+        // Say what is happening: still looking, or looked and found nothing. Silence reads as broken.
+        if (searchingFor != null) {
+            searchResults.addView(Loading.line(this, getString(R.string.search_looking, searchingFor)), 0);
+        } else if (searchedFor != null && foundActors.isEmpty() && foundTitles.isEmpty()) {
+            searchResults.addView(emptyNote(getString(R.string.search_nothing, searchedFor)), 0);
         }
         if (searchResults.getChildCount() > 0) searchResults.addView(rowTitle(getString(R.string.search_apps)));
         if (inside && usingRemote()) {
@@ -5018,7 +5030,20 @@ public class HomeActivity extends Activity {
         }
     }
 
-    void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+    /**
+     * A passing line at the foot of the screen. A long one would be gone, or cut off, before
+     * it could be read from a sofa, so anything long is put in a box that waits to be closed.
+     */
+    void toast(String s) {
+        if (s == null || s.isEmpty()) return;
+        if (s.length() > TOAST_AT_MOST && !isFinishing() && !isDestroyed()) {
+            showNotice(getString(R.string.app_name), s, new String[]{getString(R.string.close)}, new Runnable[]{null});
+            return;
+        }
+        Toast.makeText(this, s, s.length() > 44 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+    }
+
+    private static final int TOAST_AT_MOST = 110;
 
     // ================================================================ built-in player
 
@@ -5036,6 +5061,8 @@ public class HomeActivity extends Activity {
                     new Runnable[]{() -> showSettingsAt(SettingsScreen.ADDONS), null});
             return;
         }
+        // A show with no episode named: there is nothing to ask the add-ons for until one is chosen.
+        if (m.isShow() && episodeId == null) { playShow(m, mayAutoPlay); return; }
         String label = Library.episodeLabel(episodeId);
         String next = null, nextLabel = null;
         CatalogRepository.Details d = catalog.cachedDetails(m);
@@ -5072,6 +5099,38 @@ public class HomeActivity extends Activity {
             if (soonest == null || CatalogRepository.airTime(e.released) < CatalogRepository.airTime(soonest.released)) soonest = e;
         }
         return soonest;
+    }
+
+    /**
+     * Plays a show from where it was left: the unfinished episode, the one after the last
+     * finished, or the first. Its episode list is fetched first if it isn't to hand.
+     */
+    private void playShow(final MediaItem m, final boolean mayAutoPlay) {
+        new Thread(() -> {
+            CatalogRepository.Details found;
+            try { found = catalog.details(m); } catch (IOException | JSONException | RuntimeException unanswered) { found = null; }
+            final CatalogRepository.Details d = found;
+            main.post(() -> {
+                CatalogRepository.Episode pick = d == null ? null : whereLeft(d, Progress.of(this).get(m.id));
+                if (pick == null) { showDetails(m); return; } // no list to choose from: the page says why
+                showStreams(m, pick.id, mayAutoPlay);
+            });
+        }, "phonetv-play-show").start();
+    }
+
+    /** The episode a saved place points at (or the one after, when that was finished); the first episode without one. */
+    static CatalogRepository.Episode whereLeft(CatalogRepository.Details d, Progress.Entry left) {
+        List<CatalogRepository.Episode> order = new ArrayList<>();
+        for (int season : d.seasons()) if (season != 0) order.addAll(d.season(season));
+        if (order.isEmpty()) return null;
+        if (left == null || left.episodeId.isEmpty()) return order.get(0);
+        for (CatalogRepository.Episode e : order) {
+            if (!e.id.equals(left.episodeId)) continue;
+            if (!left.finished()) return e;
+            CatalogRepository.Episode after = nextEpisode(d, e.id);
+            return after == null ? e : after;
+        }
+        return order.get(0);
     }
 
     void startPlayer(MediaItem m, String episodeId, String label, String url, Map<String, String> headers, String addon,
