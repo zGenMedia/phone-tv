@@ -339,13 +339,18 @@ final class Library {
     private void read(JSONObject o) throws JSONException {
         {
             JSONArray t = o.optJSONArray("titles");
+            // An entry that can't be read (no id, or not an entry at all) is passed over. One bad
+            // line, from an older version or a hand-edited file, must not cost the whole library.
             for (int i = 0; t != null && i < t.length(); i++) {
-                MediaItem m = title(t.getJSONObject(i));
+                JSONObject j = t.optJSONObject(i);
+                if (j == null || j.optString("id").isEmpty()) continue;
+                MediaItem m = title(j);
                 titles.put(key(m), m);
             }
             JSONArray p = o.optJSONArray("people");
             for (int i = 0; p != null && i < p.length(); i++) {
-                JSONObject j = p.getJSONObject(i);
+                JSONObject j = p.optJSONObject(i);
+                if (j == null || j.optString("id").isEmpty()) continue;
                 Person person = new Person();
                 person.id = j.getString("id");
                 person.name = j.optString("name");
@@ -355,7 +360,8 @@ final class Library {
             }
             JSONArray c = o.optJSONArray("companies");
             for (int i = 0; c != null && i < c.length(); i++) {
-                JSONObject j = c.getJSONObject(i);
+                JSONObject j = c.optJSONObject(i);
+                if (j == null || j.optString("id").isEmpty()) continue;
                 Company company = new Company();
                 company.id = j.getString("id");
                 company.name = j.optString("name");
@@ -366,7 +372,8 @@ final class Library {
             }
             JSONArray w = o.optJSONArray("watched");
             for (int i = 0; w != null && i < w.length(); i++) {
-                JSONObject j = w.getJSONObject(i);
+                JSONObject j = w.optJSONObject(i);
+                if (j == null || j.optString("id").isEmpty()) continue;
                 Watch entry = new Watch();
                 entry.item = title(j);
                 entry.episode = j.optString("episode");

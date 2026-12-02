@@ -635,6 +635,10 @@ final class SettingsScreen implements Overlay {
         action(setup, "setupSave", a.getString(R.string.set_setup_save), a.getString(R.string.set_setup_save_hint), null, a::saveSetup);
         action(setup, "setupRestore", a.getString(R.string.set_setup_restore), a.getString(R.string.set_setup_restore_hint), null, a::restoreSetup);
 
+        LinearLayout remove = group(R.string.set_group_remove);
+        action(remove, "eraseAll", a.getString(R.string.erase_title), a.getString(R.string.erase_hint), null, a::offerEraseEverything);
+        action(remove, "uninstall", a.getString(R.string.uninstall_title), a.getString(R.string.uninstall_hint), null, a::offerUninstall);
+
         // One home, several Phone TVs: keep them the same.
         LinearLayout home = group(R.string.set_group_household);
         if (!a.household.on()) {

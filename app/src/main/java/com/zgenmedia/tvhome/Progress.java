@@ -126,7 +126,8 @@ final class Progress {
         List<Entry> out = new ArrayList<>();
         JSONArray arr = new JSONArray(json);
         for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.getJSONObject(i);
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null || o.optString("id").isEmpty()) continue; // one unreadable place doesn't lose the rest
             Entry e = new Entry();
             e.id = o.getString("id");
             e.type = o.optString("type", "movie");
