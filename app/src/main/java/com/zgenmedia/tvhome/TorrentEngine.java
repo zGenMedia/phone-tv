@@ -76,6 +76,13 @@ final class TorrentEngine {
     }
 
     /** True for an address served from here; the player gives these longer to start. */
+    /** Bytes a second handed to other people when the viewer hasn't agreed to share. */
+    private static final int LEAST_UPLOAD = 4 * 1024;
+    private static volatile boolean sharing;
+
+    /** Whether pieces are given back freely while a torrent plays. Takes effect from the next torrent joined. */
+    static void share(boolean freely) { sharing = freely; }
+
     static boolean serves(String url) {
         ServerSocket s = server;
         return s != null && url != null && url.startsWith("http://127.0.0.1:" + s.getLocalPort() + "/");
@@ -133,6 +140,8 @@ final class TorrentEngine {
             session = new SessionManager();
             session.start();
         }
+        // Zero means "no limit" to the engine, so the least it can be told to give is a trickle.
+        session.uploadRateLimit(sharing ? 0 : LEAST_UPLOAD);
         StringBuilder magnet = new StringBuilder("magnet:?xt=urn:btih:").append(hash);
         List<String> from = sources.get(hash);
         if (from != null) for (String s : from) {

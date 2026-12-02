@@ -80,14 +80,30 @@ final class StreamScreen implements Overlay {
             final List<Addons.Stream> found = soFar;
             // A torrent plays here like anything else, through the engine's address on this device.
             // On the rare processor the engine isn't built for, it goes to Stremio if that's installed, and isn't listed if not.
-            boolean engine = TorrentEngine.usable(), stremio = a.playerPackage(Prefs.PLAY_STREMIO) != null;
+            // With a download service signed in, it is asked first and this device stays out of the swarm.
+            // Without one, or when the service doesn't hold the file, the torrent plays here only if the viewer allows it.
+            boolean allowed = a.prefs.torrentsHere(), engine = allowed && TorrentEngine.usable();
+            boolean stremio = allowed && a.playerPackage(Prefs.PLAY_STREMIO) != null, service = !Debrid.signedIn(a.prefs).isEmpty();
+            int[] numbers = CatalogRepository.numbered(episodeId);
+            TorrentEngine.share(a.prefs.torrentSharing());
             for (java.util.Iterator<Addons.Stream> it = found.iterator(); it.hasNext(); ) {
                 Addons.Stream s = it.next();
-                if (s.infoHash == null || s.playable()) continue;
+                // A link the add-on gave is left alone. An address handed out here earlier is worked out
+                // again, since what is signed in or allowed may have changed since.
+                if (s.infoHash == null || (s.playable() && !Debrid.gated(s.url) && !TorrentEngine.serves(s.url))) continue;
+                s.url = null;
+                String swarm = null;
                 if (engine) {
-                    try { s.url = TorrentEngine.address(a.getExternalCacheDir() != null ? a.getExternalCacheDir() : a.getCacheDir(), s.infoHash, s.fileIdx, s.sources, s.filename); }
-                    catch (IOException noRoom) { if (!stremio) it.remove(); }
-                } else if (!stremio) it.remove();
+                    try { swarm = TorrentEngine.address(a.getExternalCacheDir() != null ? a.getExternalCacheDir() : a.getCacheDir(), s.infoHash, s.fileIdx, s.sources, s.filename); }
+                    catch (IOException noRoom) { /* the service may still have it */ }
+                }
+                if (service) {
+                    try { s.url = Debrid.address(a.prefs, s, numbers == null ? 0 : numbers[0], numbers == null ? 0 : numbers[1], swarm); }
+                    catch (IOException noGate) { s.url = swarm; }
+                } else {
+                    s.url = swarm;
+                }
+                if (s.url == null && !stremio) it.remove();
             }
             // The quality chosen in Settings goes to the top; everything else stays, underneath.
             VideoSupport.sortByPreference(found, StreamScreen::describe, a.prefs.preferredQuality());

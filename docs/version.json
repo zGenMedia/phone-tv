@@ -1,7 +1,7 @@
 {
-  "versionCode": 65,
-  "versionName": "0.30.1",
+  "versionCode": 66,
+  "versionName": "0.31.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "dbc1de7ec2ea05240ee783447a701b72792e9b55be0061a4121be1e1d09b4296",
-  "notes": "Uninstalling now lets you keep your data or erase everything, and Settings can erase everything without uninstalling."
+  "sha256": "a24084932b727ce18fb6559b62dd74191e9b87e4e8237eb341312d312a12171b",
+  "notes": "Sign in to Real-Debrid, TorBox or Premiumize and play through your own service, with a switch for whether torrents may play directly on the device."
 }

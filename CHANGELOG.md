@@ -3,6 +3,33 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.31.0 — 2026-12-02
+
+### Added
+- **Download services: Real-Debrid, TorBox and Premiumize** (Settings ›
+  Sources › Download service and torrents). Signed in to one, a torrent
+  an add-on finds is asked for at the service and played from its servers
+  as an ordinary link. The device does not join the torrent. Any add-on's
+  torrent sources go through it; nothing has to be set up in the add-on.
+  - Real-Debrid and TorBox sign in with a short code typed on a phone or
+    computer; all three also take a key.
+  - With more than one signed in, each is asked in turn, the preferred
+    one first.
+  - The right file of a season pack is picked by the episode asked for.
+  - A torrent that leads nowhere is not left in the Real-Debrid account.
+- **Play torrents on this device**, a switch. Off: a torrent is played
+  only through a download service, and skipped when the service doesn't
+  have it. On: Phone TV joins the torrent itself in that case.
+- **Share while a torrent plays**, a switch, off by default: as little as
+  possible is sent back to other people.
+
+### Changed
+- **A new install no longer plays torrents directly** until the switch is
+  turned on. A setup that already had add-ons keeps playing them as it
+  did before this update.
+- Torrents played on the device now share as little as possible unless
+  sharing is turned on. They used to share freely.
+
 ## 0.30.1 — 2026-12-02
 
 ### Added
