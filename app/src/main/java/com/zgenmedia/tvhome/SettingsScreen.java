@@ -546,6 +546,30 @@ final class SettingsScreen implements Overlay {
             action(tv, "guideUpdate", a.getString(R.string.set_tv_update), null, null, () -> a.guide.updateNow(() -> apply(HOME_SCREEN)));
         }
 
+        // The viewer's own download service, and what happens to a torrent without one.
+        LinearLayout service = group(R.string.set_group_debrid);
+        final java.util.List<String> in = Debrid.signedIn(prefs);
+        for (final String each : Debrid.SERVICES) {
+            boolean signed = !prefs.debridKey(each).isEmpty();
+            String who = prefs.debridAccount(each);
+            action(service, "debrid:" + each, Debrid.name(each), a.getString(signed ? R.string.debrid_row_in : R.string.debrid_row_out),
+                    signed ? (who.isEmpty() ? a.getString(R.string.on) : who) : a.getString(R.string.off), () -> a.debridAccount(each, () -> apply(PANE)));
+        }
+        if (in.size() > 1) {
+            String[] names = new String[in.size() + 1];
+            names[0] = a.getString(R.string.debrid_first_any);
+            for (int i = 0; i < in.size(); i++) names[i + 1] = Debrid.name(in.get(i));
+            int chosen = prefs.debridFirst().isEmpty() ? 0 : Math.max(0, in.indexOf(prefs.debridFirst()) + 1);
+            choice(service, "debridFirst", R.string.debrid_first, R.string.debrid_first_hint, names, chosen,
+                    i -> { prefs.setDebridFirst(i == 0 ? "" : in.get(i - 1)); apply(PANE); });
+        }
+        toggle(service, "torrentsHere", R.string.set_torrents_here, in.isEmpty() ? R.string.set_torrents_here_hint : R.string.set_torrents_here_hint_service,
+                prefs.torrentsHere(), () -> { prefs.setTorrentsHere(!prefs.torrentsHere()); apply(PANE); });
+        if (prefs.torrentsHere()) {
+            toggle(service, "torrentSharing", R.string.set_torrent_sharing, R.string.set_torrent_sharing_hint, prefs.torrentSharing(),
+                    () -> { prefs.setTorrentSharing(!prefs.torrentSharing()); apply(PANE); });
+        }
+
         LinearLayout lists = group(R.string.set_group_lists);
         if (a.trakt.signedIn()) {
             String who = prefs.traktAccount().isEmpty() ? a.getString(R.string.trakt_connected) : prefs.traktAccount();
@@ -566,6 +590,7 @@ final class SettingsScreen implements Overlay {
             // title, directions, the section to open (-1 for none)
             {R.string.guide_apps, R.string.guide_apps_how, PLAYBACK},
             {R.string.guide_addons, R.string.guide_addons_how, ADDONS},
+            {R.string.guide_debrid, R.string.guide_debrid_how, SOURCES},
             {R.string.guide_plex, R.string.guide_plex_how, SOURCES},
             {R.string.guide_tv, R.string.guide_tv_how, SOURCES},
             {R.string.guide_lists, R.string.guide_lists_how, SOURCES},

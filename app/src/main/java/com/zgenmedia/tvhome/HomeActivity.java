@@ -1440,6 +1440,7 @@ public class HomeActivity extends Activity {
         setContentView(root);
         focusGlide = new FocusGlide(root, Math.max(3, ui.dp(2.5f)));
         showSpeed(prefs.speedReadout());
+        prefs.noteExistingSetup(!Addons.of(this).all().isEmpty());
         focusGlide.setEnabled(ui.floatingRing);
         root.getViewTreeObserver().addOnGlobalLayoutListener(images::flush);
         root.setOnApplyWindowInsetsListener((v, in) -> {
@@ -4682,6 +4683,143 @@ public class HomeActivity extends Activity {
                 Thread.currentThread().interrupt();
             }
         }, "phonetv-trakt-signin").start();
+    }
+
+    // ============================================================== download service
+
+    /** Signed in: who as, and a way out. Not signed in: the ways in that the service offers. */
+    void debridAccount(final String service, final Runnable done) {
+        final String name = Debrid.name(service);
+        if (!prefs.debridKey(service).isEmpty()) {
+            String who = prefs.debridAccount(service);
+            showNotice(name, getString(R.string.debrid_signed_in_as, who.isEmpty() ? name : who),
+                    new String[]{getString(R.string.debrid_sign_out), getString(R.string.close)},
+                    new Runnable[]{() -> {
+                        prefs.signOutOfDebrid(service);
+                        if (service.equals(prefs.debridFirst())) prefs.setDebridFirst("");
+                        Debrid.forget();
+                        toast(getString(R.string.debrid_signed_out, name));
+                        if (done != null) done.run();
+                    }, null});
+            return;
+        }
+        if (!Debrid.hasCodeSignIn(service)) { debridKey(service, done); return; }
+        showNotice(getString(R.string.debrid_sign_in_to, name), getString(R.string.debrid_ways, name),
+                new String[]{getString(R.string.debrid_by_code), getString(R.string.debrid_by_key), getString(R.string.cancel)},
+                new Runnable[]{() -> debridCode(service, done), () -> debridKey(service, done), null});
+    }
+
+    private volatile Debrid.Code debridCode;
+
+    /** A short code to type on the service's site from a phone or computer; nothing to type on the TV. */
+    private void debridCode(final String service, final Runnable done) {
+        final String name = Debrid.name(service);
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding((int) (24 * d), (int) (8 * d), (int) (24 * d), 0);
+        final TextView help = new TextView(this);
+        help.setText(getString(R.string.debrid_code_wait));
+        help.setTextColor(Ui.TEXT_DIM);
+        help.setTextSize(15);
+        form.addView(help);
+        final TextView code = new TextView(this);
+        code.setTextColor(Ui.ACCENT);
+        code.setTextSize(40);
+        code.setLetterSpacing(0.2f);
+        code.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        code.setGravity(Gravity.CENTER);
+        code.setPadding(0, (int) (16 * d), 0, (int) (12 * d));
+        form.addView(code, new LinearLayout.LayoutParams(-1, -2));
+        final AlertDialog dialog = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(getString(R.string.debrid_sign_in_to, name))
+                .setView(form)
+                .setNegativeButton(R.string.cancel, (dlg, w) -> debridCode = null)
+                .create();
+        dialog.setOnCancelListener(x -> debridCode = null);
+        dialog.show();
+        new Thread(() -> {
+            final Debrid.Code c;
+            try { c = Debrid.begin(service); }
+            catch (IOException | JSONException e) {
+                final String reason = CatalogRepository.describe(e);
+                main.post(() -> { dialog.dismiss(); toast(getString(R.string.debrid_failed, name, reason)); });
+                return;
+            }
+            debridCode = c;
+            main.post(() -> {
+                help.setText(getString(R.string.debrid_code_help, c.page.replaceFirst("^https?://", "")));
+                code.setText(c.user);
+            });
+            try {
+                while (debridCode == c && System.currentTimeMillis() < c.until) {
+                    Thread.sleep(c.everySeconds * 1000L);
+                    if (debridCode != c) return; // cancelled
+                    boolean in;
+                    try { in = Debrid.finish(prefs, service, c); }
+                    catch (IOException | JSONException blip) { continue; } // a network blip: keep asking
+                    if (!in) continue;
+                    debridCode = null;
+                    String who;
+                    try { who = Debrid.account(service, prefs.debridKey(service)); } catch (IOException | JSONException unnamed) { who = ""; }
+                    prefs.setDebridAccount(service, who);
+                    main.post(() -> {
+                        if (dialog.isShowing()) dialog.dismiss();
+                        toast(getString(R.string.debrid_now_in, name));
+                        if (done != null) done.run();
+                    });
+                    return;
+                }
+                if (debridCode == c) {
+                    debridCode = null;
+                    main.post(() -> { if (dialog.isShowing()) dialog.dismiss(); toast(getString(R.string.debrid_code_expired)); });
+                }
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            }
+        }, "phonetv-debrid-signin").start();
+    }
+
+    /** The service's own key, pasted or typed. Checked with the service before it is kept. */
+    private void debridKey(final String service, final Runnable done) {
+        final String name = Debrid.name(service);
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding((int) (24 * d), (int) (8 * d), (int) (24 * d), 0);
+        TextView help = new TextView(this);
+        help.setText(getString(R.string.debrid_key_help, name, Debrid.keyPage(service)));
+        help.setTextColor(Ui.MUTED);
+        help.setTextSize(13);
+        form.addView(help);
+        final EditText key = new EditText(this);
+        key.setHint(R.string.debrid_key_hint);
+        key.setSingleLine(true);
+        keyboardOnSelect(key);
+        form.addView(key);
+        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(getString(R.string.debrid_sign_in_to, name))
+                .setView(form)
+                .setPositiveButton(R.string.save, (dlg, w) -> {
+                    final String typed = key.getText().toString().trim();
+                    if (typed.isEmpty()) return;
+                    toast(getString(R.string.debrid_checking, name));
+                    new Thread(() -> {
+                        String who = null, why = "";
+                        try { who = Debrid.account(service, typed); }
+                        catch (IOException | JSONException e) { why = e instanceof Debrid.Refused ? getString(R.string.debrid_key_refused) : CatalogRepository.describe(e); }
+                        final String account = who, reason = why;
+                        main.post(() -> {
+                            if (account == null) { toast(getString(R.string.debrid_failed, name, reason)); return; }
+                            prefs.setDebridKey(service, typed);
+                            prefs.setDebridAccount(service, account);
+                            toast(getString(R.string.debrid_now_in, name));
+                            if (done != null) done.run();
+                        });
+                    }, "phonetv-debrid-key").start();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     void signOutTrakt() {

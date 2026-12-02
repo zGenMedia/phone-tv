@@ -211,6 +211,52 @@ final class Prefs {
     static final int FAST_AUTO = 0, FAST_ALWAYS = 1, FAST_OFF = 2;
     static final int[] CONNECTIONS = {2, 4, 6, 8};
     /** Automatic: only when a stream keeps stopping to load. */
+    // ---- the viewer's download service, and torrents
+
+    String debridKey(String service) { return sp.getString("debrid." + service, ""); }
+    void setDebridKey(String service, String key) { sp.edit().putString("debrid." + service, key == null ? "" : key.trim()).apply(); }
+    String debridAccount(String service) { return sp.getString("debrid." + service + ".who", ""); }
+    void setDebridAccount(String service, String who) { sp.edit().putString("debrid." + service + ".who", who).apply(); }
+
+    /** Real-Debrid's code sign-in: client, secret, refresh token, and when the present key runs out. */
+    String[] debridRenewal() {
+        return new String[]{sp.getString("debrid.rd.client", ""), sp.getString("debrid.rd.secret", ""),
+                sp.getString("debrid.rd.refresh", ""), String.valueOf(sp.getLong("debrid.rd.until", 0))};
+    }
+    void setDebridRenewal(String client, String secret, String refresh, long until) {
+        sp.edit().putString("debrid.rd.client", client).putString("debrid.rd.secret", secret)
+                .putString("debrid.rd.refresh", refresh).putLong("debrid.rd.until", until).apply();
+    }
+    void signOutOfDebrid(String service) {
+        SharedPreferences.Editor e = sp.edit().remove("debrid." + service).remove("debrid." + service + ".who");
+        if (Debrid.REAL_DEBRID.equals(service)) e.remove("debrid.rd.client").remove("debrid.rd.secret").remove("debrid.rd.refresh").remove("debrid.rd.until");
+        e.apply();
+    }
+
+    /** The service asked first when more than one is signed in; "" for the order they come in. */
+    String debridFirst() { return sp.getString("debridFirst", ""); }
+    void setDebridFirst(String service) { sp.edit().putString("debridFirst", service).apply(); }
+
+    /**
+     * Whether a torrent may be played straight from this device, joining its swarm. Off on a
+     * new install. A setup that already had add-ons when this choice arrived keeps what it had.
+     */
+    boolean torrentsHere() {
+        if (!sp.contains("torrentsHere")) sp.edit().putBoolean("torrentsHere", sp.getBoolean("hadAddonsBeforeTorrentChoice", false)).apply();
+        return sp.getBoolean("torrentsHere", false);
+    }
+    void setTorrentsHere(boolean on) { sp.edit().putBoolean("torrentsHere", on).apply(); }
+    /** Called once at start, before anything asks: records whether this is a setup from before the choice existed. */
+    void noteExistingSetup(boolean hasAddons) {
+        if (!sp.contains("torrentsHere") && !sp.contains("hadAddonsBeforeTorrentChoice")) {
+            sp.edit().putBoolean("hadAddonsBeforeTorrentChoice", hasAddons).apply();
+        }
+    }
+
+    /** Give pieces back to other people while a torrent plays. Off: as little as the protocol allows. */
+    boolean torrentSharing() { return sp.getBoolean("torrentSharing", false); }
+    void setTorrentSharing(boolean on) { sp.edit().putBoolean("torrentSharing", on).apply(); }
+
     /** A line of drawing figures in the corner, for finding out what is slow on a device. */
     boolean speedReadout() { return sp.getBoolean("speedReadout", false); }
     void setSpeedReadout(boolean on) { sp.edit().putBoolean("speedReadout", on).apply(); }
