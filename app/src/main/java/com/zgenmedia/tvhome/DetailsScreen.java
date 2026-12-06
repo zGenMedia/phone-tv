@@ -185,6 +185,16 @@ final class DetailsScreen implements Overlay {
         LinearLayout column = new LinearLayout(a);
         column.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(column, new FrameLayout.LayoutParams(-1, -2));
+        if (land && clear) {
+            // The picture is clear while the header is on screen. Scrolled down to the rows, it
+            // dims behind them, so names and captions don't sit on a bright face.
+            final View dim = new View(a);
+            dim.setBackgroundColor(Ui.BG);
+            dim.setAlpha(0f);
+            root.addView(dim, root.indexOfChild(floor) + 1, new FrameLayout.LayoutParams(-1, -1));
+            final float over = screenH * 0.5f;
+            scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> dim.setAlpha(Math.min(0.84f, 0.84f * y / over)));
+        }
         root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
 
         // Header: sits at the bottom-left of the first screen, like the banner on the home screen.
@@ -426,7 +436,7 @@ final class DetailsScreen implements Overlay {
             }
             return;
         }
-        if (details.episodes.isEmpty()) { addCast(); addMore(); return; }
+        if (details.episodes.isEmpty()) { addScenes(); addCast(); addMore(); return; }
 
         List<Integer> seasons = details.seasons();
         // Opens on the season being watched, not always the first.
@@ -466,8 +476,210 @@ final class DetailsScreen implements Overlay {
         season = Integer.MIN_VALUE; // force the first fill
         showSeason(shown);
         fillActions(); // the main button can now name the episode it plays
+        addScenes();
         addCast();
         addMore();
+    }
+
+    // ------------------------------------------------------------ favorite scenes
+
+    private LinearLayout scenesBox;
+
+    private void addScenes() {
+        scenesBox = new LinearLayout(a);
+        scenesBox.setOrientation(LinearLayout.VERTICAL);
+        scenesBox.setClipChildren(false);
+        extras.addView(scenesBox);
+        fillScenes();
+    }
+
+    /** Called when the player closes: a scene may have been saved while it played. */
+    void refreshScenes() { if (scenesBox != null) fillScenes(); }
+
+    /**
+     * The viewer's saved scenes from this title, in watching order, with their top 10 when
+     * there is one. Nothing at all when there are none: the player is where scenes are saved.
+     */
+    private void fillScenes() {
+        scenesBox.removeAllViews();
+        final Scenes store = Scenes.of(a);
+        final List<Scenes.Scene> saved = store.forTitle(item.id);
+        if (saved.isEmpty()) return;
+        final List<Scenes.Scene> top = store.top(item.id);
+
+        LinearLayout head = new LinearLayout(a);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(a.gutter(), ui.dp(12), ui.dp(20), 0);
+        head.addView(ui.label(a.getString(R.string.scenes_heading, saved.size()), 15, Ui.TEXT, Ui.MEDIUM));
+        TextView act;
+        if (!top.isEmpty()) {
+            act = pill(a.getString(R.string.scenes_top_open), () -> showTop());
+        } else if (saved.size() >= Scenes.TOP) {
+            act = pill(a.getString(R.string.scenes_top_make), () -> pickTop(new ArrayList<>()));
+        } else {
+            act = null;
+            TextView more = ui.label(a.getString(R.string.scenes_top_needs, Scenes.TOP - saved.size()), 12, Ui.MUTED, null);
+            more.setPadding(ui.dp(12), 0, 0, 0);
+            head.addView(more);
+        }
+        if (act != null) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.leftMargin = ui.dp(14);
+            head.addView(act, lp);
+        }
+        scenesBox.addView(head);
+
+        HorizontalScrollView shelf = new HorizontalScrollView(a);
+        shelf.setHorizontalScrollBarEnabled(false);
+        shelf.setClipToPadding(false);
+        shelf.setClipChildren(false);
+        shelf.setPadding(a.gutter(), ui.dp(10), a.insetRight + ui.dp(12), ui.dp(12));
+        LinearLayout row = new LinearLayout(a);
+        row.setClipChildren(false);
+        shelf.addView(row);
+        scenesBox.addView(shelf);
+        int w = ui.dp(a.land() ? 220 : 188), h = w * 9 / 16;
+        for (final Scenes.Scene s : saved) {
+            LinearLayout cell = new LinearLayout(a);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setClipChildren(false);
+            FrameLayout card = new FrameLayout(a);
+            card.setBackground(ui.round(Ui.SURFACE, ui.cardRadius));
+            card.setClipToOutline(true);
+            ui.focusable(card);
+            ImageView picture = new Art(a);
+            picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(picture, new FrameLayout.LayoutParams(-1, -1));
+            showFrame(picture, store, s, w);
+            TextView time = ui.label(Scenes.clock(s.atMs), 11, Ui.TEXT, Ui.BOLD);
+            time.setPadding(ui.dp(7), ui.dp(2), ui.dp(7), ui.dp(2));
+            time.setBackground(ui.round(0xB3000000, 6));
+            FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+            tlp.setMargins(ui.dp(8), 0, 0, ui.dp(8));
+            card.addView(time, tlp);
+            int rank = store.rank(s);
+            if (rank > 0) {
+                TextView place = ui.label("#" + rank, 12, Ui.ON_ACCENT, Ui.BOLD);
+                place.setPadding(ui.dp(8), ui.dp(2), ui.dp(8), ui.dp(2));
+                place.setBackground(ui.round(Ui.ACCENT, 6));
+                FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+                plp.setMargins(0, ui.dp(8), ui.dp(8), 0);
+                card.addView(place, plp);
+            }
+            card.setOnClickListener(v -> a.playScene(item, s.episodeId, s.atMs));
+            card.setOnLongClickListener(v -> { sceneOptions(s); return true; });
+            card.setContentDescription(s.label(a) + (s.episodeLabel.isEmpty() ? "" : ", " + s.episodeLabel));
+            cell.addView(card, new LinearLayout.LayoutParams(w, h));
+            TextView name = ui.label(s.label(a), 13, Ui.TEXT, Ui.MEDIUM);
+            name.setMaxLines(1);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            name.setPadding(ui.dp(2), ui.dp(10), ui.dp(2), 0);
+            cell.addView(name, new LinearLayout.LayoutParams(w, -2));
+            if (!s.episodeLabel.isEmpty()) {
+                TextView which = ui.label(s.episodeLabel, 11, Ui.MUTED, null);
+                which.setPadding(ui.dp(2), ui.dp(2), ui.dp(2), 0);
+                cell.addView(which, new LinearLayout.LayoutParams(w, -2));
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = ui.dp(12);
+            row.addView(cell, lp);
+        }
+    }
+
+    private TextView pill(String text, Runnable run) {
+        TextView p = ui.pill(text, 0x26FFFFFF, Ui.TEXT);
+        p.setOnClickListener(v -> run.run());
+        return p;
+    }
+
+    /** The frame kept with the scene, or the title's artwork when there is none. */
+    private void showFrame(final ImageView into, Scenes store, Scenes.Scene s, int w) {
+        final java.io.File kept = store.picture(s.id);
+        String art = item.backdrop(w);
+        if (!kept.exists()) {
+            if (art != null) a.images.load(into, art, w, false, null);
+            return;
+        }
+        new Thread(() -> {
+            final android.graphics.Bitmap frame = android.graphics.BitmapFactory.decodeFile(kept.getPath());
+            into.post(() -> {
+                if (frame != null) into.setImageBitmap(frame);
+                else if (art != null) a.images.load(into, art, w, false, null);
+            });
+        }, "phonetv-scene-frame").start();
+    }
+
+    /** Held on a scene: play it, name it, or let it go. */
+    private void sceneOptions(final Scenes.Scene s) {
+        a.showNotice(s.label(a), (s.episodeLabel.isEmpty() ? "" : s.episodeLabel + "  ·  ") + a.getString(R.string.scene_starts_at, Scenes.clock(s.atMs)),
+                new String[]{a.getString(R.string.scene_play), a.getString(R.string.scene_rename), a.getString(R.string.scene_remove), a.getString(R.string.cancel)},
+                new Runnable[]{() -> a.playScene(item, s.episodeId, s.atMs), () -> renameScene(s), () -> removeScene(s), null});
+    }
+
+    private void renameScene(final Scenes.Scene s) {
+        final android.widget.EditText box = new android.widget.EditText(a);
+        box.setSingleLine(true);
+        box.setText(s.name);
+        box.setSelection(box.getText().length());
+        box.setHint(R.string.scene_name_hint);
+        a.keyboardOnSelect(box);
+        new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.scene_rename)
+                .setView(a.dialogForm(box))
+                .setPositiveButton(R.string.save, (d, w) -> { Scenes.of(a).rename(s.id, box.getText().toString()); fillScenes(); })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void removeScene(final Scenes.Scene s) {
+        boolean inTop = Scenes.of(a).rank(s) > 0;
+        a.showNotice(a.getString(R.string.scene_remove_title), a.getString(inTop ? R.string.scene_remove_body_top : R.string.scene_remove_body),
+                new String[]{a.getString(R.string.scene_remove), a.getString(R.string.cancel)},
+                new Runnable[]{() -> { Scenes.of(a).remove(s.id); fillScenes(); }, null});
+    }
+
+    /**
+     * Making the top 10: the viewer picks their number one, then two, and so on down to ten,
+     * from the scenes not yet placed. Each pick can be taken back; the list is only kept once
+     * all ten are placed.
+     */
+    private void pickTop(final List<String> placed) {
+        final List<Scenes.Scene> saved = Scenes.of(a).forTitle(item.id);
+        if (placed.size() == Scenes.TOP) {
+            Scenes.of(a).setTop(item.id, placed);
+            fillScenes();
+            showTop();
+            return;
+        }
+        final List<Scenes.Scene> left = new ArrayList<>();
+        for (Scenes.Scene s : saved) if (!placed.contains(s.id)) left.add(s);
+        String[] names = new String[left.size()];
+        for (int i = 0; i < names.length; i++) names[i] = line(left.get(i));
+        android.app.AlertDialog.Builder box = new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog)
+                .setTitle(a.getString(R.string.scenes_top_pick, placed.size() + 1))
+                .setItems(names, (d, which) -> { List<String> next = new ArrayList<>(placed); next.add(left.get(which).id); pickTop(next); })
+                .setNegativeButton(R.string.cancel, null);
+        if (!placed.isEmpty()) box.setNeutralButton(R.string.scenes_top_undo, (d, w) -> pickTop(new ArrayList<>(placed.subList(0, placed.size() - 1))));
+        box.show();
+    }
+
+    /** The top 10 as a list: play any of them, share it, or put it together again. */
+    private void showTop() {
+        final List<Scenes.Scene> top = Scenes.of(a).top(item.id);
+        if (top.isEmpty()) return;
+        String[] lines = new String[top.size()];
+        for (int i = 0; i < lines.length; i++) lines[i] = (i + 1) + ".  " + line(top.get(i));
+        new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog)
+                .setTitle(a.getString(R.string.scenes_top_title, item.title))
+                .setItems(lines, (d, which) -> a.playScene(item, top.get(which).episodeId, top.get(which).atMs))
+                .setPositiveButton(R.string.scenes_top_share, (d, w) -> a.shareScenes(item, top))
+                .setNeutralButton(R.string.scenes_top_change, (d, w) -> pickTop(new ArrayList<>()))
+                .setNegativeButton(R.string.close, null)
+                .show();
+    }
+
+    private String line(Scenes.Scene s) {
+        String where = s.episodeLabel.isEmpty() ? Scenes.clock(s.atMs) : s.episodeLabel + "  " + Scenes.clock(s.atMs);
+        return s.name.isEmpty() ? where : where + "  ·  " + s.name;
     }
 
     private View moreSection;

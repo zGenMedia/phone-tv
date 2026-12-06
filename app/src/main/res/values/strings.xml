@@ -254,6 +254,37 @@
     <string name="uninstall_tick">Tick “Keep app data”, then confirm</string>
     <string name="uninstall_untick">Leave “Keep app data” unticked, then confirm</string>
     <string name="uninstall_save_first">Save your setup to a file. After installing Phone TV again, use Settings › System › Restore setup from a file. Then uninstall.</string>
+    <string name="player_save_scene">Save scene</string>
+    <string name="player_scenes">Scenes</string>
+    <string name="player_scene_saved">Scene saved at %1$s</string>
+    <string name="player_scene_already">Already saved, at %1$s</string>
+    <string name="player_scene_ten">That\'s ten. You can make your top 10 on the title\'s page.</string>
+    <string name="scene_at">Scene at %1$s</string>
+    <string name="scene_starts_at">Starts at %1$s</string>
+    <string name="scene_play">Play from here</string>
+    <string name="scene_rename">Name it</string>
+    <string name="scene_name_hint">What happens in it</string>
+    <string name="scene_remove">Remove</string>
+    <string name="scene_remove_title">Remove this scene?</string>
+    <string name="scene_remove_body">It goes from your scenes. The movie itself isn\'t touched.</string>
+    <string name="scene_remove_body_top">It goes from your scenes and from your top 10, which then needs a new number to make ten again.</string>
+    <string name="scenes_heading">Your scenes · %1$d</string>
+    <string name="scenes_top_needs">Save %1$d more to make your top 10</string>
+    <string name="scenes_top_make">Make your top 10</string>
+    <string name="scenes_top_open">Your top 10</string>
+    <string name="scenes_top_pick">Pick your #%1$d</string>
+    <string name="scenes_top_undo">Back one</string>
+    <string name="scenes_top_title">Top 10 scenes · %1$s</string>
+    <string name="scenes_top_share">Share</string>
+    <string name="scenes_top_change">Change</string>
+    <string name="scenes_share_subject">My top 10 scenes in %1$s</string>
+    <string name="scenes_share_text">%1$s\n\n%2$s\n\nWatch them on Phone TV: %3$s</string>
+    <string name="scenes_shared">Scenes from %1$s</string>
+    <string name="scenes_shared_top">Top 10 scenes in %1$s</string>
+    <string name="scenes_keep_all">Keep these scenes</string>
+    <string name="scenes_with_top">%1$d scenes · top 10</string>
+    <string name="library_scenes">Scenes · %1$d</string>
+    <string name="library_scenes_empty">No scenes saved yet. While something plays, open the controls and choose Save scene; it lands here, and on the title\'s page.</string>
     <string name="set_group_debrid">Download service and torrents</string>
     <string name="debrid_row_in">Signed in. Torrents your add-ons find are played from this service\'s servers.</string>
     <string name="debrid_row_out">Sign in to play what your add-ons find from this service\'s servers.</string>
@@ -553,7 +584,7 @@
     <string name="guide_house">Use it on more than one device</string>
     <string name="guide_house_how">To copy everything once: Settings › System › Move to another device. Send from one device, get on the other, and type the code.\n\nTo keep devices the same from then on:\n1. On the first device: Settings › System › Household › Start a household on this device.\n2. On each other device: Join a household, and type the code.\n\nLibrary, Continue watching, add-ons and settings then follow you around the house. All devices must be on the same home network.</string>
     <string name="guide_player">The player</string>
-    <string name="guide_player_how">While something plays, press OK or tap for the bar. Along it: sound, subtitles, picture shape, speed, subtitle timing and a sleep timer.\n\nSubtitles a little early or late? Subtitle timing moves them. Subtitles that came with the video are exact; ones fetched by an add-on are made for one release and can be slightly out on another, so try the other subtitle choices first.\n\nIf a source fails, the next one is tried without your doing anything.</string>
+    <string name="guide_player_how">While something plays, press OK or tap for the bar. Along it: sound, subtitles, picture shape, speed, subtitle timing and a sleep timer.\n\nSubtitles a little early or late? Subtitle timing moves them. Subtitles that came with the video are exact; ones fetched by an add-on are made for one release and can be slightly out on another, so try the other subtitle choices first.\n\nIf a source fails, the next one is tried without your doing anything.\n\nLeft and right (or rewind and fast-forward) go back 10 seconds and forward 30, as the −10 and +30 buttons do.\n\nSave scene keeps the moment on screen as a favorite. Your scenes are on the title\'s page and in Library › Scenes; with ten or more, make your top 10 there and share it.</string>
     <string name="guide_home">Make it the home screen</string>
     <string name="guide_home_how">On a phone or tablet: Settings › System › Make Phone TV my Home screen, and choose Phone TV.\n\nOn a TV box or stick there is no such choice in Android, so Phone TV offers a stand-in under the same heading: it brings Phone TV back whenever Home is pressed, and can be paused or turned off there.</string>
     <string name="guide_remote">Remote and touch</string>
@@ -931,6 +962,14 @@
     <string name="sources_may_not_show">May play without picture on this device</string>
     <string name="player_episodes">Episodes</string>
     <string name="set_quality">Preferred quality</string>
-    <string name="set_quality_hint">Sources of this quality are listed and auto-played first. The others stay on the list underneath, for when it isn\'t available. A 1080p TV gains nothing from 4K.</string>
-    <string name="quality_any">No preference</string>
+    <string name="set_quality_hint">Sources of this quality are listed and auto-played first. The others stay on the list underneath, for when it isn\'t available. Best available puts the highest quality this screen can show first. A 1080p TV gains nothing from 4K.</string>
+    <string name="quality_any">Best available</string>
+    <plurals name="scenes_count">
+        <item quantity="one">%1$d scene</item>
+        <item quantity="other">%1$d scenes</item>
+    </plurals>
+    <plurals name="scenes_kept">
+        <item quantity="one">%1$d scene kept</item>
+        <item quantity="other">%1$d scenes kept</item>
+    </plurals>
 </resources>

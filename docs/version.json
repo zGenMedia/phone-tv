@@ -1,7 +1,7 @@
 {
-  "versionCode": 66,
-  "versionName": "0.31.0",
+  "versionCode": 67,
+  "versionName": "0.32.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "a24084932b727ce18fb6559b62dd74191e9b87e4e8237eb341312d312a12171b",
-  "notes": "Sign in to Real-Debrid, TorBox or Premiumize and play through your own service, with a switch for whether torrents may play directly on the device."
+  "sha256": "981edea0f232c23721d837d2dceafe6f7f07d165db555ae030729ac480dfd1d3",
+  "notes": "Save your favorite scenes, make a top 10 and share it. Auto-play picks the highest quality your screen can show, Back twice goes to For you, and trailers open on the right video."
 }

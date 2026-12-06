@@ -3,6 +3,42 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.32.0 — 2026-12-06
+
+### Added
+- **Favorite scenes.** While something plays, Save scene (in the controls,
+  or a remote's bookmark key) keeps the moment on screen, with a picture
+  of it where the device allows. A title's page shows its scenes; select
+  one to play from that moment, or hold it to name it or remove it. The
+  player's Scenes button jumps between the ones in what is playing.
+  Library › Scenes lists every title with scenes.
+- **Your top 10.** With ten or more scenes in a title, put them in order,
+  number one to ten, and share the list. The message carries the list
+  itself and a link; opened in Phone TV, the link offers each scene to
+  play and a button to keep them all.
+- Scenes are part of a saved setup, Move to another device and the
+  household.
+
+### Changed
+- **Best available** (Settings › Playback › Preferred quality, the
+  default) now puts the highest quality this screen can show first, for
+  auto-play and on the sources page: 4K where the device decodes it, then
+  1080p, 720p, 480p. It used to keep the add-ons' own order. Torrents
+  through a download service take their place by quality like any link.
+- **Back twice goes to For you**, from any page, tab or the player. Esc
+  on a keyboard and B on a game controller are Back.
+- **In the player, left and right go back 10 seconds and forward 30**,
+  as the −10 and +30 buttons do; so do rewind and fast-forward, skip
+  back and forward, a keyboard's forward key and a controller's shoulder
+  buttons. On the time bar the arrows take the same steps instead of a
+  hundredth of the film.
+- On a title page with a clear picture, the picture dims behind the rows
+  once the page is scrolled down to them.
+
+### Fixed
+- **Trailers opening the last video played in YouTube.** YouTube is now
+  started afresh with the trailer.
+
 ## 0.31.0 — 2026-12-02
 
 ### Added
