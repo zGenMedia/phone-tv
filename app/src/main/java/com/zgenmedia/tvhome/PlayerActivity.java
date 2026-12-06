@@ -70,6 +70,8 @@ public final class PlayerActivity extends Activity {
     /** With RESULT_NEXT from a Plex title: the next episode's key on the server, when the server has it. */
     static final String X_PLEX_NEXT = "plexNext";
     static final int RESULT_NEXT = 2, RESULT_OTHER_SOURCE = 3, RESULT_OPEN_TITLE = 4;
+    /** Back pressed twice: the viewer wants For you, not the page they came from. */
+    static final int RESULT_HOME = 5;
     /** Other sources for the same film, in order (bundles of X_URL, X_ADDON, X_HEADERS), to move on to if this one fails. */
     static final String X_SPARES = "spares";
     /** With RESULT_OPEN_TITLE: the title chosen from the suggestions. */
@@ -121,6 +123,8 @@ public final class PlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // A Back pressed before this film started is not the first of two pressed in it.
+        HomeActivity.lastBackAt = 0;
         prefs = new Prefs(this);
         Ui.applyTheme(prefs);
         ui = new Ui(this, prefs.scale());
@@ -247,6 +251,10 @@ public final class PlayerActivity extends Activity {
         playButton.setGravity(Gravity.CENTER);
         button(buttons, "−10", () -> seekBy(-SEEK_MS));
         button(buttons, "+30", () -> seekBy(3 * SEEK_MS));
+        if (sceneTitle() != null) {
+            button(buttons, getString(R.string.player_save_scene), this::saveScene);
+            scenesButton = option(buttons, R.string.player_scenes, this::pickScene);
+        }
 
         gap(buttons);
         audioButton = option(buttons, R.string.player_audio, () -> pickTrack(C.TRACK_TYPE_AUDIO));
@@ -452,7 +460,7 @@ public final class PlayerActivity extends Activity {
         finish();
     }
 
-    private TextView audioButton, subtitleButton, pictureButton, speedButton, timingButton, sleepButton;
+    private TextView audioButton, subtitleButton, pictureButton, speedButton, timingButton, sleepButton, scenesButton;
 
     /** A little air and a hairline between groups of buttons. */
     private void gap(LinearLayout row) {
@@ -491,6 +499,11 @@ public final class PlayerActivity extends Activity {
         setOption(audioButton, chosenTrack(C.TRACK_TYPE_AUDIO));
         setOption(subtitleButton, chosenTrack(C.TRACK_TYPE_TEXT));
         setOption(timingButton, timingName(subtitleShift()));
+        if (scenesButton != null) {
+            int saved = Scenes.of(this).forPlaying(sceneTitle(), episodeId).size();
+            setOption(scenesButton, String.valueOf(saved));
+            scenesButton.setVisibility(saved > 0 ? View.VISIBLE : View.GONE);
+        }
         // Nothing to time with subtitles off, unless a shift is already waiting for them.
         boolean subtitled = !getString(R.string.player_off).equals(chosenTrack(C.TRACK_TYPE_TEXT));
         timingButton.setVisibility(subtitled || subtitleShift() != 0 ? View.VISIBLE : View.GONE);
@@ -1211,19 +1224,37 @@ public final class PlayerActivity extends Activity {
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_SPACE: togglePlay(); showBar(); return true;
             case KeyEvent.KEYCODE_MEDIA_PLAY: if (player != null) player.play(); return true;
             case KeyEvent.KEYCODE_MEDIA_PAUSE: if (player != null) player.pause(); return true;
-            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: seekBy(3 * SEEK_MS); return true;
-            case KeyEvent.KEYCODE_MEDIA_REWIND: seekBy(-SEEK_MS); return true;
-            case KeyEvent.KEYCODE_BACK:
-                if (barUp && e.getRepeatCount() == 0) { hideBar(); return true; }
+            // Every way of saying back or forward does what −10 and +30 do: remotes, keyboards, controllers.
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: case KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD: case KeyEvent.KEYCODE_FORWARD:
+            case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_BUTTON_R2:
+                seekBy(3 * SEEK_MS); showBar(); return true;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: case KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD:
+            case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_BUTTON_L2:
+                seekBy(-SEEK_MS); showBar(); return true;
+            case KeyEvent.KEYCODE_BOOKMARK: if (sceneTitle() != null) saveScene(); return true;
+            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BUTTON_B:
+                if (e.getRepeatCount() > 0) return true;
+                long now = android.os.SystemClock.uptimeMillis();
+                boolean twice = now - HomeActivity.lastBackAt < HomeActivity.TWICE_MS;
+                HomeActivity.lastBackAt = now;
+                if (twice) { leave(RESULT_HOME); return true; }
+                if (barUp) { hideBar(); return true; }
+                if (code != KeyEvent.KEYCODE_BACK) { finish(); return true; }
                 return super.dispatchKeyEvent(e);
             default: break;
+        }
+        // On the time bar the arrows step as the buttons do, not by a hundredth of the film.
+        if (seek.isFocused() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            seekBy(code == KeyEvent.KEYCODE_DPAD_LEFT ? -SEEK_MS : 3 * SEEK_MS);
+            keepBar();
+            return true;
         }
         // On a suggestion card the arrows move along it; they don't seek the film behind.
         if (cards.hasFocus()) { keepBar(); return super.dispatchKeyEvent(e); }
         if (!barUp) {
             switch (code) {
                 case KeyEvent.KEYCODE_DPAD_LEFT: seekBy(-SEEK_MS); showBar(); return true;
-                case KeyEvent.KEYCODE_DPAD_RIGHT: seekBy(SEEK_MS); showBar(); return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: seekBy(3 * SEEK_MS); showBar(); return true;
                 case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
                     togglePlay(); showBar(); return true;
                 case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN: showBar(); return true;
@@ -1238,6 +1269,78 @@ public final class PlayerActivity extends Activity {
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {
         remote = false;
         return super.dispatchTouchEvent(e);
+    }
+
+    // ================================================================== scenes
+
+    /** The id scenes are kept under: the title's catalog id, or null where there is none to keep them by. */
+    private String sceneTitle() {
+        String known = knownId != null ? knownId : id;
+        return known != null && known.startsWith("tt") ? known : null;
+    }
+
+    /** Keeps the moment on screen as a favorite scene, with a picture of it where the device allows. */
+    private void saveScene() {
+        if (player == null || sceneTitle() == null) return;
+        Scenes.Scene s = new Scenes.Scene();
+        s.titleId = sceneTitle();
+        s.type = nz(type).isEmpty() ? "movie" : type;
+        s.title = nz(title);
+        s.episodeId = nz(episodeId);
+        s.episodeLabel = s.episodeId.isEmpty() ? "" : Library.episodeLabel(s.episodeId);
+        s.posterRef = nz(getIntent().getStringExtra(X_POSTER));
+        s.backdropRef = nz(getIntent().getStringExtra(X_BACKDROP));
+        s.atMs = player.getCurrentPosition();
+        Scenes scenes = Scenes.of(this);
+        Scenes.Scene kept = scenes.add(s);
+        if (kept != s) {
+            android.widget.Toast.makeText(this, getString(R.string.player_scene_already, Scenes.clock(kept.atMs)), android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        copyFrame(kept.id);
+        int n = scenes.forTitle(s.titleId).size();
+        String said = getString(R.string.player_scene_saved, Scenes.clock(s.atMs));
+        if (n == Scenes.TOP) said += "\n" + getString(R.string.player_scene_ten);
+        android.widget.Toast.makeText(this, said, android.widget.Toast.LENGTH_SHORT).show();
+        refreshOptions();
+    }
+
+    /** A copy of the picture as it is now, for the scene's card. Not possible on every device or with every video. */
+    private void copyFrame(String sceneId) {
+        android.view.Surface drawing = surface == null ? null : surface.getHolder().getSurface();
+        if (drawing == null || !drawing.isValid() || surface.getWidth() == 0 || bending || prefs.tunneling()) return;
+        try {
+            final android.graphics.Bitmap frame = android.graphics.Bitmap.createBitmap(surface.getWidth(), surface.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+            android.view.PixelCopy.request(surface, frame, result -> {
+                if (result == android.view.PixelCopy.SUCCESS && !blank(frame)) Scenes.of(this).savePicture(sceneId, frame);
+            }, main);
+        } catch (RuntimeException | OutOfMemoryError notThisTime) {
+            // The title's artwork stands in.
+        }
+    }
+
+    /** Protected video copies as black. A black picture is no picture of the scene. */
+    private static boolean blank(android.graphics.Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        for (int x = 1; x < 8; x++) for (int y = 1; y < 6; y++) {
+            int p = b.getPixel(w * x / 8, h * y / 6);
+            if ((p & 0xF0F0F0) != 0) return false;
+        }
+        return true;
+    }
+
+    /** The saved scenes of what is playing; picking one goes there. */
+    private void pickScene() {
+        final java.util.List<Scenes.Scene> here = Scenes.of(this).forPlaying(sceneTitle(), episodeId);
+        if (here.isEmpty()) return;
+        String[] names = new String[here.size()];
+        for (int i = 0; i < names.length; i++) {
+            Scenes.Scene s = here.get(i);
+            names[i] = s.name.isEmpty() ? Scenes.clock(s.atMs) : Scenes.clock(s.atMs) + "  ·  " + s.name;
+        }
+        new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_scenes)
+                .setItems(names, (d, which) -> { if (player != null) { player.seekTo(here.get(which).atMs); updateTimes(); } })
+                .show();
     }
 
     private void togglePlay() {

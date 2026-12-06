@@ -46,10 +46,21 @@ final class VideoSupport {
      * Puts the preferred quality first without dropping anything: exact matches, then the
      * next best below it, then sources that don't say, then the ones above it. Within each
      * the add-ons' own order is kept, since they already sort by what they think is best.
+     *
+     * With no preference ("Best available"), the highest quality this screen can show leads:
+     * 4K first on a device that decodes it, then 1080p, 720p, 480p, then sources that don't
+     * say. A device without 4K decoding gets its 4K sources after 1080p rather than first.
      */
     static <T> void sortByPreference(java.util.List<T> sources, final java.util.function.Function<T, String> label, final int preferred) {
-        if (preferred <= 0) return;
-        java.util.Collections.sort(sources, (a, b) -> Integer.compare(rank(quality(label.apply(a)), preferred), rank(quality(label.apply(b)), preferred)));
+        final int best = preferred > 0 ? preferred : fourK() ? 2160 : 1080;
+        java.util.Collections.sort(sources, (a, b) -> Integer.compare(rank(quality(label.apply(a)), best, preferred <= 0), rank(quality(label.apply(b)), best, preferred <= 0)));
+    }
+
+    private static int rank(int quality, int preferred, boolean highestFirst) {
+        if (!highestFirst) return rank(quality, preferred);
+        if (quality == 0) return 9_000;                      // unlabelled: after every known quality
+        if (quality <= preferred) return preferred - quality; // the best this screen shows, then down
+        return 5_000 + quality;                              // above what it shows: after the rest it can
     }
 
     private static int rank(int quality, int preferred) {

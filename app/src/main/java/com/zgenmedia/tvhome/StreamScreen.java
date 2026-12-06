@@ -177,7 +177,9 @@ final class StreamScreen implements Overlay {
             for (Addons.Stream s : found) {
                 boolean chosen = !first.isEmpty() && first.equals(s.addon);
                 if (!s.playable() || chosen != (pass == 0)) continue;
-                (!VideoSupport.likelyToShow(describe(s)) ? doubtful : s.infoHash != null ? swarms : line).add(s);
+                // Through the viewer's download service a torrent is an ordinary link, and takes its place by quality.
+                boolean swarm = s.infoHash != null && !Debrid.gated(s.url);
+                (!VideoSupport.likelyToShow(describe(s)) ? doubtful : swarm ? swarms : line).add(s);
             }
             out.addAll(line);
             out.addAll(swarms);
@@ -440,9 +442,10 @@ final class StreamScreen implements Overlay {
 
     private void play(Addons.Stream s, List<Addons.Stream> spares) {
         // Tuned in from a channel: join where the channel is. Otherwise pick up where the viewer left off.
-        long live = a.liveOffset(item.id, episodeId);
+        // Asked to start at a saved scene: there, whatever was watched before.
+        long live = a.liveOffset(item.id, episodeId), scene = a.sceneStart(item.id, episodeId);
         a.startPlayer(item, episodeId, episodeLabel, s.url, s.headers, s.addon,
-                live > 0 ? live : Progress.of(a).resumeAt(item.id, episodeId), nextEpisodeId, nextLabel, spares);
+                scene > 0 ? scene : live > 0 ? live : Progress.of(a).resumeAt(item.id, episodeId), nextEpisodeId, nextLabel, spares);
     }
 
     private TextView note(String text) {

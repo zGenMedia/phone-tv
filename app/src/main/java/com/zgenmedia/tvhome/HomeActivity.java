@@ -427,8 +427,20 @@ public class HomeActivity extends Activity {
      * or Shield without the home replacement on), Back at the top leaves it,
      * like any other TV app.
      */
+    private boolean backKeyDown;
+
+    /** Back pressed twice within this long: straight to For you, from wherever. */
+    static final long TWICE_MS = 600;
+    /** When Back was last pressed, here or in the player, so two presses across both still count as twice. */
+    static long lastBackAt;
+
     @Override
     public void onBackPressed() {
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean twice = now - lastBackAt < TWICE_MS;
+        lastBackAt = now;
+        boolean onForYou = overlay == null && tab == TAB_FOR_YOU && (scroll == null || scroll.getScrollY() == 0);
+        if (twice && !onForYou) { goHome(); focusFirstRow(); return; }
         if (overlay != null) { if (!overlay.onBack()) closeOverlay(); return; }
         // Down a tab with the remote: Back goes up to that tab's place in the top menu, the way
         // it does on a TV. From the menu, Back carries on to For you as before.
@@ -486,6 +498,15 @@ public class HomeActivity extends Activity {
             return true;
         }
         restartScreenSaver();
+        // Esc on a keyboard and B on a game controller are Back.
+        int key = e.getKeyCode();
+        if (key == android.view.KeyEvent.KEYCODE_ESCAPE || key == android.view.KeyEvent.KEYCODE_BUTTON_B) {
+            // Acted on when let go, and only if it was pressed here: the press that closed the player
+            // lets go on this screen, and must not count a second time.
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) backKeyDown = true;
+            else if (e.getAction() == android.view.KeyEvent.ACTION_UP && backKeyDown && !e.isCanceled()) { backKeyDown = false; onBackPressed(); }
+            return true;
+        }
         // A remote's search or mic key, when the system passes it to the home screen.
         if (e.getKeyCode() == android.view.KeyEvent.KEYCODE_SEARCH && overlay == null) {
             if (e.getAction() == android.view.KeyEvent.ACTION_UP) startVoiceSearch();
@@ -755,6 +776,8 @@ public class HomeActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_PLAYER) {
             renderPreservingScroll(); // Continue watching changed
+            for (Overlay page : pages) if (page instanceof DetailsScreen) ((DetailsScreen) page).refreshScenes(); // a scene may have been saved
+            if (resultCode == PlayerActivity.RESULT_HOME) { plexInPlayer = null; playerItem = null; goHome(); focusFirstRow(); return; }
             MediaItem fromPlex = plexInPlayer, watched = playerItem;
             plexInPlayer = null;
             playerItem = null;
@@ -909,11 +932,13 @@ public class HomeActivity extends Activity {
             if (p.id.equals(current)) continue;
             others.put(new JSONObject().put("id", p.id).put("name", p.name).put("color", p.color)
                     .put("library", new JSONObject(new Library(this, p.id).export()))
-                    .put("progress", new JSONArray(Progress.forProfile(this, p.id).export())));
+                    .put("progress", new JSONArray(Progress.forProfile(this, p.id).export()))
+                    .put("scenes", new JSONObject(Scenes.forProfile(this, p.id).export())));
         }
         return new JSONObject().put("phoneTvSetup", 1).put("version", BuildConfig.VERSION_NAME)
                 .put("settings", prefs.exportSettings()).put("library", new JSONObject(library.export()))
                 .put("progress", new JSONArray(Progress.of(this).export()))
+                .put("scenes", new JSONObject(Scenes.of(this).export()))
                 .put("profiles", others)
                 // Only the names of what was signed in, so the other device can say what to sign in to again.
                 .put("signIns", new JSONArray().put(plex.isLinked() ? "Plex" : "").put(trakt.signedIn() ? "Trakt" : ""))
@@ -1002,6 +1027,8 @@ public class HomeActivity extends Activity {
         int added = library.merge(o.getJSONObject("library").toString());
         JSONArray positions = o.optJSONArray("progress");
         if (positions != null) Progress.of(this).merge(positions.toString());
+        JSONObject scenes = o.optJSONObject("scenes"); // absent from older versions' setups: nothing to add
+        if (scenes != null) added += Scenes.of(this).merge(scenes.toString());
         JSONArray others = o.optJSONArray("profiles");
         String current = Profiles.currentId(this);
         for (int i = 0; others != null && i < others.length(); i++) {
@@ -1010,12 +1037,15 @@ public class HomeActivity extends Activity {
             Profiles.adopt(this, id, p.optString("name"), p.optInt("color", Profiles.COLORS[i % Profiles.COLORS.length]));
             JSONObject theirLibrary = p.optJSONObject("library");
             JSONArray theirProgress = p.optJSONArray("progress");
+            JSONObject theirScenes = p.optJSONObject("scenes");
             if (id.equals(current)) {
                 if (theirLibrary != null) added += library.merge(theirLibrary.toString());
                 if (theirProgress != null) Progress.of(this).merge(theirProgress.toString());
+                if (theirScenes != null) added += Scenes.of(this).merge(theirScenes.toString());
             } else {
                 if (theirLibrary != null) added += new Library(this, id).merge(theirLibrary.toString());
                 if (theirProgress != null) Progress.forProfile(this, id).merge(theirProgress.toString());
+                if (theirScenes != null) added += Scenes.forProfile(this, id).merge(theirScenes.toString());
             }
         }
         return added;
@@ -1411,6 +1441,12 @@ public class HomeActivity extends Activity {
                 .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         try { startActivityForResult(speak, REQUEST_VOICE); }
         catch (android.content.ActivityNotFoundException | SecurityException e) { toast(getString(R.string.voice_missing)); }
+    }
+
+    /** After jumping to For you, the remote is put on the page, not left on a card that has gone. */
+    private void focusFirstRow() {
+        if (!usingRemote()) return;
+        main.post(() -> { View menu = focusTargets.get("tab:" + TAB_FOR_YOU); if (menu != null && focused() == null) menu.requestFocus(); });
     }
 
     private void goHome() {
@@ -2961,7 +2997,7 @@ public class HomeActivity extends Activity {
     // ============================================================== library tab
 
     private static final String PART_SAVED = "saved", PART_ACTORS = "actors", PART_HISTORY = "history", PART_COMPANIES = "companies";
-    private static final int PART_COMPANIES_INDEX = 3;
+    private static final int PART_COMPANIES_INDEX = 3, PART_SCENES_INDEX = 4;
     private static final int[] TITLE_SORTS = {R.string.sort_recent, R.string.sort_title, R.string.sort_newest, R.string.sort_rating};
     private static final int[] TITLE_SORT_VALUES = {Library.SORT_RECENT, Library.SORT_TITLE, Library.SORT_NEWEST, Library.SORT_RATING};
     private static final int[] ONLY_LABELS = {R.string.only_all, R.string.only_movies, R.string.only_shows};
@@ -2981,9 +3017,9 @@ public class HomeActivity extends Activity {
         rowSeq--; // a row of controls, not a shelf of titles
         String[] parts = {getString(R.string.library_saved, library.titleCount()),
                 getString(R.string.library_actors, library.peopleCount()), getString(R.string.library_history),
-                getString(R.string.library_companies, library.companyCount())};
-        // Networks & studios joined later as part 3; it sits before History, which reads better last.
-        int[] shownOrder = {0, 1, PART_COMPANIES_INDEX, 2};
+                getString(R.string.library_companies, library.companyCount()), getString(R.string.library_scenes, Scenes.of(this).count())};
+        // Networks & studios joined later as part 3, scenes as 4; History reads better last.
+        int[] shownOrder = {0, 1, PART_COMPANIES_INDEX, PART_SCENES_INDEX, 2};
         for (int n = 0; n < shownOrder.length; n++) {
             final int index = shownOrder[n];
             TextView chip = chip(parts[index], index == part);
@@ -2991,6 +3027,22 @@ public class HomeActivity extends Activity {
             focusKey(chip, "lib:part:" + index);
             bar.addView(chip, chipSpacing(n == shownOrder.length - 1 ? 18 : 6));
             if (index == part) bar.setTag(R.id.selected_chip, chip);
+        }
+
+        if (part == PART_SCENES_INDEX) {
+            // Each title with saved scenes; its page has the scenes themselves, and its top 10.
+            Scenes scenes = Scenes.of(this);
+            List<MediaItem> titles = scenes.titles();
+            if (titles.isEmpty()) { column.addView(emptyNote(getString(R.string.library_scenes_empty))); return; }
+            int[] plan = gridPlan(cardWidth(land() ? 116 : 104));
+            List<View> cells = new ArrayList<>();
+            for (MediaItem m : titles) {
+                int n = scenes.forTitle(m.id).size();
+                String caption = scenes.top(m.id).isEmpty() ? getResources().getQuantityString(R.plurals.scenes_count, n, n) : getString(R.string.scenes_with_top, n);
+                cells.add(posterCell(m, "lib:s:" + m.id, caption, plan[1], () -> showDetails(m), null));
+            }
+            addGrid(column, cells, plan);
+            return;
         }
 
         if (part == PART_COMPANIES_INDEX) {
@@ -4005,6 +4057,73 @@ public class HomeActivity extends Activity {
         openWith(with, m, episodeId);
     }
 
+    private String sceneKey;
+    private long sceneAt;
+
+    /** Plays a title from a scene: the sources page as usual, with the player starting at that moment. */
+    void playScene(MediaItem m, String episodeId, long atMs) {
+        String ep = episodeId == null || episodeId.isEmpty() ? null : episodeId;
+        sceneKey = m.id + "|" + ep;
+        sceneAt = Math.max(1, atMs);
+        showStreams(m, ep, true);
+    }
+
+    /** Where a scene asked to start, once; 0 when no scene was asked for this. */
+    long sceneStart(String id, String episodeId) {
+        if (sceneKey == null || !sceneKey.equals(id + "|" + episodeId)) return 0;
+        sceneKey = null;
+        return sceneAt;
+    }
+
+    /** Shares a title's top 10: the list in the message, and a link that opens it in Phone TV. */
+    void shareScenes(MediaItem m, List<Scenes.Scene> scenes) {
+        sharingText = scenesMessage(m, scenes);
+        share(Share.link(m, scenes), getString(R.string.scenes_share_subject, m.title), m.poster(500));
+    }
+
+    /** The message a shared top 10 goes out with: the list itself, then the link. */
+    String scenesMessage(MediaItem m, List<Scenes.Scene> scenes) {
+        StringBuilder list = new StringBuilder();
+        for (int i = 0; i < scenes.size(); i++) {
+            Scenes.Scene s = scenes.get(i);
+            list.append(i + 1).append(". ").append(s.episodeLabel.isEmpty() ? "" : s.episodeLabel + "  ").append(Scenes.clock(s.atMs));
+            if (!s.name.isEmpty()) list.append("  ").append(s.name);
+            list.append('\n');
+        }
+        return getString(R.string.scenes_share_text, getString(R.string.scenes_share_subject, m.title), list.toString().trim(), Share.link(m, scenes));
+    }
+
+    /** Set just before sharing something whose message is more than "Title on Phone TV: link". Used once. */
+    private String sharingText;
+
+    /** Somebody's scenes, opened from a link: each can be played from its moment, and all of them kept. */
+    void showSharedScenes(final MediaItem m, final List<Scenes.Scene> scenes) {
+        String[] lines = new String[scenes.size()];
+        for (int i = 0; i < lines.length; i++) {
+            Scenes.Scene s = scenes.get(i);
+            lines[i] = (i + 1) + ".  " + (s.episodeLabel.isEmpty() ? "" : s.episodeLabel + "  ") + Scenes.clock(s.atMs) + (s.name.isEmpty() ? "" : "  ·  " + s.name);
+        }
+        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(getString(scenes.size() == Scenes.TOP ? R.string.scenes_shared_top : R.string.scenes_shared, m.title))
+                .setItems(lines, (d, which) -> playScene(m, scenes.get(which).episodeId, scenes.get(which).atMs))
+                .setPositiveButton(R.string.scenes_keep_all, (d, w) -> {
+                    int added = 0;
+                    Scenes mine = Scenes.of(this);
+                    for (Scenes.Scene s : scenes) {
+                        Scenes.Scene copy = new Scenes.Scene();
+                        copy.titleId = m.id; copy.type = m.type; copy.title = m.title;
+                        copy.posterRef = m.posterRef == null ? "" : m.posterRef;
+                        copy.backdropRef = m.backdropRef == null ? "" : m.backdropRef;
+                        copy.episodeId = s.episodeId; copy.episodeLabel = s.episodeLabel; copy.name = s.name; copy.atMs = s.atMs;
+                        if (mine.add(copy) == copy) added++;
+                    }
+                    toast(getResources().getQuantityString(R.plurals.scenes_kept, added, added));
+                    if (overlay != null) overlay.rebuild();
+                })
+                .setNegativeButton(R.string.close, null)
+                .show();
+    }
+
     /** How far into its slot a tuned-in title is right now, or 0 when this isn't one (or it has ended). */
     long liveOffset(String id, String episodeId) {
         if (liveKey == null || !liveKey.equals(id + "|" + episodeId)) return 0;
@@ -4055,9 +4174,11 @@ public class HomeActivity extends Activity {
     }
 
     private void shareNow(String link, String subject, Uri picture) {
+        String text = sharingText != null ? sharingText : getString(R.string.share_text, subject, link);
+        sharingText = null;
         Intent send = new Intent(Intent.ACTION_SEND).setType(picture == null ? "text/plain" : "image/jpeg")
                 .putExtra(Intent.EXTRA_SUBJECT, subject)
-                .putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text, subject, link));
+                .putExtra(Intent.EXTRA_TEXT, text);
         if (picture != null) {
             send.putExtra(Intent.EXTRA_STREAM, picture).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             send.setClipData(android.content.ClipData.newUri(getContentResolver(), subject, picture)); // lets the chooser show it
@@ -4121,7 +4242,9 @@ public class HomeActivity extends Activity {
             c.kind = t.kind;
             showCompany(c);
         } else {
-            showDetails(MediaItem.catalog(t.id, t.type, t.name, ""));
+            MediaItem m = MediaItem.catalog(t.id, t.type, t.name, "");
+            showDetails(m);
+            if (!t.scenes.isEmpty()) main.postDelayed(() -> showSharedScenes(m, t.scenes), 450);
         }
     }
 
@@ -5168,16 +5291,29 @@ public class HomeActivity extends Activity {
      * we search. YouTube's TV apps don't take search URLs, so they get a search intent.
      */
     void openTrailer(MediaItem m, String youtubeId) {
-        if (youtubeId != null && !youtubeId.isEmpty() && openUrl("https://www.youtube.com/watch?v=" + youtubeId, null)) return;
+        boolean known = youtubeId != null && !youtubeId.isEmpty();
+        // YouTube left open in the background brings back whatever it was last playing and drops
+        // what it was handed. Started afresh, in its own clean task, it plays this trailer.
+        for (String pkg : YOUTUBE_APPS) {
+            if (!known || apps.byPackage(pkg) == null) continue;
+            Intent watch = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + youtubeId))
+                    .setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            if (startSafely(watch)) return;
+        }
+        if (known && startSafely(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + youtubeId)).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))) return;
         String query = m.title + " " + m.year + " trailer";
-        for (String pkg : new String[]{"com.google.android.youtube.tv", "com.amazon.firetv.youtube"}) {
+        for (String pkg : YOUTUBE_APPS) {
             if (apps.byPackage(pkg) == null) continue;
-            if (startSafely(new Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(SearchManager.QUERY, query))) return;
+            if (startSafely(new Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(SearchManager.QUERY, query).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))) return;
         }
         if (openUrl("https://www.youtube.com/results?search_query=" + Uri.encode(query), null)) return;
         showNotice(getString(R.string.no_trailer_title), getString(R.string.no_trailer_app),
                 new String[]{getString(R.string.close)}, new Runnable[]{null});
     }
+
+    /** YouTube's apps, TV builds first. */
+    private static final String[] YOUTUBE_APPS = {"com.google.android.youtube.tv", "com.amazon.firetv.youtube",
+            "com.google.android.youtube.googletv", "com.google.android.youtube"};
 
     /** Opens a URL, optionally pinned to one app. @return false if nothing could handle it. */
     boolean openUrl(String url, String pkg) {
