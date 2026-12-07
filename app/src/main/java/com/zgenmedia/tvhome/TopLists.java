@@ -161,7 +161,7 @@ final class TopLists {
     static Posted one(Context c, String listId) throws IOException {
         if (!listId.matches("[a-z0-9]{6,12}")) return null;
         try {
-            JSONObject r = answer(Http.get(api + "?do=list&l=" + listId + "&voter=" + owner(c)));
+            JSONObject r = answer(Http.get(fresh(api + "?do=list&l=" + listId + "&voter=" + owner(c))));
             return r.optBoolean("ok") ? read(r.optJSONObject("list")) : null;
         } catch (Http.StatusException gone) {
             if (gone.code == 404) return null;
@@ -171,24 +171,30 @@ final class TopLists {
 
     /** Everyone's lists for a title (or {@link Scenes#ALL}), best-liked first. */
     static List<Posted> forTitle(Context c, String titleId) throws IOException {
-        JSONObject r = answer(Http.get(api + "?do=title&id=" + android.net.Uri.encode(titleId) + "&voter=" + owner(c)));
+        JSONObject r = answer(Http.get(fresh(api + "?do=title&id=" + android.net.Uri.encode(titleId) + "&voter=" + owner(c))));
         return readAll(r.optJSONArray("lists"));
     }
 
     /** Everything one person posted: their all-time top 10 first, then each film's. */
     static List<Posted> byPerson(Context c, String who) throws IOException {
         if (!who.matches("[a-f0-9]{12}")) return new ArrayList<>();
-        return readAll(answer(Http.get(api + "?do=user&u=" + who + "&voter=" + owner(c))).optJSONArray("lists"));
+        return readAll(answer(Http.get(fresh(api + "?do=user&u=" + who + "&voter=" + owner(c)))).optJSONArray("lists"));
     }
 
     /** The best-liked lists anywhere, then the newest: [liked, newest]. */
     static List<List<Posted>> recent() throws IOException {
-        JSONObject r = answer(Http.get(api + "?do=recent"));
+        JSONObject r = answer(Http.get(fresh(api + "?do=recent")));
         List<List<Posted>> out = new ArrayList<>();
         out.add(readAll(r.optJSONArray("liked")));
         out.add(readAll(r.optJSONArray("newest")));
         return out;
     }
+
+    /**
+     * The same address, asked for fresh. The host's cache would otherwise answer with an old
+     * copy: old votes, or a list its owner already took down.
+     */
+    private static String fresh(String url) { return url + "&_=" + Long.toString(System.currentTimeMillis(), 36); }
 
     /** The web page for a posted list. */
     static String page(String listId) { return PAGE + "?l=" + listId; }

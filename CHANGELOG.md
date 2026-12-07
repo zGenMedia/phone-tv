@@ -3,6 +3,12 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.35.1 — 2026-12-07
+
+### Fixed
+- Top 10s always show the latest votes, and a list its owner took down no
+  longer shows up: the site's host was answering from an old copy.
+
 ## 0.35.0 — 2026-12-07
 
 ### Added

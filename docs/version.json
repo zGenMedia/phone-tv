@@ -1,7 +1,7 @@
 {
-  "versionCode": 70,
-  "versionName": "0.35.0",
+  "versionCode": 71,
+  "versionName": "0.35.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "cb3c8e57d99814d857e897f7c896736bfa9162e4cf66929d73eff2776835cf26",
-  "notes": "Open anyone's top 10 by its short code or link, and keep one scene, a few, or all ten. See everything one person posted. Back twice from the player now goes to For you."
+  "sha256": "eaf2dc4348c127131881d0f34d8b7e88421765fde16f6f29c810808c953e9885",
+  "notes": "Open anyone's top 10 by its short code or link, and keep one scene, a few, or all ten. See everything one person posted. Back twice from the player now goes to For you. Top 10s always show the latest votes."
 }
