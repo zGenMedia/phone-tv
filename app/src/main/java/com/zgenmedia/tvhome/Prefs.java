@@ -453,6 +453,20 @@ final class Prefs {
         return key.startsWith("part_") || key.equals("language") || key.equals("setupDone");
     }
 
+    /**
+     * Of these settings, the ones that are a way in to something: a download service's key, the
+     * lights' and Home Assistant's pairing, the channel PIN, and the key that owns posted top 10s.
+     */
+    static java.util.List<String> signIns(java.util.Iterator<String> keys) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        while (keys.hasNext()) {
+            String k = keys.next();
+            boolean ha = k.startsWith("ha") && k.length() > 2 && Character.isUpperCase(k.charAt(2));
+            if (k.startsWith("debrid.") || ha || k.startsWith("lights") || k.startsWith("iptvPin") || k.equals("scenesDeviceKey")) out.add(k);
+        }
+        return out;
+    }
+
     /** Every other setting, with its type, so a restore puts back exactly what was there. */
     JSONObject exportSettings() throws JSONException {
         JSONObject out = new JSONObject();

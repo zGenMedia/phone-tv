@@ -276,7 +276,12 @@ final class SetupGuide implements Overlay {
                 }
                 boolean here = a.prefs.torrentsHere();
                 offer(column, a.getString(R.string.set_torrents_here) + (here ? "  ✓" : ""), a.getString(R.string.first_service_torrents),
-                        () -> { a.prefs.setTorrentsHere(!here); build(); focusFirst(); });
+                        () -> {
+                            a.prefs.setTorrentsHere(!here);
+                            build();
+                            focusFirst();
+                            if (!here && !Plugins.has(a, Plugins.TORRENTS)) a.offerPlugin(Plugins.TORRENTS);
+                        });
                 break;
             case TRAKT:
                 offer(column, R.string.set_trakt_signin, R.string.first_trakt_sign, a::signInTrakt);

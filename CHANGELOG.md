@@ -3,6 +3,33 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.37.0 — 2026-12-08
+
+### Added
+- **A base app and plug-ins.** Phone TV now comes two ways. The base app
+  (2 MB) is the launcher, the player and every menu. The two engines that
+  made the download big are plug-ins, added from Settings › System ›
+  Plug-ins or when something first needs one:
+  - **Extra formats** (about 7 MB): DTS and Dolby sound, some 10-bit
+    video, styled subtitles, on devices that can't play them themselves.
+  - **Torrent engine** (about 7 MB): torrents played on the device. Not
+    needed with a download service.
+  The complete download is the base app with both already in it; with both
+  added the two are the same app. A plug-in can be removed again.
+- **How a plug-in is installed.** It is a split of the app itself, fetched
+  only from Phone TV's site, checked against the published checksum, and
+  handed to Android's installer together with the base app. Android refuses
+  it unless it is signed with the key Phone TV is signed with. The app
+  never loads code from a download itself. If a plug-in can't be added, the
+  app says why and offers the complete download instead.
+- Updates keep the plug-ins a device has, and fetch only those.
+
+### Changed
+- **Saved set-up files leave sign-ins out**: download-service keys, the
+  lights' and Home Assistant's pairing, the channel PIN. A set-up sent
+  straight to another device with the code still carries them.
+- The per-processor downloads from 0.36.1 are replaced by the base app.
+
 ## 0.36.1 — 2026-12-08
 
 ### Changed

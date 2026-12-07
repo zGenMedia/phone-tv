@@ -633,7 +633,12 @@ final class SettingsScreen implements Overlay {
                     i -> { prefs.setDebridFirst(i == 0 ? "" : in.get(i - 1)); apply(PANE); });
         }
         toggle(service, "torrentsHere", R.string.set_torrents_here, in.isEmpty() ? R.string.set_torrents_here_hint : R.string.set_torrents_here_hint_service,
-                prefs.torrentsHere(), () -> { prefs.setTorrentsHere(!prefs.torrentsHere()); apply(PANE); });
+                prefs.torrentsHere(), () -> {
+                    prefs.setTorrentsHere(!prefs.torrentsHere());
+                    apply(PANE);
+                    // Switched on without the engine that does it: offered there and then.
+                    if (prefs.torrentsHere() && !Plugins.has(a, Plugins.TORRENTS)) a.offerPlugin(Plugins.TORRENTS);
+                });
         if (prefs.torrentsHere()) {
             toggle(service, "torrentSharing", R.string.set_torrent_sharing, R.string.set_torrent_sharing_hint, prefs.torrentSharing(),
                     () -> { prefs.setTorrentSharing(!prefs.torrentSharing()); apply(PANE); });
@@ -701,6 +706,18 @@ final class SettingsScreen implements Overlay {
                     () -> { Features.set(a, part, !Features.on(a, part)); a.partsChanged(); apply(EVERYTHING); });
         }
         action(parts, "setupGuide", a.getString(R.string.first_run), a.getString(R.string.first_run_hint), null, () -> a.showPage(new SetupGuide(a, false)));
+        // The heavy pieces, added only where they're wanted.
+        LinearLayout plugins = group(R.string.set_group_plugins);
+        for (final String plugin : Plugins.ALL) {
+            final boolean here = Plugins.has(a, plugin);
+            action(plugins, "plugin:" + plugin, a.getString(Plugins.name(plugin)), a.getString(Plugins.about(plugin)),
+                    a.getString(here ? R.string.plugin_installed : R.string.plugin_add), () -> {
+                        if (!here) { a.changePlugin(plugin, true); return; }
+                        a.showNotice(a.getString(Plugins.name(plugin)), a.getString(R.string.plugin_remove_body),
+                                new String[]{a.getString(R.string.plugin_remove), a.getString(R.string.cancel)},
+                                new Runnable[]{() -> a.changePlugin(plugin, false), null});
+                    });
+        }
         LinearLayout langs = group(R.string.set_group_language);
         choice(langs, "language", R.string.set_language, R.string.set_language_hint, Lang.names(a), Lang.chosenIndex(a), i -> Lang.choose(a, i));
 

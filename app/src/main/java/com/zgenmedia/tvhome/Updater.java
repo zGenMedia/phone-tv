@@ -31,6 +31,8 @@ import org.json.JSONObject;
  */
 final class Updater {
     static final String MANIFEST_URL = "https://zgenmedia.github.io/phone-tv/version.json";
+    /** Where the release list is read from. Only a test points it anywhere else. */
+    static String manifestUrl = MANIFEST_URL;
     static final String ACTION_INSTALL_STATUS = "com.zgenmedia.tvhome.INSTALL_STATUS";
     private static final long CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000L;
 
@@ -38,6 +40,10 @@ final class Updater {
     static final class Release {
         int versionCode;
         String versionName, apkUrl, sha256, notes;
+        /** Plug-ins that go in with it, each as {name, address, checksum}. Empty for the complete download. */
+        final java.util.List<String[]> plugins = new java.util.ArrayList<>();
+        /** The base app (with whatever plug-ins are listed), as opposed to the complete download. */
+        boolean base;
     }
 
     private final Context ctx;
@@ -50,27 +56,53 @@ final class Updater {
     /** @return the newer release, or null if this build is current. Blocking. */
     Release check() throws IOException, JSONException {
         lastCheck = System.currentTimeMillis();
-        JSONObject o = new JSONObject(new String(Http.get(MANIFEST_URL), StandardCharsets.UTF_8));
+        Release r = latest();
+        if (r.versionCode > BuildConfig.VERSION_CODE) return r;
+        tidy(null); // up to date: whatever was downloaded has been installed
+        return null;
+    }
+
+    /**
+     * The release as published, put together for this device: the base app with the plug-ins
+     * this device has (or has asked for), each made for its processor. Where the release has
+     * no base and plug-ins, or lacks a plug-in for this processor, it is the complete download,
+     * which carries everything and fits every device. Blocking.
+     */
+    Release latest() throws IOException, JSONException { return latest(false); }
+
+    /** @param complete the one download that carries every plug-in, whatever this device has */
+    Release latest(boolean complete) throws IOException, JSONException {
+        JSONObject o = new JSONObject(new String(Http.get(manifestUrl + "?v=" + BuildConfig.VERSION_CODE + "-" + System.currentTimeMillis() / 600_000), StandardCharsets.UTF_8));
         Release r = new Release();
         r.versionCode = o.getInt("versionCode");
         r.versionName = o.getString("versionName");
         r.apkUrl = o.getString("apkUrl");
         r.sha256 = o.optString("sha256", "").toLowerCase(java.util.Locale.ROOT);
-        // A download made for this device's processor is a third the size of the one that fits all.
-        // Where the release has one, that is what is fetched; otherwise the one for all, as before.
-        JSONObject made = o.optJSONObject("apks");
-        for (String abi : android.os.Build.SUPPORTED_ABIS) {
-            JSONObject one = made == null ? null : made.optJSONObject(abi);
-            if (one == null || !one.optString("url").startsWith("https://zgenmedia.github.io/phone-tv/")) continue;
-            r.apkUrl = one.optString("url");
-            r.sha256 = one.optString("sha256", "").toLowerCase(java.util.Locale.ROOT);
-            break;
-        }
         r.notes = o.optString("notes", "");
-        if (r.versionCode > BuildConfig.VERSION_CODE) return r;
-        tidy(null); // up to date: whatever was downloaded has been installed
-        return null;
+        JSONObject base = o.optJSONObject("base"), published = o.optJSONObject("plugins");
+        if (complete || base == null || published == null || !ours(base.optString("url"))) return r;
+        java.util.List<String[]> with = new java.util.ArrayList<>();
+        for (String plugin : Plugins.wanted(ctx)) {
+            JSONObject made = published.optJSONObject(plugin);
+            String[] found = null;
+            for (String abi : Build.SUPPORTED_ABIS) {
+                JSONObject one = made == null ? null : made.optJSONObject(abi);
+                if (one == null || !ours(one.optString("url"))) continue;
+                found = new String[]{plugin, one.optString("url"), one.optString("sha256", "").toLowerCase(java.util.Locale.ROOT)};
+                break;
+            }
+            if (found == null) return r; // no such plug-in for this processor: the complete download has it
+            with.add(found);
+        }
+        r.apkUrl = base.optString("url");
+        r.sha256 = base.optString("sha256", "").toLowerCase(java.util.Locale.ROOT);
+        r.plugins.addAll(with);
+        r.base = true;
+        return r;
     }
+
+    /** Downloads only ever come from Phone TV's own site, whatever a manifest says. */
+    private static boolean ours(String url) { return url.startsWith("https://zgenmedia.github.io/phone-tv/"); }
 
     /**
      * Where a downloaded update waits. Not the cache folder: a device short of room empties
@@ -83,6 +115,8 @@ final class Updater {
     }
 
     private File fileFor(Release r) { return new File(folder(), "update-" + r.versionCode + ".apk"); }
+
+    private File fileFor(Release r, String plugin) { return new File(folder(), "update-" + r.versionCode + "-" + plugin + ".apk"); }
 
     /** Throws away every downloaded update but this one (null: all of them), wherever earlier versions left them. */
     void tidy(File keep) {
@@ -98,16 +132,25 @@ final class Updater {
     /** The update's file, downloading it again if it has gone missing since it was fetched. Blocking. */
     File ensure(Release r) throws IOException {
         File apk = fileFor(r);
-        if (apk.length() == 0) return download(r);
-        needRoom(apk.length() * 2); // the system's copy, and unpacking it
+        long all = apk.length();
+        boolean whole = all > 0;
+        for (String[] p : r.plugins) { long n = fileFor(r, p[0]).length(); whole &= n > 0; all += n; }
+        if (!whole) return download(r);
+        needRoom(all * 3); // the system's copy, and unpacking it
         return apk;
     }
 
     /** Downloads the APK straight to storage and verifies it. Blocking. */
     File download(Release r) throws IOException {
-        File apk = fileFor(r), part = new File(folder(), apk.getName() + ".part");
         tidy(null);
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(r.apkUrl).openConnection();
+        File apk = fetch(r.apkUrl, r.sha256, fileFor(r));
+        for (String[] p : r.plugins) fetch(p[1], p[2], fileFor(r, p[0]));
+        return apk;
+    }
+
+    private File fetch(String url, String sha256, File apk) throws IOException {
+        File part = new File(folder(), apk.getName() + ".part");
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
         c.setConnectTimeout(30_000);
         c.setReadTimeout(30_000);
         c.setUseCaches(false);
@@ -123,7 +166,7 @@ final class Updater {
                 int n;
                 while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); digest.update(buf, 0, n); }
             }
-            if (!r.sha256.isEmpty() && !r.sha256.equals(hex(digest.digest()))) {
+            if (!sha256.isEmpty() && !sha256.equals(hex(digest.digest()))) {
                 throw new IOException("download didn't match the published checksum");
             }
             if (!part.renameTo(apk)) throw new IOException("couldn't keep the download");
@@ -177,7 +220,16 @@ final class Updater {
      * the status is PENDING_USER_ACTION the activity launches the system's
      * confirmation screen.
      */
-    void install(Activity activity, File apk) throws IOException {
+    void install(Activity activity, File apk) throws IOException { install(activity, apk, new java.util.ArrayList<>()); }
+
+    /** The base app and its plug-ins go to the system as one install: all of it lands, or none of it does. */
+    void install(Activity activity, Release r) throws IOException {
+        java.util.List<File> with = new java.util.ArrayList<>();
+        for (String[] p : r.plugins) with.add(fileFor(r, p[0]));
+        install(activity, ensure(r), with);
+    }
+
+    void install(Activity activity, File apk, java.util.List<File> plugins) throws IOException {
         PackageInstaller installer = ctx.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(ctx.getPackageName());
@@ -187,12 +239,17 @@ final class Updater {
         }
         int id = installer.createSession(params);
         try (PackageInstaller.Session session = installer.openSession(id)) {
-            try (InputStream in = new FileInputStream(apk);
-                 OutputStream out = session.openWrite("phonetv.apk", 0, apk.length())) {
-                byte[] buf = new byte[64 * 1024];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                session.fsync(out);
+            java.util.List<File> all = new java.util.ArrayList<>(plugins);
+            all.add(0, apk);
+            for (int i = 0; i < all.size(); i++) {
+                File f = all.get(i);
+                try (InputStream in = new FileInputStream(f);
+                     OutputStream out = session.openWrite(i == 0 ? "phonetv.apk" : f.getName(), 0, f.length())) {
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    session.fsync(out);
+                }
             }
             Intent status = new Intent(activity, HomeActivity.class).setAction(ACTION_INSTALL_STATUS);
             // Must be mutable: the installer fills in the status extras.

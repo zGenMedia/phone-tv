@@ -269,6 +269,7 @@ public class HomeActivity extends Activity {
         android.content.SharedPreferences kept = getSharedPreferences("home", MODE_PRIVATE);
         if (!kept.contains("setupDone") && !kept.getAll().isEmpty()) SetupGuide.markDone(this);
         Lang.apply(this);
+        Plugins.settled(this); // a fresh start: the device has the plug-ins it has
         prefs = new Prefs(this);
         ui = new Ui(this, prefs.scale());
         images = new ImageLoader(this);
@@ -976,7 +977,14 @@ public class HomeActivity extends Activity {
     private void writeSetup(Uri to) {
         final String json;
         try {
-            json = setupJson();
+            // A file can be copied, shared or left on a USB stick: sign-ins stay out of it. Sent
+            // straight to another device with the code, a set-up carries them, so that device just works.
+            JSONObject setup = new JSONObject(setupJson());
+            JSONObject settings = setup.optJSONObject("settings");
+            if (settings != null) {
+                for (String key : Prefs.signIns(settings.keys())) settings.remove(key);
+            }
+            json = setup.toString();
         } catch (JSONException e) {
             toast(getString(R.string.setup_failed, e.getMessage()));
             return;
@@ -1649,7 +1657,7 @@ public class HomeActivity extends Activity {
             try {
                 java.io.File apk = updater.ensure(release);
                 main.post(() -> readyApk = apk);
-                updater.install(this, apk);
+                updater.install(this, release);
             }
             catch (IOException | RuntimeException e) {
                 final String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
@@ -1660,6 +1668,65 @@ public class HomeActivity extends Activity {
         }, "phonetv-install").start();
     }
 
+    // ==================================================================== plug-ins
+
+    /** Set while a plug-in is being added or removed, so a failure is explained as that and not as an update. */
+    private boolean changingPlugins;
+
+    /** Something needs a plug-in this device doesn't have: says what it is and how big, and offers to add it. */
+    void offerPlugin(final String plugin) {
+        showNotice(getString(R.string.plugin_needed, getString(Plugins.name(plugin))), getString(Plugins.about(plugin)) + "\n\n" + getString(R.string.plugin_how),
+                new String[]{getString(R.string.plugin_add), getString(R.string.cancel)},
+                new Runnable[]{() -> changePlugin(plugin, true), null});
+    }
+
+    /**
+     * Adds or removes a plug-in. The base app is installed again together with the plug-ins
+     * wanted, by the system's installer, which shows its one confirmation. Nothing set up is lost.
+     */
+    void changePlugin(final String plugin, final boolean add) {
+        if (!updater.canInstall()) {
+            boolean opened = Build.VERSION.SDK_INT >= 26
+                    && startSafely(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            toast(getString(opened ? R.string.update_allow : isFireTv() ? R.string.update_allow_tv : R.string.update_allow_android_tv));
+            return;
+        }
+        Plugins.ask(this, plugin, add);
+        toast(getString(add ? R.string.plugin_getting : R.string.plugin_removing, getString(Plugins.name(plugin))));
+        new Thread(() -> {
+            try {
+                Updater.Release r = updater.latest();
+                // Taking a plug-in away needs the base app; a release with only the complete download can't.
+                if (!add && !r.base) throw new IOException(getString(R.string.plugin_cant_remove));
+                changingPlugins = true;
+                updater.download(r);
+                updater.install(this, r);
+            } catch (IOException | JSONException | RuntimeException e) {
+                Plugins.settled(this);
+                final String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                main.post(() -> pluginFailed(reason, add));
+            }
+        }, "phonetv-plugin").start();
+    }
+
+    /** Says why, and for a plug-in that couldn't be added offers the complete Phone TV, which has them all. */
+    private void pluginFailed(String reason, boolean adding) {
+        changingPlugins = false;
+        if (!adding) { showNotice(getString(R.string.plugin_failed_title), reason, new String[]{getString(R.string.close)}, new Runnable[]{null}); return; }
+        showNotice(getString(R.string.plugin_failed_title), getString(R.string.plugin_failed_body, reason),
+                new String[]{getString(R.string.plugin_complete), getString(R.string.close)},
+                new Runnable[]{() -> new Thread(() -> {
+                    try {
+                        Updater.Release all = updater.latest(true);
+                        updater.download(all);
+                        updater.install(this, all);
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        final String why = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                        main.post(() -> toast(getString(R.string.update_failed, why)));
+                    }
+                }, "phonetv-complete").start(), null});
+    }
+
     @SuppressWarnings("deprecation") // getParcelableExtra(String) is the API 26-32 path
     private void onInstallStatus(Intent intent) {
         int status = intent.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999);
@@ -1668,7 +1735,11 @@ public class HomeActivity extends Activity {
             if (confirm != null) startSafely(confirm);
         } else if (status != android.content.pm.PackageInstaller.STATUS_SUCCESS) {
             String msg = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE);
-            toast(getString(R.string.update_failed, msg != null ? msg : "status " + status));
+            boolean plugins = changingPlugins;
+            Plugins.settled(this);
+            if (plugins && status != android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED) pluginFailed(msg != null ? msg : "status " + status, true);
+            else if (!plugins) toast(getString(R.string.update_failed, msg != null ? msg : "status " + status));
+            changingPlugins = false;
         }
     }
 
