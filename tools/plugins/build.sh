@@ -64,8 +64,8 @@ sha() { sha256sum "$1" | cut -d' ' -f1; }
   echo "  \"versionName\": \"$NAME\","
   echo "  \"apkUrl\": \"$SITE/PhoneTV.apk\","
   echo "  \"sha256\": \"$(sha "$OUT/PhoneTV.apk")\","
-  echo "  \"base\": {\"url\": \"$SITE/PhoneTV-base.apk\", \"sha256\": \"$(sha "$OUT/PhoneTV-base.apk")\"},"
-  echo "  \"plugins\": {"
+  echo "  \"baseApp\": {\"url\": \"$SITE/PhoneTV-base.apk\", \"sha256\": \"$(sha "$OUT/PhoneTV-base.apk")\"},"
+  echo "  \"plugIns\": {"
   for PLUGIN in formats torrents; do
     echo "    \"$PLUGIN\": {"
     for ABI in arm64-v8a armeabi-v7a x86_64 x86; do
