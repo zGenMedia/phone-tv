@@ -519,6 +519,27 @@ final class SettingsScreen implements Overlay {
         toggle(tens, "scenesOthers", R.string.set_scenes_others, R.string.set_scenes_others_hint, TopLists.fromOthers(a),
                 () -> { TopLists.setFromOthers(a, !TopLists.fromOthers(a)); apply(PANE); });
 
+        // Home Assistant: a room that dims, scenes of the viewer's own, and events for automations.
+        LinearLayout home = group(R.string.set_group_ha);
+        final HomeAssistant ha = HomeAssistant.of(a);
+        if (!ha.connected()) {
+            action(home, "haConnect", a.getString(R.string.set_ha_connect), a.getString(R.string.set_ha_connect_hint), null,
+                    () -> HomeAssistantSetup.start(a));
+        } else {
+            action(home, "haRoom", a.getString(R.string.set_lights_room), a.getString(R.string.set_ha_room_hint),
+                    ha.dims() ? ha.areaName() : a.getString(R.string.set_scenes_name_none), () -> HomeAssistantSetup.chooseRoom(a));
+            String none = a.getString(R.string.set_scenes_name_none);
+            action(home, "haPlaying", a.getString(R.string.set_ha_playing), null,
+                    ha.runsName("playing").isEmpty() ? none : ha.runsName("playing"), () -> HomeAssistantSetup.chooseScene(a, "playing"));
+            action(home, "haPaused", a.getString(R.string.set_ha_paused), null,
+                    ha.runsName("paused").isEmpty() ? none : ha.runsName("paused"), () -> HomeAssistantSetup.chooseScene(a, "paused"));
+            action(home, "haEnded", a.getString(R.string.set_ha_ended), null,
+                    ha.runsName("ended").isEmpty() ? none : ha.runsName("ended"), () -> HomeAssistantSetup.chooseScene(a, "ended"));
+            toggle(home, "haEvents", R.string.set_ha_events, R.string.set_ha_events_hint, ha.events(),
+                    () -> { ha.setEvents(!ha.events()); apply(PANE); });
+            action(home, "haForget", a.getString(R.string.set_ha_forget), ha.url(), null, () -> { ha.forget(); apply(PANE); });
+        }
+
         // The room's lights, following what plays (a Philips Hue bridge on the home network).
         LinearLayout lights = group(R.string.set_group_lights);
         final Lights l = Lights.of(a);

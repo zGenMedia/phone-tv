@@ -105,9 +105,10 @@ public class HomeActivity extends Activity {
     // Rows on "For you" that can be switched off in Settings. Keys are stored; don't rename.
     static final String ROW_PLEX_CONTINUE = "plexContinue", ROW_PLEX_RECENT = "plexRecent",
             ROW_LIBRARY = "library", ROW_CONTINUE = "continue", ROW_TOP_PICKS = "topPicks", ROW_SHOWS = "popularShows", ROW_MOVIES = "popularMovies", ROW_TOP_RATED = "topRated",
-            ROW_TRAKT = "trakt", ROW_TV_CHANNELS = "tvChannels", ROW_TV_FILMS = "tvFilms", ROW_UPCOMING = "upcoming";
+            ROW_TRAKT = "trakt", ROW_TV_CHANNELS = "tvChannels", ROW_TV_FILMS = "tvFilms", ROW_UPCOMING = "upcoming",
+            ROW_SAVED_PEOPLE = "savedPeople";
     /** The For you rows in their starting order; Settings › Home screen can rearrange and hide them. */
-    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_UPCOMING, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_TOP_PICKS, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED};
+    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_UPCOMING, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_SAVED_PEOPLE, ROW_TOP_PICKS, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED};
 
     static int rowLabel(String key) {
         switch (key) {
@@ -122,6 +123,7 @@ public class HomeActivity extends Activity {
             case ROW_TV_CHANNELS: return R.string.row_tv_channels;
             case ROW_TV_FILMS: return R.string.row_tv_films;
             case ROW_UPCOMING: return R.string.row_upcoming;
+            case ROW_SAVED_PEOPLE: return R.string.row_saved_people;
             default: return R.string.row_top_rated;
         }
     }
@@ -774,6 +776,11 @@ public class HomeActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == LiveTv.REQUEST_LIVE) {
+            renderPreservingScroll(); // what was watched last moved to the front
+            if (resultCode == PlayerActivity.RESULT_HOME) { goHome(); focusFirstRow(); }
+            return;
+        }
         if (requestCode == REQUEST_PLAYER) {
             renderPreservingScroll(); // Continue watching changed
             for (Overlay page : pages) if (page instanceof DetailsScreen) ((DetailsScreen) page).refreshScenes(); // a scene may have been saved
@@ -1245,6 +1252,16 @@ public class HomeActivity extends Activity {
             trakted = true;
         }
         if (trakted) { did.add("Trakt"); refreshTrakt(); refreshHistory(); }
+        String m3u = f.get("iptvLink"), server = f.get("iptvServer");
+        if ((m3u != null && !m3u.trim().isEmpty()) || (server != null && !server.trim().isEmpty())) {
+            did.add(getString(R.string.live_title));
+            liveTv().fromPhone(m3u, server, f.get("iptvUser"), f.get("iptvPass"));
+        }
+        String haToken = f.get("haToken");
+        if (haToken != null && haToken.trim().length() >= 20) {
+            did.add("Home Assistant");
+            HomeAssistantSetup.connect(this, f.get("haUrl"), haToken);
+        }
         return did.isEmpty() ? getString(R.string.browser_setup_nothing) : getString(R.string.browser_setup_got, TextUtils.join(", ", did));
     }
 
@@ -1825,6 +1842,7 @@ public class HomeActivity extends Activity {
             buildDiscoverTab(column);
         } else if (tab == TAB_CHANNELS) {
             column.setPadding(0, insetTop + ui.dp(62), 0, insetBottom + ui.dp(24));
+            liveTv().build(column);
             if (channelGuide == null) channelGuide = new ChannelGuide(this);
             channelGuide.build(column);
         } else {
@@ -1875,6 +1893,7 @@ public class HomeActivity extends Activity {
                     case ROW_TV_CHANNELS: guide.channelsRow(column); break;
                     case ROW_TV_FILMS: guide.filmsRow(column); break;
                     case ROW_LIBRARY: posterRow(column, getString(R.string.row_library), library.titles(Library.SORT_RECENT, Library.ONLY_ALL)); break;
+                    case ROW_SAVED_PEOPLE: savedPeopleRow(column); break;
                     case ROW_TOP_PICKS: if (!catalog.isEmpty()) backdropRow(column, getString(R.string.row_top_picks), slice(movies, 4, 20)); break;
                     case ROW_PLEX_CONTINUE: if (plex.isLinked()) backdropRow(column, getString(R.string.row_plex_continue), plexContinue); break;
                     case ROW_PLEX_RECENT: if (plex.isLinked()) posterRow(column, getString(R.string.row_plex_recent), plexRecent); break;
@@ -3342,12 +3361,51 @@ public class HomeActivity extends Activity {
         face.setOnClickListener(v -> onClick.run());
         face.setOnLongClickListener(v -> { toggleSaved(p); return true; });
         if (key != null) focusKey(face, key);
-        cell.addView(face, new LinearLayout.LayoutParams(diameter, diameter));
+        if (library.has(p)) {
+            // Saved: a small star on the face, so it shows which actors are in the Library.
+            FrameLayout ringed = new FrameLayout(this);
+            ringed.setClipChildren(false);
+            ringed.addView(face, new FrameLayout.LayoutParams(diameter, diameter));
+            TextView star = ui.label("★", 11, Ui.ON_ACCENT, Ui.BOLD);
+            star.setGravity(Gravity.CENTER);
+            star.setBackground(ui.round(Ui.ACCENT, 99));
+            int s = ui.dp(20);
+            ringed.addView(star, new FrameLayout.LayoutParams(s, s, Gravity.TOP | Gravity.END));
+            star.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            face.setContentDescription(face.getContentDescription() + ", " + getString(R.string.person_saved));
+            cell.addView(ringed, new LinearLayout.LayoutParams(diameter, diameter));
+        } else {
+            cell.addView(face, new LinearLayout.LayoutParams(diameter, diameter));
+        }
         TextView name = caption(p.name, 12, Ui.TEXT, 9);
         name.setMaxLines(2);
         cell.addView(name);
         if (!p.role.isEmpty()) cell.addView(caption(p.role, 11, Ui.MUTED, 2));
         return cell;
+    }
+
+    /**
+     * For you: the actors, networks and studios the viewer saved, in one row, newest first.
+     * Nothing at all until something is saved; then a press away from each one's page.
+     */
+    private void savedPeopleRow(LinearLayout column) {
+        List<Library.Person> actors = library.people(false);
+        List<Library.Company> companies = library.companies(false);
+        if (actors.isEmpty() && companies.isEmpty()) return;
+        column.addView(rowTitle(getString(R.string.row_saved_people)));
+        LinearLayout row = rowContainer(column);
+        int size = cardWidth(land() ? 96 : 84);
+        for (Library.Person p : actors) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size + ui.dp(24), -2);
+            lp.rightMargin = ui.dp(8);
+            row.addView(personCell(p, "saved:p:" + p.id, size, () -> showPerson(p)), lp);
+        }
+        int w = cardWidth(land() ? 168 : 150);
+        for (Library.Company c : companies) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, -2);
+            lp.rightMargin = ui.dp(10);
+            row.addView(companyCell(c, "saved:c:" + c.id, w), lp);
+        }
     }
 
     /**
@@ -4106,6 +4164,11 @@ public class HomeActivity extends Activity {
         showNotice(subject, text, new String[]{getString(R.string.close)}, new Runnable[]{null});
     }
 
+    /** Settings changed from outside the Settings screen (a setup that finished in the background): it shows them. */
+    void settingsChanged() {
+        if (overlay instanceof SettingsScreen) overlay.rebuild();
+    }
+
     /** After scenes were added from someone else's list: the page or tab showing them catches up. */
     void refreshAfterScenes() {
         if (overlay instanceof DetailsScreen) ((DetailsScreen) overlay).refreshScenes();
@@ -4388,6 +4451,17 @@ public class HomeActivity extends Activity {
      * Shows a page above the home screen. Home stays built underneath with its
      * scroll position, so closing the page lands exactly where the user left off.
      */
+    /** Opens a page above the home screen (one Back closes it). */
+    void showPage(Overlay page) { openOverlay(page); }
+
+    private LiveTv liveTv;
+
+    /** Live TV from the viewer's own playlists, at the top of the Channels tab. */
+    LiveTv liveTv() {
+        if (liveTv == null) liveTv = new LiveTv(this);
+        return liveTv;
+    }
+
     private void openOverlay(Overlay page) {
         stopTrailer();
         if (overlay == null) {

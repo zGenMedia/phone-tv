@@ -3,6 +3,44 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.34.0 — 2026-12-07
+
+### Added
+- **Live TV from your own playlist.** Channels › Live TV takes an M3U link
+  or an Xtream login from your provider (Phone TV comes with no channels).
+  Groups show as cards with their logos and channel counts; a group opens
+  as a page of channels; favorites and Watched lately sit above them.
+  Several playlists can be added at once.
+- **It says what it's doing.** A playlist loading shows how many channels
+  have arrived and how far along it is. Channels are kept on the device, so
+  after the first time Live TV opens at once and the playlist is brought
+  up to date behind it, twice a day.
+- **Errors in words.** A playlist that fails says which server and what its
+  answer means: a refused login, an expired account, a wrong address, or a
+  code that comes from the provider's own server. Passwords never appear.
+  Providers that turn away unfamiliar players are asked again the way a
+  common player asks.
+- **In the player:** up and down (and channel up/down) change channel
+  within the group; Channels lists the group over the picture. A channel
+  that fails offers the next channel, trying again, or another player. Each
+  Xtream channel is also tried as HLS when the plain stream won't play.
+- Hold a channel to favorite or hide it; hold a group to hide it, lock it
+  with a PIN, or choose which groups to show out of thousands. Adult groups
+  start locked. Hidden channels and groups come back from Live TV › Hidden.
+- Search channels across every playlist, forgiving a typo or an accent.
+- The setup page (Settings › Set up from a phone) takes an M3U link or an
+  Xtream login, so nothing long is typed with a remote.
+- **Home Assistant.** Settings › Playback › Home Assistant: pick the room,
+  and its lights dim while something plays, come up on pause and go back
+  exactly as they were at the end. Or pick your own scenes or scripts for
+  play, pause and end. Every play, pause and stop is also sent to your
+  automations (phone_tv_playing, phone_tv_paused, phone_tv_stopped) with
+  the title, kind, year and episode. The token is pasted from a phone;
+  Home Assistant is found on the network by itself.
+- **Your actors and studios** on For you: the actors, networks and studios
+  you saved, in one row. Saved actors carry a star in every cast row, and
+  the cast heading says to hold an actor to save them.
+
 ## 0.33.0 — 2026-12-07
 
 ### Added
