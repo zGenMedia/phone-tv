@@ -56,6 +56,16 @@ final class Updater {
         r.versionName = o.getString("versionName");
         r.apkUrl = o.getString("apkUrl");
         r.sha256 = o.optString("sha256", "").toLowerCase(java.util.Locale.ROOT);
+        // A download made for this device's processor is a third the size of the one that fits all.
+        // Where the release has one, that is what is fetched; otherwise the one for all, as before.
+        JSONObject made = o.optJSONObject("apks");
+        for (String abi : android.os.Build.SUPPORTED_ABIS) {
+            JSONObject one = made == null ? null : made.optJSONObject(abi);
+            if (one == null || !one.optString("url").startsWith("https://zgenmedia.github.io/phone-tv/")) continue;
+            r.apkUrl = one.optString("url");
+            r.sha256 = one.optString("sha256", "").toLowerCase(java.util.Locale.ROOT);
+            break;
+        }
         r.notes = o.optString("notes", "");
         if (r.versionCode > BuildConfig.VERSION_CODE) return r;
         tidy(null); // up to date: whatever was downloaded has been installed

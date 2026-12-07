@@ -3,6 +3,24 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.36.1 — 2026-12-08
+
+### Changed
+- **Smaller downloads.** Besides the one download that fits everything,
+  there is now one made for each kind of processor, about a third the size.
+  Updates fetch the one for the device by themselves; the site lists them
+  under the main button.
+- **The main button on a page** (Watch, Install, Next) is no longer filled
+  with the accent colour, which looked like the remote was resting on it.
+  It is the brighter, bolder button; white inside the accent band is only
+  ever where the remote is.
+
+### Fixed
+- A playlist that failed to load has a Remove button beside Retry and
+  Change, so a mistyped or unwanted one, and its warning, can be cleared.
+- Choices with four buttons stack instead of squeezing Cancel against the
+  edge.
+
 ## 0.36.0 — 2026-12-08
 
 ### Added

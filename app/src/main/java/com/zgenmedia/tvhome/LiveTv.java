@@ -163,6 +163,12 @@ final class LiveTv {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.leftMargin = ui.dp(8);
         buttons.addView(edit, lp);
+        // A playlist that was mistyped, or isn't wanted after all: taken away, and its warning with it.
+        TextView remove = ui.pill(a.getString(R.string.live_remove), 0x33FFFFFF, Ui.TEXT);
+        remove.setOnClickListener(v -> { Iptv.of(a).remove(s.id); a.renderPreservingScroll(); });
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-2, -2);
+        rlp.leftMargin = ui.dp(8);
+        buttons.addView(remove, rlp);
         c.addView(buttons);
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
         cl.setMargins(a.gutter(), ui.dp(8), a.insetRight + ui.dp(20), ui.dp(4));
