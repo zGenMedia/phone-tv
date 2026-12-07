@@ -1,7 +1,13 @@
 {
-  "versionCode": 72,
-  "versionName": "0.36.0",
+  "versionCode": 73,
+  "versionName": "0.36.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "3680c132ec5648f4344936a234f38e7d8b7611aa477d42b8b5cb94516119d34b",
-  "notes": "A set-up guide for new installs, parts you can switch on or off (movies and shows, live TV, lights), buttons that are easier to see under the remote, updates that make their own room, and language packs in French, Portuguese, Russian, Chinese and Japanese."
+  "sha256": "2ba11e3f1ea27530cead4a5d38c66b2dce1b4c655cbda093372ec8f17d2d7bef",
+  "apks": {
+    "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-arm64.apk", "sha256": "e034ba92f8b3f62bd0c30500cab1f385c7c2aa910bb82611c834d8f1e6ce6431"},
+    "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-arm32.apk", "sha256": "eed890be6768a069ba25ad4b4dea51cfc512d79d1ffd5fe0e00a4c66a04fd0c9"},
+    "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-x86_64.apk", "sha256": "ec1f31efcd5f9a494e59970282ef5d7eb82fdb63d2460d806265b976406b66c2"},
+    "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-x86.apk", "sha256": "cadebed53055063fc2c1167ce2d527277185c53f436595e3a069b2e480dc9c36"}
+  },
+  "notes": "Smaller downloads made for each kind of device (about 15 MB instead of 55). A playlist that failed can be removed. The main button on a page no longer looks like the one the remote is on."
 }
