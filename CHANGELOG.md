@@ -3,6 +3,37 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.36.0 — 2026-12-08
+
+### Added
+- **Set-up guide.** A new install opens on a short guide. It first asks what
+  Phone TV should do, says how many pages follow, then goes through them in
+  order: bring a set-up from another device, add-ons, download service (or
+  torrents on the device), Trakt, Plex, live TV, lights. Every page can be
+  skipped, each shows a tick once it's done, and Back goes back a page.
+  Settings › System › Set-up guide opens it again. Devices that already ran
+  Phone TV aren't asked.
+- **Parts.** Settings › System › What Phone TV does switches whole parts on
+  or off: Movies and shows, Live TV, Lights. With all three off Phone TV is
+  a launcher: your apps and nothing else. The tabs, home rows and settings
+  follow what is on; a part switched off keeps its settings for later.
+  Which parts are on belongs to each device and isn't copied by a set-up
+  transfer, so a second TV can take everything from the first and still
+  leave a part out.
+- **Language packs.** Settings › System › Language: French, Portuguese,
+  Russian, Chinese and Japanese, or the device's own. The packs cover the
+  menus, the set-up guide and the main buttons so far; the rest shows in
+  English until it's translated.
+
+### Changed
+- **Buttons under the remote** are solid white inside a thick band of the
+  accent colour, grow more, and come forward: the top menu, the player's
+  buttons, chips, and the round back and search buttons.
+- **Updates and storage.** Before downloading or installing, Phone TV checks
+  there's room. Short of it, it clears its old update files, then its saved
+  pictures and cache (never your set-up, library or scenes), and only then
+  says how many MB to free.
+
 ## 0.35.1 — 2026-12-07
 
 ### Fixed

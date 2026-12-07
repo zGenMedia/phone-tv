@@ -40,6 +40,7 @@
 
     <!-- Apps -->
     <string name="apps_search_hint">Search apps, movies, shows and actors</string>
+    <string name="apps_search_only">Search apps</string>
     <string name="voice_search">Search by voice</string>
     <string name="voice_prompt">Say an app, a title or an actor</string>
     <string name="search_looking">Searching for “%1$s”…</string>
@@ -336,6 +337,60 @@
     <string name="scenes_others_title">Top 10s · %1$s</string>
     <string name="player_scene_unknown">This one isn\'t matched to a movie or show yet, so the scene can\'t be kept. Try again in a moment.</string>
     <string name="set_group_scenes">Top 10 scenes</string>
+    <string name="part_movies">Movies and shows</string>
+    <string name="part_movies_about">The catalog, your add-ons and services, Library, search, Plex, Trakt and favorite scenes.</string>
+    <string name="part_live">Live TV</string>
+    <string name="part_live_about">Channels from your own IPTV playlist (M3U or Xtream).</string>
+    <string name="part_home">Lights</string>
+    <string name="part_home_about">Philips Hue or Home Assistant: the room dims when something plays.</string>
+    <string name="part_turn_on">Turn on %1$s</string>
+    <string name="set_group_parts">What Phone TV does</string>
+    <string name="set_group_language">Language</string>
+    <string name="set_language">Language</string>
+    <string name="set_language_hint">Anything not translated yet shows in English.</string>
+    <string name="set_language_device">Same as the device</string>
+    <string name="first_run">Set-up guide</string>
+    <string name="first_run_hint">Go through everything there is to connect, one page at a time.</string>
+    <string name="first_step">Step %1$d of %2$d</string>
+    <string name="first_back">Back</string>
+    <string name="first_next">Next</string>
+    <string name="first_skip">Skip</string>
+    <string name="first_finish">Start watching</string>
+    <string name="first_later">Finish later</string>
+    <string name="first_again">Settings › System › Set-up guide opens this again.</string>
+    <string name="first_connected">Connected</string>
+    <string name="first_parts_title">What would you like Phone TV to do?</string>
+    <string name="first_parts_body">Phone TV is always your home screen for apps. Tick what you want on top of that. The menus only show what you pick, and you can change it at any time in Settings.</string>
+    <string name="first_bring_title">Already set up on another device?</string>
+    <string name="first_bring_body">Bring everything over in one go and skip the rest. Only the parts you ticked are switched on here. No other device? Skip this page.</string>
+    <string name="first_bring_get">From another TV or phone with Phone TV, on the same Wi-Fi.</string>
+    <string name="first_bring_file">From a set-up file you saved earlier.</string>
+    <string name="first_bring_phone">Paste links, logins and keys from your phone\'s browser instead of typing them here.</string>
+    <string name="first_addons_title">Your add-ons</string>
+    <string name="first_addons_body">Add-ons are where movies and shows come from. Phone TV brings none of its own; use the ones you already have.</string>
+    <string name="first_addons_stremio">Sign in once and your Stremio add-ons come over.</string>
+    <string name="first_addons_link">Paste or type an add-on\'s link.</string>
+    <string name="first_service_title">Your download service</string>
+    <string name="first_service_body">If you pay for one of these, sign in and Phone TV plays through it. Without one, torrents can play on this device instead. Pick one, or skip.</string>
+    <string name="first_service_sign">Sign in with a code or your key.</string>
+    <string name="first_service_torrents">Play torrents on this device itself. Off unless you turn it on.</string>
+    <string name="first_service_here">Torrents on this device</string>
+    <string name="first_trakt_title">Trakt</string>
+    <string name="first_trakt_body">Trakt keeps what you\'ve watched and your lists. Sign in and they show up on your home screen.</string>
+    <string name="first_trakt_sign">Shows a code to enter at trakt.tv on your phone.</string>
+    <string name="first_plex_title">Plex</string>
+    <string name="first_plex_body">Have a Plex server? Connect it and your own library sits beside everything else.</string>
+    <string name="first_plex_sign">Shows a code to enter at plex.tv/link.</string>
+    <string name="first_live_title">Live TV</string>
+    <string name="first_live_body">Add the playlist from your IPTV provider: an M3U link or an Xtream login. A big one takes a minute or two the first time, and Phone TV shows how it\'s going.</string>
+    <string name="first_live_add">M3U link, Xtream login, or send it from your phone.</string>
+    <string name="first_lights_title">Lights</string>
+    <string name="first_lights_body">The room can dim when something plays, come up a little on pause, and go back as it was at the end.</string>
+    <string name="first_lights_hue">Finds the bridge; you press its button and pick the room.</string>
+    <string name="first_lights_ha">Paste a token from your phone, then pick the room.</string>
+    <string name="first_done_title">That\'s everything</string>
+    <string name="first_done_body">Anything you skipped is in Settings whenever you want it, and Settings › System › What Phone TV does switches whole parts on or off.</string>
+    <string name="update_no_room">This update needs %1$d MB free and the device has %2$d MB, even after Phone TV cleared its own saved pictures and old update files. Free about %3$d MB (Android Settings › Storage, or remove an app you don\'t use), then try again. Your setup is safe.</string>
     <string name="player_lights">Lights</string>
     <string name="player_lights_title">Lights · %1$s</string>
     <string name="lights_dim">Dim</string>
@@ -1160,6 +1215,18 @@
     <string name="set_quality">Preferred quality</string>
     <string name="set_quality_hint">Sources of this quality are listed and auto-played first. The others stay on the list underneath, for when it isn\'t available. Best available puts the highest quality this screen can show first. A 1080p TV gains nothing from 4K.</string>
     <string name="quality_any">Best available</string>
+    <plurals name="first_parts_count">
+        <item quantity="one">%1$d more page after this one. It can be skipped.</item>
+        <item quantity="other">%1$d more pages after this one. Each can be skipped.</item>
+    </plurals>
+    <plurals name="first_addons_have">
+        <item quantity="one">%1$d add-on</item>
+        <item quantity="other">%1$d add-ons</item>
+    </plurals>
+    <plurals name="first_playlists_have">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
     <plurals name="live_channels">
         <item quantity="one">%1$d channel</item>
         <item quantity="other">%1$d channels</item>

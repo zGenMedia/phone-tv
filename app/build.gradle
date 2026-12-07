@@ -58,7 +58,8 @@ android {
 
     lint {
         // UI strings live in res/values/strings.xml; remaining hits are format-only labels.
-        disable 'SetTextI18n', 'OldTargetApi', 'ObsoleteSdkInt'
+        // Language packs are filled in bit by bit; what a pack lacks shows in English.
+        disable 'SetTextI18n', 'OldTargetApi', 'ObsoleteSdkInt', 'MissingTranslation', 'MissingQuantity'
     }
 }
 

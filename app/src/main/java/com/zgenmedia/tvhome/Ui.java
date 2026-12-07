@@ -179,7 +179,7 @@ final class Ui {
         // Under the remote a button turns solid white with dark text and grows a little:
         // a colour change reads from across a room where a thin outline doesn't.
         StateListDrawable fill = new StateListDrawable();
-        fill.addState(new int[]{android.R.attr.state_focused}, round(Color.WHITE, 20));
+        fill.addState(new int[]{android.R.attr.state_focused}, here(20));
         fill.addState(new int[]{}, round(bg, 20));
         b.setBackground(ripple(fill));
         b.setTextColor(new android.content.res.ColorStateList(
@@ -188,10 +188,26 @@ final class Ui {
         b.setClickable(true);
         b.setRevealOnFocusHint(false);
         b.setOnFocusChangeListener((view, has) -> {
-            Motion.scale(view, has ? 1.06f : 1f);
+            lift(view, has);
             if (has && onFocus != null) onFocus.onFocused(view);
         });
         return b;
+    }
+
+    /**
+     * How a button looks under the remote: solid white with a thick band of the accent colour
+     * round it. White alone got lost beside other light buttons; the band is what says "here".
+     */
+    GradientDrawable here(float radiusDp) {
+        GradientDrawable d = round(Color.WHITE, radiusDp);
+        d.setStroke(Math.max(4, dp(3f)), ACCENT);
+        return d;
+    }
+
+    /** A button under the remote also grows and comes forward, so it stands out of its row. */
+    static void lift(View v, boolean focused) {
+        Motion.scale(v, focused ? 1.12f : 1f);
+        v.setTranslationZ(focused ? 12f : 0f);
     }
 
     /**
@@ -202,7 +218,7 @@ final class Ui {
         GradientDrawable picked = round((ACCENT & 0x00FFFFFF) | 0x4D000000, 18);
         picked.setStroke(Math.max(2, dp(1.5f)), ACCENT);
         StateListDrawable fill = new StateListDrawable();
-        fill.addState(new int[]{android.R.attr.state_focused}, round(Color.WHITE, 18));
+        fill.addState(new int[]{android.R.attr.state_focused}, here(18));
         fill.addState(new int[]{}, chosen ? picked : round(0x26FFFFFF, 18));
         chip.setBackground(ripple(fill));
         chip.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{0xFF111317, TEXT}));
@@ -210,7 +226,7 @@ final class Ui {
         chip.setForeground(null);
         chip.setRevealOnFocusHint(false);
         chip.setOnFocusChangeListener((view, has) -> {
-            Motion.scale(view, has ? 1.06f : 1f);
+            lift(view, has);
             if (has && onFocus != null) onFocus.onFocused(view);
         });
     }
@@ -274,6 +290,27 @@ final class Ui {
         v.setForeground(fx);
         v.setRevealOnFocusHint(false);
         v.setOnFocusChangeListener((view, has) -> { if (has && onFocus != null) onFocus.onFocused(view); });
+    }
+
+    /**
+     * A small round button (back arrow, search): under the remote it fills white inside the
+     * accent band and its picture turns dark, the same as every other button.
+     */
+    void roundButton(View v, float radiusDp, int restColor) {
+        StateListDrawable fill = new StateListDrawable();
+        fill.addState(new int[]{android.R.attr.state_focused}, here(radiusDp));
+        fill.addState(new int[]{}, round(restColor, radiusDp));
+        v.setBackground(ripple(fill));
+        v.setForeground(null);
+        ColorStateList ink = new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{0xFF111317, TEXT});
+        if (v instanceof TextView) ((TextView) v).setTextColor(ink);
+        if (v instanceof android.widget.ImageView) ((android.widget.ImageView) v).setImageTintList(ink);
+        v.setFocusable(true);
+        v.setRevealOnFocusHint(false);
+        v.setOnFocusChangeListener((view, has) -> {
+            lift(view, has);
+            if (has && onFocus != null) onFocus.onFocused(view);
+        });
     }
 
     GradientDrawable ring(float radiusDp) {

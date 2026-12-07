@@ -55,6 +55,7 @@ final class Lights {
 
     private static Lights shared;
     private final SharedPreferences sp;
+    private final Context context;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "phonetv-lights");
         t.setDaemon(true);
@@ -70,6 +71,7 @@ final class Lights {
     }
 
     Lights(Context c) {
+        context = c;
         sp = c.getSharedPreferences("home", Context.MODE_PRIVATE);
         String a = sp.getString(K_ADDRESS, "");
         base = a.isEmpty() ? "" : at(a);
@@ -83,7 +85,7 @@ final class Lights {
     boolean connected() { return !sp.getString(K_USER, "").isEmpty() && !sp.getString(K_ROOM, "").isEmpty(); }
 
     /** Connected and set to do something while playing. */
-    boolean following() { return connected() && mode() != LEAVE; }
+    boolean following() { return connected() && mode() != LEAVE && Features.on(context, Features.HOME); }
 
     int mode() { return sp.getInt(K_MODE, DIM); }
 

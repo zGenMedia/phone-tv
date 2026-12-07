@@ -83,6 +83,10 @@ import java.util.concurrent.Executors;
  */
 public class HomeActivity extends Activity {
 
+    @Override
+    protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Lang.wrap(base)); }
+
+
     static final String KOFI_URL = "https://ko-fi.com/zgenmedia/tiers";
     private static final String STREMIO_PACKAGE = "com.stremio.one";
     private static final String[] NUVIO_PACKAGES = {"com.nuvio.tv", "com.nuvio.app"};
@@ -261,6 +265,10 @@ public class HomeActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (!acceptDisplay()) { finish(); return; }
+        // A device that has never run Phone TV gets the set-up guide; one that has is left as it is.
+        android.content.SharedPreferences kept = getSharedPreferences("home", MODE_PRIVATE);
+        if (!kept.contains("setupDone") && !kept.getAll().isEmpty()) SetupGuide.markDone(this);
+        Lang.apply(this);
         prefs = new Prefs(this);
         ui = new Ui(this, prefs.scale());
         images = new ImageLoader(this);
@@ -294,6 +302,7 @@ public class HomeActivity extends Activity {
         catalog.loadCached();
         render();
         if (state == null && Profiles.several(this) && Profiles.askOnStart(this)) showProfiles();
+        if (state == null && SetupGuide.wanted(this)) main.post(() -> showPage(new SetupGuide(this, true)));
         if (state == null && !openShared(getIntent()) && !prefs.sharedLinkChecked()) {
             prefs.setSharedLinkChecked();
             sharedLinkCheckDue = true;
@@ -1562,7 +1571,26 @@ public class HomeActivity extends Activity {
 
     // ===================================================================== content
 
+    /** Which tabs there are depends on which parts of Phone TV are switched on. */
+    private boolean tabShown(int t) {
+        boolean movies = Features.on(this, Features.MOVIES);
+        switch (t) {
+            case TAB_MOVIES: case TAB_SHOWS: case TAB_LIBRARY: case TAB_DISCOVER: return movies;
+            case TAB_CHANNELS: return movies || Features.on(this, Features.LIVE);
+            // Without movies and shows, For you already lists every app.
+            case TAB_APPS: return movies;
+            default: return true;
+        }
+    }
+
+    /** A part was switched on or off: the menus follow, and a part newly on fetches what it shows. */
+    void partsChanged() {
+        if (Features.on(this, Features.MOVIES) && catalog.isEmpty()) refreshContent();
+        render();
+    }
+
     void refreshContent() {
+        if (!Features.on(this, Features.MOVIES)) return; // nothing to fetch for a launcher by itself
         catalog.refresh((error, usedCacheOnly) -> {
             if (usedCacheOnly) toast(getString(R.string.offline_cached));
             renderPreservingScroll();
@@ -1842,7 +1870,16 @@ public class HomeActivity extends Activity {
             images.flush();
         });
 
-        if (tab == TAB_APPS) {
+        if (!tabShown(tab)) tab = TAB_FOR_YOU;
+        if (tab == TAB_FOR_YOU && !Features.on(this, Features.MOVIES)) {
+            // The launcher by itself: the apps kept close, what's on if there's a guide, then every app.
+            column.setPadding(0, insetTop + ui.dp(62), 0, insetBottom + ui.dp(24));
+            if (readyUpdate != null) column.addView(updateCard());
+            column.addView(rowTitle(getString(R.string.row_your_apps)));
+            column.addView(buildFavoritesRow());
+            guide.channelsRow(column);
+            buildAppsTab(column);
+        } else if (tab == TAB_APPS) {
             column.setPadding(0, insetTop + ui.dp(62), 0, insetBottom + ui.dp(24));
             buildAppsTab(column);
         } else if (tab == TAB_LIBRARY) {
@@ -1853,7 +1890,7 @@ public class HomeActivity extends Activity {
             buildDiscoverTab(column);
         } else if (tab == TAB_CHANNELS) {
             column.setPadding(0, insetTop + ui.dp(62), 0, insetBottom + ui.dp(24));
-            liveTv().build(column);
+            if (Features.on(this, Features.LIVE)) liveTv().build(column);
             if (channelGuide == null) channelGuide = new ChannelGuide(this);
             channelGuide.build(column);
         } else {
@@ -2120,7 +2157,7 @@ public class HomeActivity extends Activity {
         bar.setPadding(gutter() - ui.dp(4), insetTop + ui.dp(10), insetRight + ui.dp(land() ? 36 : 16), ui.dp(12));
         bar.setBackground(Ui.gradient(GradientDrawable.Orientation.TOP_BOTTOM, 0xCC000000, 0x00000000));
 
-        bar.addView(focusKey(roundIcon(android.R.drawable.ic_menu_search, v -> { tab = TAB_DISCOVER; render(); }), "top:search"),
+        if (tabShown(TAB_DISCOVER)) bar.addView(focusKey(roundIcon(android.R.drawable.ic_menu_search, v -> { tab = TAB_DISCOVER; render(); }), "top:search"),
                 new LinearLayout.LayoutParams(ui.dp(34), ui.dp(34)));
 
         HorizontalScrollView tabsScroller = new HorizontalScrollView(this);
@@ -2130,6 +2167,7 @@ public class HomeActivity extends Activity {
         // Tabs keep the numbers they were given as they were added; this is the order they're shown in.
         // Channels sits second: it's the tab for someone who doesn't want to choose.
         for (final int i : TAB_ORDER) {
+            if (!tabShown(i)) continue;
             final int index = i;
             boolean selected = i == tab;
             // Google TV style: tabs are plain text (current one brighter); only the tab under
@@ -2138,7 +2176,7 @@ public class HomeActivity extends Activity {
             int[][] states = {{android.R.attr.state_focused}, {android.R.attr.state_pressed}, {}};
             chip.setTextColor(new ColorStateList(states, new int[]{Ui.ON_LIGHT, Ui.ON_LIGHT, selected ? Ui.TEXT : Ui.MUTED}));
             android.graphics.drawable.StateListDrawable pill = new android.graphics.drawable.StateListDrawable();
-            pill.addState(states[0], ui.round(0xE6FFFFFF, 16));
+            pill.addState(states[0], ui.here(16));
             pill.addState(states[1], ui.round(0xE6FFFFFF, 16));
             chip.setPadding(ui.dp(13), ui.dp(6), ui.dp(13), ui.dp(6));
             chip.setBackground(pill);
@@ -2148,6 +2186,7 @@ public class HomeActivity extends Activity {
             if (selected) chip.setId(selectedChipId);
             if (heroWatchId != 0) chip.setNextFocusDownId(heroWatchId);
             chip.setOnFocusChangeListener((v, has) -> {
+                Ui.lift(v, has);
                 if (!has) return;
                 setTopBarVisible(true);
                 setHeroCollapsed(true);
@@ -2199,11 +2238,9 @@ public class HomeActivity extends Activity {
         iv.setImageResource(res);
         iv.setImageTintList(ColorStateList.valueOf(Ui.TEXT));
         iv.setPadding(ui.dp(7), ui.dp(7), ui.dp(7), ui.dp(7));
-        iv.setBackground(ui.ripple(ui.round(0x26FFFFFF, 18)));
-        iv.setFocusable(true);
-        ui.focusRing(iv, 18);
+        ui.roundButton(iv, 18, 0x26FFFFFF);
         if (heroWatchId != 0) iv.setNextFocusDownId(heroWatchId);
-        iv.setOnFocusChangeListener((v, has) -> { if (has) { setTopBarVisible(true); setHeroCollapsed(true); } });
+        iv.setOnFocusChangeListener((v, has) -> { Ui.lift(v, has); if (has) { setTopBarVisible(true); setHeroCollapsed(true); } });
         iv.setOnClickListener(onClick);
         return iv;
     }
@@ -2785,7 +2822,7 @@ public class HomeActivity extends Activity {
         search.setSingleLine(true);
         search.setTextColor(Ui.TEXT);
         search.setHintTextColor(Ui.MUTED);
-        search.setHint(R.string.apps_search_hint);
+        search.setHint(Features.on(this, Features.MOVIES) ? R.string.apps_search_hint : R.string.apps_search_only);
         ui.text(search, 14);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setPadding(ui.dp(16), 0, ui.dp(16), 0);
