@@ -497,6 +497,45 @@ final class SettingsScreen implements Overlay {
         choice(here, "audioLang", R.string.set_audio_lang, R.string.set_audio_lang_hint, langNames, audio, i -> { prefs.setAudioLanguage(langs[i]); apply(PANE); });
         choice(here, "subSize", R.string.set_sub_size, R.string.set_sub_size_hint, names(R.string.size_compact, R.string.size_standard, R.string.size_large),
                 prefs.subtitleSizeIndex(), i -> { prefs.setSubtitleSizeIndex(i); apply(PANE); });
+
+        // Favorite scenes and top 10s: whether shared ones are posted on the site, under what name, and others' lists.
+        LinearLayout tens = group(R.string.set_group_scenes);
+        toggle(tens, "scenesPost", R.string.set_scenes_post, R.string.set_scenes_post_hint, TopLists.posting(a),
+                () -> { TopLists.setPosting(a, !TopLists.posting(a)); apply(PANE); });
+        String shown = TopLists.shownName(a);
+        action(tens, "scenesName", a.getString(R.string.set_scenes_name), a.getString(R.string.set_scenes_name_hint),
+                shown.isEmpty() ? a.getString(R.string.set_scenes_name_none) : shown, () -> {
+                    final android.widget.EditText box = new android.widget.EditText(a);
+                    box.setSingleLine(true);
+                    box.setText(TopLists.shownName(a));
+                    box.setHint(R.string.scenes_post_name_hint);
+                    a.keyboardOnSelect(box);
+                    new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.set_scenes_name)
+                            .setView(a.dialogForm(box))
+                            .setPositiveButton(R.string.save, (d, w) -> { TopLists.setShownName(a, box.getText().toString()); apply(PANE); })
+                            .setNegativeButton(R.string.cancel, null)
+                            .show();
+                });
+        toggle(tens, "scenesOthers", R.string.set_scenes_others, R.string.set_scenes_others_hint, TopLists.fromOthers(a),
+                () -> { TopLists.setFromOthers(a, !TopLists.fromOthers(a)); apply(PANE); });
+
+        // The room's lights, following what plays (a Philips Hue bridge on the home network).
+        LinearLayout lights = group(R.string.set_group_lights);
+        final Lights l = Lights.of(a);
+        if (!l.connected()) {
+            action(lights, "lightsConnect", a.getString(R.string.set_lights_connect), a.getString(R.string.set_lights_connect_hint), null,
+                    () -> LightsSetup.start(a, () -> apply(PANE)));
+        } else {
+            action(lights, "lightsRoom", a.getString(R.string.set_lights_room), a.getString(R.string.set_lights_room_hint), l.roomName(),
+                    () -> LightsSetup.chooseRoom(a, () -> apply(PANE)));
+            choice(lights, "lightsMode", R.string.set_lights_mode, R.string.set_lights_mode_hint,
+                    names(R.string.lights_dim, R.string.lights_off, R.string.lights_film, R.string.lights_leave),
+                    l.mode() == Lights.LEAVE ? 3 : l.mode() - 1, i -> { l.setMode(new int[]{Lights.DIM, Lights.OFF, Lights.FILM, Lights.LEAVE}[i]); apply(PANE); });
+            toggle(lights, "lightsPause", R.string.set_lights_pause, R.string.set_lights_pause_hint, l.upOnPause(),
+                    () -> { l.setUpOnPause(!l.upOnPause()); apply(PANE); });
+            action(lights, "lightsForget", a.getString(R.string.set_lights_forget), a.getString(R.string.set_lights_forget_hint, l.bridgeAddress()), null,
+                    () -> { l.disconnect(); apply(PANE); });
+        }
     }
 
     /** Stremio add-ons: what's installed, adding one by link, and bringing over a Stremio account's list. */

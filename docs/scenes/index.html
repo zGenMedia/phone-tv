@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top 10 scenes · Phone TV</title>
+<meta name="description" content="People's favorite movie and TV moments, ten at a time, in their own order. Vote for the list you'd sign, then save your own scenes in Phone TV.">
+<meta name="theme-color" content="#0b0c10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Phone TV by zGenMedia">
+<meta property="og:title" content="Top 10 scenes · Phone TV">
+<meta property="og:description" content="People's favorite movie and TV moments, ten at a time. Vote for the best list, and make your own.">
+<meta property="og:image" content="https://zgenmedia.github.io/phone-tv/assets/og.jpg">
+<meta property="og:url" content="https://zgenmedia.com/tv/scenes/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Top 10 scenes · Phone TV">
+<meta name="twitter:description" content="People's favorite movie and TV moments, ten at a time. Vote for the best list, and make your own.">
+<meta name="twitter:image" content="https://zgenmedia.github.io/phone-tv/assets/og.jpg">
+<link rel="icon" href="https://zgenmedia.github.io/phone-tv/assets/icon.svg" type="image/svg+xml">
+<style>
+/* phonetv-scenes: the same look as "What is Phone TV?" */
+:root{--bg:#0b0c10;--bg2:#111319;--card:#161922;--line:#242836;--text:#eef0f5;--dim:#a3a9b8;--mute:#6f7688;--amber:#ffb547;--green:#5ee6a8;--pink:#ff7a90}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--text)}
+img{max-width:100%;display:block}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;z-index:5;background:rgba(11,12,16,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;height:60px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
+.brand svg{width:28px;height:28px}
+.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;border-radius:999px;padding:14px 26px;font-size:16px;border:0;cursor:pointer;font-family:inherit}
+.primary{background:var(--amber);color:#0b0c10}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.small{padding:9px 18px;font-size:14px}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-weight:700;margin:0 0 10px}
+h1{font-size:36px;line-height:1.08;letter-spacing:-.02em;margin:0 0 10px}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
+.lead{color:var(--dim);font-size:18px;margin:0}
+.mute{color:var(--mute);font-size:14px}
+section{padding:44px 0;border-top:1px solid var(--line)}
+
+/* The film's picture behind the heading, dimmed only where the words are. */
+.hero{position:relative;border-top:0;padding:0;min-height:300px;display:flex;align-items:flex-end;overflow:hidden}
+.hero .art{position:absolute;inset:0;background:#1d2331 center/cover no-repeat}
+.hero .art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,12,16,.92) 0%,rgba(11,12,16,.55) 55%,rgba(11,12,16,.15) 100%),linear-gradient(0deg,var(--bg) 0%,rgba(11,12,16,0) 45%)}
+.hero .wrap{position:relative;padding-top:80px;padding-bottom:34px;width:100%}
+.by{color:var(--dim);margin:0 0 20px}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+.vote[aria-pressed="true"]{background:var(--pink);color:#0b0c10}
+.vote .heart{font-size:18px;line-height:1}
+
+/* The ten, in their owner's order. */
+.ten{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}
+.ten li{display:grid;grid-template-columns:52px 1fr;gap:16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.ten .n{font-size:30px;font-weight:800;color:var(--amber);text-align:center;line-height:1}
+.ten li:nth-child(n+4) .n{color:var(--dim);font-size:24px}
+.ten .what{font-weight:600}
+.ten .where{color:var(--dim);font-size:15px}
+.time{display:inline-block;background:#0b0c10;border:1px solid var(--line);border-radius:7px;padding:1px 8px;font-size:13px;font-variant-numeric:tabular-nums;margin-right:6px;color:var(--text)}
+.ten .film{display:flex;gap:12px;align-items:center}
+.ten .film img{width:42px;height:62px;object-fit:cover;border-radius:6px;background:#1d2331;flex:none}
+
+/* Other people's lists: one card each. */
+.cards{display:grid;gap:14px;margin-top:20px}
+.card{display:block;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;transition:border-color .15s}
+.card:hover,.card:focus{border-color:var(--amber);outline:0}
+.card .pic{aspect-ratio:16/9;background:#1d2331 center/cover no-repeat;position:relative}
+.card .votes{position:absolute;top:10px;right:10px;background:rgba(11,12,16,.8);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+.card .body{padding:14px 16px 16px}
+.card .t{font-weight:700;margin:0}
+.card .one{color:var(--dim);font-size:14px;margin:4px 0 0}
+
+.moments{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px;counter-reset:m}
+.moments li{counter-increment:m;display:flex;gap:14px;align-items:baseline;border-bottom:1px solid var(--line);padding:10px 0}
+.moments li::before{content:counter(m);color:var(--amber);font-weight:800;width:22px}
+.moments .lists{margin-left:auto;color:var(--mute);font-size:14px;white-space:nowrap}
+
+.how{display:grid;gap:16px;margin-top:22px;counter-reset:s;list-style:none;padding:0}
+.how li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 20px 20px 66px;position:relative;color:var(--dim);font-size:16px}
+.how li::before{content:counter(s);position:absolute;left:20px;top:20px;width:30px;height:30px;border-radius:50%;background:var(--amber);color:#0b0c10;font-weight:700;display:flex;align-items:center;justify-content:center}
+.how b{color:var(--text)}
+
+.empty,.wait{color:var(--dim)}
+.wait::after{content:"";display:inline-block;width:14px;height:14px;margin-left:10px;border:2px solid var(--line);border-top-color:var(--amber);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hide{display:none!important}
+footer{border-top:1px solid var(--line);padding:24px 0 44px;color:var(--mute);font-size:14px}
+footer a{color:var(--dim)}
+@media (min-width:760px){
+  h1{font-size:50px}
+  .hero{min-height:420px}
+  .cards{grid-template-columns:repeat(3,1fr)}
+  .how{grid-template-columns:repeat(3,1fr)}
+  .how li{padding:66px 20px 20px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="/tv/scenes/" aria-label="Top 10 scenes">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="7" width="28" height="18" rx="4" fill="none" stroke="#ffb547" stroke-width="2.4"/><path d="M13 12l7 4-7 4z" fill="#ffb547"/></svg>
+      Phone TV
+    </a>
+    <a class="btn primary small" data-get href="https://zgenmedia.com/tv/about/">Get it free</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="art" id="art"></div>
+    <div class="wrap">
+      <p class="eyebrow" id="eyebrow">Top 10 scenes</p>
+      <h1 id="title">The moments people watch again</h1>
+      <p class="by" id="by">Ten favorite scenes, in the order their owner put them. Vote for the lists you'd sign.</p>
+      <div class="actions hide" id="actions">
+        <button class="btn primary vote" id="vote" aria-pressed="false"><span class="heart">♥</span> <span id="voteText">Best list</span></button>
+        <a class="btn ghost" id="open" href="#">Open in Phone TV</a>
+        <button class="btn ghost" id="share">Share</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="listPart" class="hide">
+    <div class="wrap">
+      <ol class="ten" id="ten"></ol>
+      <p class="mute" id="when"></p>
+    </div>
+  </section>
+
+  <section id="momentsPart" class="hide">
+    <div class="wrap">
+      <h2>The moments people pick most</h2>
+      <p class="mute" id="momentsHow">Added up from every list for this title: first place counts most.</p>
+      <ol class="moments" id="moments"></ol>
+    </div>
+  </section>
+
+  <section id="othersPart">
+    <div class="wrap">
+      <h2 id="othersTitle">Best-liked lists</h2>
+      <p class="wait" id="wait">Loading</p>
+      <div class="cards" id="others"></div>
+      <h2 id="newestTitle" class="hide" style="margin-top:38px">Newest</h2>
+      <div class="cards" id="newest"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Make your own</h2>
+      <p class="lead">Phone TV is a free home screen for phones, TV boxes and computers, with its own player.</p>
+      <ol class="how">
+        <li><b>Save a scene.</b> While something plays, open the controls and press Save scene. It keeps the moment, with a picture of it.</li>
+        <li><b>Put ten in order.</b> On the title's page, or in Library › Scenes for an all-time ten, pick your number one down to ten. Move them until it's right.</li>
+        <li><b>Post it.</b> Share sends it to friends and puts it here, where anyone can vote for it.</li>
+      </ol>
+      <div class="actions" style="margin-top:26px">
+        <a class="btn primary" data-get href="https://zgenmedia.com/tv/about/">See Phone TV and get it free</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Phone TV by <a href="https://zgenmedia.com">zGenMedia</a> · <a href="https://zgenmedia.github.io/phone-tv/">Phone TV site</a> · <a href="https://zgenmedia.github.io/phone-tv/privacy.html">Privacy</a> · Lists are posted by the people who made them.</div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  // Served by zgenmedia.com; if this copy is opened from GitHub Pages, it still asks zgenmedia.com.
+  var API = (location.hostname === 'zgenmedia.com' ? '' : 'https://zgenmedia.com') + '/tv/scenes/api';
+  var params = new URLSearchParams(location.search);
+  var listId = (params.get('l') || '').toLowerCase();
+  var titleId = params.get('id') || '';
+  var $ = function (id) { return document.getElementById(id); };
+
+  // A token that makes this browser one voter. Nothing else about the visitor is kept.
+  function voter() {
+    var t = '';
+    try { t = localStorage.getItem('phonetv-voter') || ''; } catch (e) {}
+    if (!/^[A-Za-z0-9]{24}$/.test(t)) {
+      var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', a = new Uint32Array(24);
+      crypto.getRandomValues(a);
+      t = Array.prototype.map.call(a, function (n) { return chars[n % chars.length]; }).join('');
+      try { localStorage.setItem('phonetv-voter', t); } catch (e) {}
+    }
+    return t;
+  }
+
+  function clock(s) {
+    var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60, two = function (n) { return (n < 10 ? '0' : '') + n; };
+    return h ? h + ':' + two(m) + ':' + two(x) : m + ':' + two(x);
+  }
+  function ep(s) { return s.s ? 'S' + s.s + ' · E' + s.e + ' ' : ''; }
+  function backdrop(id) { return 'https://images.metahub.space/background/medium/' + id + '/img'; }
+  function poster(id) { return 'https://images.metahub.space/poster/small/' + id + '/img'; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function get(q) { return fetch(API + q + '&voter=' + voter(), { credentials: 'omit' }).then(function (r) { return r.json(); }); }
+  function mixed(list) { return list.title_id === 'all'; }
+
+  function card(list) {
+    var a = el('a', 'card');
+    a.href = '/tv/scenes/?l=' + list.id;
+    var first = list.scenes[0] || {};
+    var pic = el('div', 'pic');
+    pic.style.backgroundImage = 'url("' + backdrop(mixed(list) ? first.t : list.title_id) + '")';
+    pic.appendChild(el('span', 'votes', '♥ ' + list.votes));
+    a.appendChild(pic);
+    var body = el('div', 'body');
+    body.appendChild(el('p', 't', mixed(list) ? 'All-time top 10' : list.title));
+    body.appendChild(el('p', 'one', (list.by || 'Someone') + ' · #1 ' + (mixed(list) ? first.n + ' ' : '') + ep(first) + clock(first.at) + (first.name ? ' ' + first.name : '')));
+    a.appendChild(body);
+    return a;
+  }
+
+  function cards(into, lists, skip) {
+    into.innerHTML = '';
+    lists.forEach(function (l) { if (l.id !== skip) into.appendChild(card(l)); });
+    return into.children.length;
+  }
+
+  // The link Phone TV opens: everything an older version needs to show the scenes, and the list's id for votes.
+  function appLink(list) {
+    var p = new URLSearchParams();
+    if (mixed(list)) { p.set('t', 'scenes'); p.set('l', list.id); return p; }
+    p.set('t', list.kind); p.set('id', list.title_id); p.set('n', list.title); p.set('l', list.id);
+    list.scenes.forEach(function (s) { p.append('s', (s.s ? s.s + ':' + s.e + ':' : '') + s.at + (s.name ? '~' + s.name : '')); });
+    return p;
+  }
+
+  function showList(list) {
+    document.title = (list.by ? list.by + "'s top 10" : 'Top 10') + (mixed(list) ? ' movie scenes' : ' scenes in ' + list.title) + ' · Phone TV';
+    $('art').style.backgroundImage = 'url("' + backdrop(mixed(list) ? list.scenes[0].t : list.title_id) + '")';
+    $('eyebrow').textContent = mixed(list) ? 'All-time top 10 scenes' : 'Top 10 scenes';
+    $('title').textContent = mixed(list) ? (list.by ? list.by + "'s ten" : 'Ten favorite scenes') : list.title + (list.year ? ' (' + list.year + ')' : '');
+    $('by').textContent = (mixed(list) ? 'From ten films, in the order ' : 'Ten moments, in the order ') + (list.by || 'their owner') + ' put them.';
+    var ten = $('ten');
+    ten.innerHTML = '';
+    list.scenes.forEach(function (s, i) {
+      var li = el('li');
+      li.appendChild(el('span', 'n', String(i + 1)));
+      var right = el('div');
+      if (mixed(list)) {
+        var film = el('div', 'film'), img = el('img');
+        img.src = poster(s.t); img.alt = ''; img.loading = 'lazy';
+        img.onerror = function () { this.style.visibility = 'hidden'; };
+        film.appendChild(img);
+        var words = el('div');
+        words.appendChild(el('div', 'what', s.n));
+        var where = el('div', 'where');
+        where.appendChild(el('span', 'time', ep(s) + clock(s.at)));
+        where.appendChild(document.createTextNode(s.name || ''));
+        words.appendChild(where);
+        film.appendChild(words);
+        right.appendChild(film);
+      } else {
+        var what = el('div', 'what');
+        what.appendChild(el('span', 'time', ep(s) + clock(s.at)));
+        what.appendChild(document.createTextNode(s.name || 'Scene at ' + clock(s.at)));
+        right.appendChild(what);
+      }
+      li.appendChild(right);
+      ten.appendChild(li);
+    });
+    $('when').textContent = 'Posted ' + new Date(list.made.replace(' ', 'T') + 'Z').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) + '.';
+    $('listPart').classList.remove('hide');
+    $('actions').classList.remove('hide');
+    votes(list.votes, list.voted);
+    $('vote').onclick = function () {
+      var b = $('vote');
+      b.disabled = true;
+      fetch(API + '?do=vote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit',
+        body: JSON.stringify({ l: list.id, voter: voter() }) })
+        .then(function (r) { return r.json(); })
+        .then(function (r) { if (r.ok) votes(r.votes, r.voted); })
+        .catch(function () {})
+        .then(function () { b.disabled = false; });
+    };
+    var p = appLink(list);
+    $('open').href = 'phonetv://open?' + p.toString();
+    if (/Android/i.test(navigator.userAgent)) {
+      $('open').href = 'intent://open?' + p.toString() + '#Intent;scheme=phonetv;package=com.kinglifer.tvlauncher;S.browser_fallback_url='
+        + encodeURIComponent('https://zgenmedia.com/tv/about/') + ';end';
+    }
+    $('share').onclick = function () {
+      var url = location.origin + '/tv/scenes/?l=' + list.id;
+      if (navigator.share) navigator.share({ title: document.title, url: url }).catch(function () {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { $('share').textContent = 'Link copied'; });
+    };
+  }
+
+  function votes(n, mine) {
+    $('vote').setAttribute('aria-pressed', mine ? 'true' : 'false');
+    $('voteText').textContent = (mine ? 'You picked this · ' : 'Best list · ') + n;
+  }
+
+  function showFor(id, skip) {
+    return get('?do=title&id=' + encodeURIComponent(id)).then(function (r) {
+      if (!r.ok) return;
+      var shown = cards($('others'), r.lists, skip);
+      $('othersTitle').textContent = id === 'all' ? 'More all-time lists' : (skip ? 'More lists for this title' : 'Lists for this title');
+      if (!shown) $('othersPart').classList.add('hide');
+      if (r.moments && r.moments.length) {
+        var ul = $('moments');
+        ul.innerHTML = '';
+        r.moments.forEach(function (m) {
+          var li = el('li'), what = el('span');
+          what.appendChild(el('span', 'time', ep(m) + clock(m.at)));
+          what.appendChild(document.createTextNode(m.name || ''));
+          li.appendChild(what);
+          li.appendChild(el('span', 'lists', 'in ' + m.lists + ' list' + (m.lists === 1 ? '' : 's')));
+          ul.appendChild(li);
+        });
+        $('momentsPart').classList.remove('hide');
+      }
+      return r;
+    });
+  }
+
+  function landing() {
+    return get('?do=recent').then(function (r) {
+      if (!r.ok) return;
+      var liked = cards($('others'), r.liked);
+      if (!liked) $('othersTitle').textContent = 'Newest lists';
+      var newest = cards(liked ? $('newest') : $('others'), r.newest);
+      if (liked && newest) $('newestTitle').classList.remove('hide');
+      if (!liked && !newest) $('others').appendChild(el('p', 'empty', 'No lists yet. Be the first: save ten scenes in Phone TV and share them.'));
+    });
+  }
+
+  var job;
+  if (/^[a-z0-9]{6,12}$/.test(listId)) {
+    job = get('?do=list&l=' + listId).then(function (r) {
+      if (!r.ok) { $('title').textContent = 'This list has been taken down'; $('by').textContent = 'Its owner removed it. Here are others.'; return landing(); }
+      showList(r.list);
+      return showFor(r.list.title_id, r.list.id);
+    });
+  } else if (/^tt\d{5,10}$/.test(titleId)) {
+    $('art').style.backgroundImage = 'url("' + backdrop(titleId) + '")';
+    job = showFor(titleId).then(function (r) {
+      if (r && r.lists.length) { $('title').textContent = r.lists[0].title; $('by').textContent = r.lists.length + ' list' + (r.lists.length === 1 ? '' : 's') + ', best-liked first.'; }
+    });
+  } else {
+    job = landing();
+  }
+  job.catch(function () { $('others').appendChild(el('p', 'empty', "The lists can't be reached right now. Try again in a minute.")); })
+     .then(function () { $('wait').classList.add('hide'); });
+
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    document.querySelectorAll('[data-get]').forEach(function (b) { b.href = 'https://zgenmedia.github.io/phone-tv/iphone.html'; });
+  }
+})();
+</script>
+</body>
+</html>

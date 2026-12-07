@@ -3,6 +3,42 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.33.0 — 2026-12-07
+
+### Added
+- **Share top 10, in plain sight.** A title's page now has Share top 10
+  beside Your top 10, so sharing is one press.
+- **Top 10s on the web.** The first time a top 10 is shared, Phone TV asks
+  once whether to post it on zgenmedia.com/tv/scenes as well, and under
+  what name (or none). There anyone can see it, vote for the best list,
+  and see the moments people pick most for each title. Sharing the same
+  title again updates the list instead of adding another; Change › Take it
+  off zgenmedia.com removes it. Settings › Playback › Top 10 scenes turns
+  posting on or off and changes the name.
+- **Your order.** Change › Change the order: pick a place, then move it
+  up, down or to number one, or swap in another saved scene.
+- **All-time top 10.** Library › Scenes › All-time top 10 makes a ten from
+  any films and shows, in your order, and shares and posts it like a
+  title's ten.
+- **Other people's top 10s.** A title's page shows "From others" when
+  people have posted lists for it: play their scenes, keep them, or vote
+  for the best. Library › Scenes › Top 10s from everyone shows the
+  best-liked and newest. Can be turned off in Settings.
+- **Lights.** Settings › Playback › Lights connects a Philips Hue bridge:
+  Phone TV finds it, you press its button, you pick the room. While
+  something plays the room dims (or goes off, or takes the film's own
+  color); on pause it comes up a little; at the end every light goes back
+  exactly as it was. A Lights button in the player changes them for one
+  film. A room that was already dark is left dark.
+
+### Changed
+- **Scenes from Plex.** Save scene now shows for Plex titles too. Scenes
+  are kept under the catalog's id once Phone TV has matched the title
+  (an episode under the show), so they can be shared and played anywhere;
+  until it's matched, saving says so instead of doing nothing.
+- A shared top 10's link goes to its page on the site when it was posted,
+  and still carries the scenes, so an older Phone TV opens it as before.
+
 ## 0.32.0 — 2026-12-06
 
 ### Added
