@@ -3,7 +3,7 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
-## 0.37.0 — 2026-12-08
+## 0.37.0 — 2026-12-07
 
 ### Added
 - **A base app and plug-ins.** Phone TV now comes two ways. The base app
