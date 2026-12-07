@@ -215,7 +215,8 @@ footer a{color:var(--dim)}
   function backdrop(id) { return 'https://images.metahub.space/background/medium/' + id + '/img'; }
   function poster(id) { return 'https://images.metahub.space/poster/small/' + id + '/img'; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function get(q) { return fetch(API + q + '&voter=' + voter(), { credentials: 'omit' }).then(function (r) { return r.json(); }); }
+  // Each read asks for a fresh answer: the host's own cache would otherwise show old votes, or a list already taken down.
+  function get(q) { return fetch(API + q + '&voter=' + voter() + '&_=' + Date.now(), { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.json(); }); }
   function mixed(list) { return list.title_id === 'all'; }
 
   function card(list) {
