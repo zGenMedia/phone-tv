@@ -3032,6 +3032,18 @@ public class HomeActivity extends Activity {
         if (part == PART_SCENES_INDEX) {
             // Each title with saved scenes; its page has the scenes themselves, and its top 10.
             Scenes scenes = Scenes.of(this);
+            // The all-time top 10 (ten scenes from anything, in the viewer's order) and everyone else's.
+            if (scenes.count() >= Scenes.TOP) {
+                boolean made = scenes.top(Scenes.ALL).size() == Scenes.TOP;
+                TextView allTime = chip(getString(made ? R.string.scenes_all_open : R.string.scenes_all_make), false);
+                allTime.setOnClickListener(v -> TopTen.show(this, Scenes.ALL, null, this::renderPreservingScroll));
+                focusKey(allTime, "lib:allTime");
+                bar.addView(allTime, chipSpacing(6));
+            }
+            TextView browse = chip(getString(R.string.scenes_browse), false);
+            browse.setOnClickListener(v -> TopTen.browse(this));
+            focusKey(browse, "lib:browseTops");
+            bar.addView(browse, chipSpacing(6));
             List<MediaItem> titles = scenes.titles();
             if (titles.isEmpty()) { column.addView(emptyNote(getString(R.string.library_scenes_empty))); return; }
             int[] plan = gridPlan(cardWidth(land() ? 116 : 104));
@@ -4075,51 +4087,67 @@ public class HomeActivity extends Activity {
         return sceneAt;
     }
 
-    /** Shares a title's top 10: the list in the message, and a link that opens it in Phone TV. */
+    /** Shares a title's top 10: the list in the message, and a link that opens it in Phone TV (and posts it, when that's on). */
     void shareScenes(MediaItem m, List<Scenes.Scene> scenes) {
-        sharingText = scenesMessage(m, scenes);
-        share(Share.link(m, scenes), getString(R.string.scenes_share_subject, m.title), m.poster(500));
+        TopTen.share(this, m.id, m);
+    }
+
+    /** Shares a link that goes out with a message of its own instead of "Title on Phone TV: link". */
+    void shareWithText(String link, String subject, String text, String pictureUrl) {
+        sharingText = text;
+        share(link, subject, pictureUrl);
+    }
+
+    /** Shares words with no link at all. A TV with nowhere to send them shows them. */
+    void shareText(String subject, String text) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text);
+        boolean anywhere = !tvDevice && send.resolveActivity(getPackageManager()) != null;
+        if (anywhere && startSafely(Intent.createChooser(send, getString(R.string.share_title, subject)))) return;
+        showNotice(subject, text, new String[]{getString(R.string.close)}, new Runnable[]{null});
+    }
+
+    /** After scenes were added from someone else's list: the page or tab showing them catches up. */
+    void refreshAfterScenes() {
+        if (overlay instanceof DetailsScreen) ((DetailsScreen) overlay).refreshScenes();
+        else if (overlay != null) overlay.rebuild();
+        else if (prefs.librarySection() == PART_SCENES_INDEX) renderPreservingScroll();
     }
 
     /** The message a shared top 10 goes out with: the list itself, then the link. */
     String scenesMessage(MediaItem m, List<Scenes.Scene> scenes) {
-        StringBuilder list = new StringBuilder();
-        for (int i = 0; i < scenes.size(); i++) {
-            Scenes.Scene s = scenes.get(i);
-            list.append(i + 1).append(". ").append(s.episodeLabel.isEmpty() ? "" : s.episodeLabel + "  ").append(Scenes.clock(s.atMs));
-            if (!s.name.isEmpty()) list.append("  ").append(s.name);
-            list.append('\n');
-        }
-        return getString(R.string.scenes_share_text, getString(R.string.scenes_share_subject, m.title), list.toString().trim(), Share.link(m, scenes));
+        return TopTen.message(this, scenes, false, getString(R.string.scenes_share_subject, m.title), Share.link(m, scenes));
     }
 
     /** Set just before sharing something whose message is more than "Title on Phone TV: link". Used once. */
     private String sharingText;
 
-    /** Somebody's scenes, opened from a link: each can be played from its moment, and all of them kept. */
-    void showSharedScenes(final MediaItem m, final List<Scenes.Scene> scenes) {
-        String[] lines = new String[scenes.size()];
-        for (int i = 0; i < lines.length; i++) {
-            Scenes.Scene s = scenes.get(i);
-            lines[i] = (i + 1) + ".  " + (s.episodeLabel.isEmpty() ? "" : s.episodeLabel + "  ") + Scenes.clock(s.atMs) + (s.name.isEmpty() ? "" : "  ·  " + s.name);
+    /**
+     * Somebody's scenes, opened from a link: each can be played from its moment, and all of them
+     * kept. A link to a list posted on the site opens the site's copy, which can be voted for;
+     * if the site can't be reached, the scenes the link itself carries are shown.
+     */
+    void showSharedScenes(final MediaItem m, final List<Scenes.Scene> scenes) { showSharedScenes(m, scenes, ""); }
+
+    void showSharedScenes(final MediaItem m, final List<Scenes.Scene> scenes, final String listId) {
+        if (!listId.isEmpty()) {
+            new Thread(() -> {
+                TopLists.Posted p;
+                try { p = TopLists.one(this, listId); } catch (IOException e) { p = null; }
+                final TopLists.Posted got = p;
+                main.post(() -> {
+                    if (isFinishing()) return;
+                    if (got != null) TopTen.showPosted(this, got, null);
+                    else if (!scenes.isEmpty()) showSharedScenes(m, scenes, "");
+                });
+            }, "phonetv-top10").start();
+            return;
         }
+        String[] lines = new String[scenes.size()];
+        for (int i = 0; i < lines.length; i++) lines[i] = (i + 1) + ".  " + TopTen.line(scenes.get(i), false);
         new AlertDialog.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(getString(scenes.size() == Scenes.TOP ? R.string.scenes_shared_top : R.string.scenes_shared, m.title))
                 .setItems(lines, (d, which) -> playScene(m, scenes.get(which).episodeId, scenes.get(which).atMs))
-                .setPositiveButton(R.string.scenes_keep_all, (d, w) -> {
-                    int added = 0;
-                    Scenes mine = Scenes.of(this);
-                    for (Scenes.Scene s : scenes) {
-                        Scenes.Scene copy = new Scenes.Scene();
-                        copy.titleId = m.id; copy.type = m.type; copy.title = m.title;
-                        copy.posterRef = m.posterRef == null ? "" : m.posterRef;
-                        copy.backdropRef = m.backdropRef == null ? "" : m.backdropRef;
-                        copy.episodeId = s.episodeId; copy.episodeLabel = s.episodeLabel; copy.name = s.name; copy.atMs = s.atMs;
-                        if (mine.add(copy) == copy) added++;
-                    }
-                    toast(getResources().getQuantityString(R.plurals.scenes_kept, added, added));
-                    if (overlay != null) overlay.rebuild();
-                })
+                .setPositiveButton(R.string.scenes_keep_all, (d, w) -> TopTen.keep(this, scenes, m))
                 .setNegativeButton(R.string.close, null)
                 .show();
     }
@@ -4241,10 +4269,12 @@ public class HomeActivity extends Activity {
             c.name = t.name;
             c.kind = t.kind;
             showCompany(c);
+        } else if (Share.SCENES.equals(t.type)) {
+            TopTen.open(this, t.listId);
         } else {
             MediaItem m = MediaItem.catalog(t.id, t.type, t.name, "");
             showDetails(m);
-            if (!t.scenes.isEmpty()) main.postDelayed(() -> showSharedScenes(m, t.scenes), 450);
+            if (!t.scenes.isEmpty() || !t.listId.isEmpty()) main.postDelayed(() -> showSharedScenes(m, t.scenes, t.listId), 450);
         }
     }
 

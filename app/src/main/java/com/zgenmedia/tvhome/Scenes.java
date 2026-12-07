@@ -31,6 +31,8 @@ final class Scenes {
     /** Scenes this close together, in the same thing, are the same scene saved twice. */
     static final long SAME_SCENE_MS = 5_000;
     static final int TOP = 10;
+    /** The key of the all-time top 10: ten scenes from any titles, in the viewer's order. */
+    static final String ALL = "all";
     private static final int KEPT = 2_000;
 
     static final class Scene {
@@ -61,6 +63,8 @@ final class Scenes {
     private final File file, pictures;
     private final List<Scene> all = new ArrayList<>();
     private final Map<String, List<String>> tops = new LinkedHashMap<>();
+    /** Where each top 10 was posted on the site, by the same key: so posting again updates it. */
+    private final Map<String, String> posted = new LinkedHashMap<>();
 
     /** The scenes of whoever is watching now. */
     static synchronized Scenes of(Context c) {
@@ -141,6 +145,30 @@ final class Scenes {
         return ids == null ? 0 : ids.indexOf(s.id) + 1;
     }
 
+    /** Where a scene stands in the all-time top 10, from 1; 0 when it isn't in it. */
+    synchronized int allTimeRank(Scene s) {
+        List<String> ids = tops.get(ALL);
+        return ids == null ? 0 : ids.indexOf(s.id) + 1;
+    }
+
+    /** Every scene, newest first: what the all-time top 10 is picked from. */
+    synchronized List<Scene> everything() {
+        List<Scene> out = new ArrayList<>(all);
+        Collections.sort(out, (a, b) -> Long.compare(b.made, a.made));
+        return out;
+    }
+
+    /** The site's id for this top 10 once it has been posted; empty before. */
+    synchronized String posted(String key) {
+        String id = posted.get(key);
+        return id == null ? "" : id;
+    }
+
+    synchronized void setPosted(String key, String listId) {
+        if (listId == null || listId.isEmpty()) posted.remove(key); else posted.put(key, listId);
+        save();
+    }
+
     private static int inWatchingOrder(Scene a, Scene b) {
         int[] x = CatalogRepository.numbered(a.episodeId), y = CatalogRepository.numbered(b.episodeId);
         if (x != null && y != null && (x[0] != y[0] || x[1] != y[1])) return x[0] != y[0] ? Integer.compare(x[0], y[0]) : Integer.compare(x[1], y[1]);
@@ -187,21 +215,44 @@ final class Scenes {
         Scene s = get(id);
         if (s == null) return;
         all.remove(s);
-        List<String> ids = tops.get(s.titleId);
-        if (ids != null && ids.remove(id) && ids.isEmpty()) tops.remove(s.titleId);
+        for (String key : new String[]{s.titleId, ALL}) {
+            List<String> ids = tops.get(key);
+            if (ids != null && ids.remove(id) && ids.isEmpty()) tops.remove(key);
+        }
         //noinspection ResultOfMethodCallIgnored
         picture(id).delete();
         save();
     }
 
-    /** Sets a title's top 10: exactly ten of its scenes, best first. Anything else clears it. */
-    synchronized void setTop(String titleId, List<String> ids) {
+    /**
+     * Sets a top 10: exactly ten scenes, best first. For a title they must be its own scenes;
+     * for {@link #ALL} they can come from anything. Anything else clears it.
+     */
+    synchronized void setTop(String key, List<String> ids) {
         List<String> kept = new ArrayList<>();
         for (String id : ids) {
             Scene s = get(id);
-            if (s != null && s.titleId.equals(titleId) && !kept.contains(id)) kept.add(id);
+            if (s != null && (ALL.equals(key) || s.titleId.equals(key)) && !kept.contains(id)) kept.add(id);
         }
-        if (kept.size() == TOP) tops.put(titleId, kept); else tops.remove(titleId);
+        if (kept.size() == TOP) tops.put(key, kept); else tops.remove(key);
+        save();
+    }
+
+    /** Moves one place of a top 10 to another; the ones between shift by one. */
+    synchronized void move(String key, int from, int to) {
+        List<String> ids = tops.get(key);
+        if (ids == null || from < 0 || to < 0 || from >= ids.size() || to >= ids.size() || from == to) return;
+        ids.add(to, ids.remove(from));
+        save();
+    }
+
+    /** Puts another scene in one place of a top 10, in place of the one there. */
+    synchronized void replace(String key, int place, String id) {
+        List<String> ids = tops.get(key);
+        Scene s = get(id);
+        if (ids == null || s == null || place < 0 || place >= ids.size() || ids.contains(id)) return;
+        if (!ALL.equals(key) && !s.titleId.equals(key)) return;
+        ids.set(place, id);
         save();
     }
 
@@ -265,14 +316,19 @@ final class Scenes {
             all.add(s);
         }
         JSONObject top = o.optJSONObject("top");
-        if (top == null) return;
-        for (java.util.Iterator<String> it = top.keys(); it.hasNext(); ) {
+        for (java.util.Iterator<String> it = top == null ? null : top.keys(); it != null && it.hasNext(); ) {
             String title = it.next();
             if (!ours && tops.containsKey(title)) continue;
             JSONArray ids = top.optJSONArray(title);
             List<String> kept = new ArrayList<>();
             for (int i = 0; ids != null && i < ids.length(); i++) if (get(ids.optString(i)) != null) kept.add(ids.optString(i));
             if (kept.size() == TOP) tops.put(title, kept);
+        }
+        // A list posted from here belongs to this device: another device's posts stay its own.
+        JSONObject was = ours ? o.optJSONObject("posted") : null;
+        for (java.util.Iterator<String> it = was == null ? null : was.keys(); it != null && it.hasNext(); ) {
+            String key = it.next(), id = was.optString(key);
+            if (id.matches("[a-z0-9]{6,12}")) posted.put(key, id);
         }
     }
 
@@ -285,7 +341,7 @@ final class Scenes {
         }
         JSONObject top = new JSONObject();
         for (Map.Entry<String, List<String>> e : tops.entrySet()) top.put(e.getKey(), new JSONArray(e.getValue()));
-        return new JSONObject().put("scenes", list).put("top", top).toString();
+        return new JSONObject().put("scenes", list).put("top", top).put("posted", new JSONObject(posted)).toString();
     }
 
     private void save() {

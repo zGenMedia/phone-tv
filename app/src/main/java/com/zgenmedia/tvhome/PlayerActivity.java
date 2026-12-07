@@ -251,11 +251,13 @@ public final class PlayerActivity extends Activity {
         playButton.setGravity(Gravity.CENTER);
         button(buttons, "−10", () -> seekBy(-SEEK_MS));
         button(buttons, "+30", () -> seekBy(3 * SEEK_MS));
-        if (sceneTitle() != null) {
+        // Plex titles are matched to the catalog once playing; until then a save says so.
+        if (sceneTitle() != null || plex != null) {
             button(buttons, getString(R.string.player_save_scene), this::saveScene);
             scenesButton = option(buttons, R.string.player_scenes, this::pickScene);
         }
 
+        if (Lights.of(this).connected()) option(buttons, R.string.player_lights, this::pickLights);
         gap(buttons);
         audioButton = option(buttons, R.string.player_audio, () -> pickTrack(C.TRACK_TYPE_AUDIO));
         subtitleButton = option(buttons, R.string.player_subtitles, () -> pickTrack(C.TRACK_TYPE_TEXT));
@@ -343,6 +345,7 @@ public final class PlayerActivity extends Activity {
         boolean known = id != null && id.startsWith("tt");
         if (!backdrop.isEmpty()) art.backdropRef = backdrop; else if (!known) art.backdropRef = null;
         if (!logo.isEmpty()) art.logoRef = logo; else if (!known) art.logoRef = null;
+        lightsArt = art.backdropRef == null && !known ? null : art.backdrop(640);
 
         cover = new FrameLayout(this);
         cover.setBackgroundColor(Color.BLACK);
@@ -387,6 +390,10 @@ public final class PlayerActivity extends Activity {
 
     /** The catalog's number for what is playing; the title's own id, except for Plex, where it is worked out. */
     private String knownId, knownEpisode;
+    /** The picture the lights take the film's color from, when they're set to. */
+    private String lightsArt;
+    /** A Plex title's name as the catalog knows it (an episode's show, rather than the episode). */
+    private String knownTitle;
     private String plexNextKey;
 
     /**
@@ -397,6 +404,7 @@ public final class PlayerActivity extends Activity {
     private void loadExtras(String catalogId, String catalogEpisode) {
         knownId = catalogId;
         knownEpisode = catalogEpisode;
+        main.post(this::refreshOptions); // a Plex title now known: its saved scenes can be counted
         WatchExtras.load(this, prefs, catalogId, type, catalogEpisode, main, extras -> {
             if (isFinishing()) return;
             if (nextEpisode == null && extras.nextId != null) offerNext(extras.nextId, extras.nextLabel, extras.nextTitle);
@@ -438,6 +446,7 @@ public final class PlayerActivity extends Activity {
                 if (next != null) { plexNextKey = next.ratingKey; offerNext(next.ratingKey, next.label, next.title); }
                 if (!found.startsWith("tt")) return;
                 addMoreLikeThis();
+                knownTitle = who.title;
                 loadExtras(found, who.episode && who.season > 0 && who.number > 0 ? found + ":" + who.season + ":" + who.number : null);
             });
         }, "phonetv-plex-who").start();
@@ -500,7 +509,7 @@ public final class PlayerActivity extends Activity {
         setOption(subtitleButton, chosenTrack(C.TRACK_TYPE_TEXT));
         setOption(timingButton, timingName(subtitleShift()));
         if (scenesButton != null) {
-            int saved = Scenes.of(this).forPlaying(sceneTitle(), episodeId).size();
+            int saved = sceneTitle() == null ? 0 : Scenes.of(this).forPlaying(sceneTitle(), sceneEpisode()).size();
             setOption(scenesButton, String.valueOf(saved));
             scenesButton.setVisibility(saved > 0 ? View.VISIBLE : View.GONE);
         }
@@ -878,6 +887,8 @@ public final class PlayerActivity extends Activity {
             }
             @Override public void onIsPlayingChanged(boolean playing) {
                 playButton.setText(playing ? "❚❚" : "▶");
+                if (playing) Lights.of(PlayerActivity.this).playing(lightsArt);
+                else if (player != null && player.getPlaybackState() != Player.STATE_ENDED && !isFinishing()) Lights.of(PlayerActivity.this).paused();
                 if (!playing) { saveProgress(); showBar(); } else keepBar();
             }
             @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) {
@@ -1271,6 +1282,17 @@ public final class PlayerActivity extends Activity {
         return super.dispatchTouchEvent(e);
     }
 
+    // ================================================================== lights
+
+    /** Changes the room's lights now, for this time only; Settings says what they do by default. */
+    private void pickLights() {
+        final int[] modes = {Lights.DIM, Lights.OFF, Lights.FILM, Lights.LEAVE};
+        String[] names = {getString(R.string.lights_dim), getString(R.string.lights_off), getString(R.string.lights_film), getString(R.string.lights_up)};
+        new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(getString(R.string.player_lights_title, Lights.of(this).roomName()))
+                .setItems(names, (d, which) -> Lights.of(this).now(modes[which], lightsArt))
+                .show();
+    }
+
     // ================================================================== scenes
 
     /** The id scenes are kept under: the title's catalog id, or null where there is none to keep them by. */
@@ -1279,14 +1301,28 @@ public final class PlayerActivity extends Activity {
         return known != null && known.startsWith("tt") ? known : null;
     }
 
+    /**
+     * The episode scenes are kept under. A Plex episode has the server's own key, so the
+     * catalog's episode, worked out once playing, is used instead.
+     */
+    private String sceneEpisode() {
+        if (plex == null) return nz(episodeId);
+        return knownEpisode == null ? "" : knownEpisode;
+    }
+
     /** Keeps the moment on screen as a favorite scene, with a picture of it where the device allows. */
     private void saveScene() {
-        if (player == null || sceneTitle() == null) return;
+        if (player == null) return;
+        if (sceneTitle() == null) {
+            // Plex, not matched (yet) to a catalog title: scenes are kept by the catalog's id, so they can be shared and played anywhere.
+            android.widget.Toast.makeText(this, R.string.player_scene_unknown, android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
         Scenes.Scene s = new Scenes.Scene();
         s.titleId = sceneTitle();
-        s.type = nz(type).isEmpty() ? "movie" : type;
-        s.title = nz(title);
-        s.episodeId = nz(episodeId);
+        s.episodeId = sceneEpisode();
+        s.type = !s.episodeId.isEmpty() ? "series" : nz(type).isEmpty() ? "movie" : type;
+        s.title = knownTitle != null && !knownTitle.isEmpty() ? knownTitle : nz(title);
         s.episodeLabel = s.episodeId.isEmpty() ? "" : Library.episodeLabel(s.episodeId);
         s.posterRef = nz(getIntent().getStringExtra(X_POSTER));
         s.backdropRef = nz(getIntent().getStringExtra(X_BACKDROP));
@@ -1331,7 +1367,8 @@ public final class PlayerActivity extends Activity {
 
     /** The saved scenes of what is playing; picking one goes there. */
     private void pickScene() {
-        final java.util.List<Scenes.Scene> here = Scenes.of(this).forPlaying(sceneTitle(), episodeId);
+        if (sceneTitle() == null) return;
+        final java.util.List<Scenes.Scene> here = Scenes.of(this).forPlaying(sceneTitle(), sceneEpisode());
         if (here.isEmpty()) return;
         String[] names = new String[here.size()];
         for (int i = 0; i < names.length; i++) {
@@ -1477,6 +1514,7 @@ public final class PlayerActivity extends Activity {
     protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
         if (player != null) { player.release(); player = null; }
+        Lights.of(this).stopped();
         if (cards != null) cards.release();
         if (coverImages != null) coverImages.shutdown();
         TorrentEngine.release(); // a torrent is only kept while it plays

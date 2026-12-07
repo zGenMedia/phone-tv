@@ -504,29 +504,30 @@ final class DetailsScreen implements Overlay {
         scenesBox.removeAllViews();
         final Scenes store = Scenes.of(a);
         final List<Scenes.Scene> saved = store.forTitle(item.id);
-        if (saved.isEmpty()) return;
+        lookForOthers();
+        if (saved.isEmpty()) {
+            // None of the viewer's own, but other people have posted theirs: a way to see them.
+            if (others != null && !others.isEmpty()) {
+                LinearLayout head = sceneHead(a.getString(R.string.scenes_others_heading));
+                headPill(head, othersLabel(), this::showOthers);
+                scenesBox.addView(head);
+            }
+            return;
+        }
         final List<Scenes.Scene> top = store.top(item.id);
 
-        LinearLayout head = new LinearLayout(a);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(a.gutter(), ui.dp(12), ui.dp(20), 0);
-        head.addView(ui.label(a.getString(R.string.scenes_heading, saved.size()), 15, Ui.TEXT, Ui.MEDIUM));
-        TextView act;
-        if (!top.isEmpty()) {
-            act = pill(a.getString(R.string.scenes_top_open), () -> showTop());
+        LinearLayout head = sceneHead(a.getString(R.string.scenes_heading, saved.size()));
+        if (top.size() == Scenes.TOP) {
+            headPill(head, a.getString(R.string.scenes_top_open), this::showTop);
+            headPill(head, a.getString(R.string.scenes_top_share_long), () -> TopTen.share(a, item.id, item));
         } else if (saved.size() >= Scenes.TOP) {
-            act = pill(a.getString(R.string.scenes_top_make), () -> pickTop(new ArrayList<>()));
+            headPill(head, a.getString(R.string.scenes_top_make), () -> pickTop(new ArrayList<>()));
         } else {
-            act = null;
             TextView more = ui.label(a.getString(R.string.scenes_top_needs, Scenes.TOP - saved.size()), 12, Ui.MUTED, null);
             more.setPadding(ui.dp(12), 0, 0, 0);
             head.addView(more);
         }
-        if (act != null) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.leftMargin = ui.dp(14);
-            head.addView(act, lp);
-        }
+        if (others != null && !others.isEmpty()) headPill(head, othersLabel(), this::showOthers);
         scenesBox.addView(head);
 
         HorizontalScrollView shelf = new HorizontalScrollView(a);
@@ -586,6 +587,51 @@ final class DetailsScreen implements Overlay {
         }
     }
 
+    private LinearLayout sceneHead(String title) {
+        LinearLayout head = new LinearLayout(a);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(a.gutter(), ui.dp(12), ui.dp(20), 0);
+        head.addView(ui.label(title, 15, Ui.TEXT, Ui.MEDIUM));
+        return head;
+    }
+
+    private void headPill(LinearLayout head, String text, Runnable run) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = ui.dp(head.getChildCount() == 1 ? 14 : 8);
+        head.addView(pill(text, run), lp);
+    }
+
+    // ------------------------------------------------------------ other people's top 10s
+
+    /** Other people's posted lists for this title, once looked up; null until then. */
+    private List<TopLists.Posted> others;
+    private boolean lookedForOthers;
+
+    /** Asks the site once per page, in the background, and adds the way in when there are some. */
+    private void lookForOthers() {
+        if (lookedForOthers || !item.id.matches("tt\\d{5,10}") || !TopLists.fromOthers(a)) return;
+        lookedForOthers = true;
+        final String id = item.id;
+        Thread t = new Thread(() -> {
+            List<TopLists.Posted> found;
+            try { found = TopLists.forTitle(a, id); } catch (java.io.IOException offline) { found = null; }
+            final List<TopLists.Posted> got = found;
+            a.main.post(() -> {
+                if (got == null || got.isEmpty() || scenesBox == null || a.isFinishing()) return;
+                others = got;
+                fillScenes();
+            });
+        }, "phonetv-top10");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private String othersLabel() { return a.getString(R.string.scenes_others, others.size()); }
+
+    private void showOthers() {
+        TopTen.choose(a, a.getString(R.string.scenes_others_title, item.title), others, false, null);
+    }
+
     private TextView pill(String text, Runnable run) {
         TextView p = ui.pill(text, 0x26FFFFFF, Ui.TEXT);
         p.setOnClickListener(v -> run.run());
@@ -637,50 +683,12 @@ final class DetailsScreen implements Overlay {
                 new Runnable[]{() -> { Scenes.of(a).remove(s.id); fillScenes(); }, null});
     }
 
-    /**
-     * Making the top 10: the viewer picks their number one, then two, and so on down to ten,
-     * from the scenes not yet placed. Each pick can be taken back; the list is only kept once
-     * all ten are placed.
-     */
-    private void pickTop(final List<String> placed) {
-        final List<Scenes.Scene> saved = Scenes.of(a).forTitle(item.id);
-        if (placed.size() == Scenes.TOP) {
-            Scenes.of(a).setTop(item.id, placed);
-            fillScenes();
-            showTop();
-            return;
-        }
-        final List<Scenes.Scene> left = new ArrayList<>();
-        for (Scenes.Scene s : saved) if (!placed.contains(s.id)) left.add(s);
-        String[] names = new String[left.size()];
-        for (int i = 0; i < names.length; i++) names[i] = line(left.get(i));
-        android.app.AlertDialog.Builder box = new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog)
-                .setTitle(a.getString(R.string.scenes_top_pick, placed.size() + 1))
-                .setItems(names, (d, which) -> { List<String> next = new ArrayList<>(placed); next.add(left.get(which).id); pickTop(next); })
-                .setNegativeButton(R.string.cancel, null);
-        if (!placed.isEmpty()) box.setNeutralButton(R.string.scenes_top_undo, (d, w) -> pickTop(new ArrayList<>(placed.subList(0, placed.size() - 1))));
-        box.show();
-    }
+    /** Making the top 10: number one, then two, down to ten. */
+    private void pickTop(final List<String> placed) { TopTen.pick(a, item.id, item, placed, this::fillScenes); }
 
-    /** The top 10 as a list: play any of them, share it, or put it together again. */
-    private void showTop() {
-        final List<Scenes.Scene> top = Scenes.of(a).top(item.id);
-        if (top.isEmpty()) return;
-        String[] lines = new String[top.size()];
-        for (int i = 0; i < lines.length; i++) lines[i] = (i + 1) + ".  " + line(top.get(i));
-        new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog)
-                .setTitle(a.getString(R.string.scenes_top_title, item.title))
-                .setItems(lines, (d, which) -> a.playScene(item, top.get(which).episodeId, top.get(which).atMs))
-                .setPositiveButton(R.string.scenes_top_share, (d, w) -> a.shareScenes(item, top))
-                .setNeutralButton(R.string.scenes_top_change, (d, w) -> pickTop(new ArrayList<>()))
-                .setNegativeButton(R.string.close, null)
-                .show();
-    }
+    /** The top 10 as a list: play any of them, share it, or change it. */
+    private void showTop() { TopTen.show(a, item.id, item, this::fillScenes); }
 
-    private String line(Scenes.Scene s) {
-        String where = s.episodeLabel.isEmpty() ? Scenes.clock(s.atMs) : s.episodeLabel + "  " + Scenes.clock(s.atMs);
-        return s.name.isEmpty() ? where : where + "  ·  " + s.name;
-    }
 
     private View moreSection;
 

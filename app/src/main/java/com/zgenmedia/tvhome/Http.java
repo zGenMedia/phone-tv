@@ -49,6 +49,11 @@ final class Http {
         return request("POST", url, headers, timeoutMs, 0, json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
+    /** PUT with a JSON body: how some devices on the home network (a lighting bridge) are told what to do. */
+    static byte[] put(String url, Map<String, String> headers, String json, int timeoutMs) throws IOException {
+        return request("PUT", url, headers, timeoutMs, 0, json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     private static byte[] request(String method, String url, Map<String, String> headers,
                                   int timeoutMs, int redirects) throws IOException {
         return request(method, url, headers, timeoutMs, redirects, null);
@@ -65,7 +70,7 @@ final class Http {
             c.setUseCaches(true);
             c.setRequestProperty("User-Agent", USER_AGENT);
             for (Map.Entry<String, String> h : headers.entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
-            if ("POST".equals(method)) {
+            if ("POST".equals(method) || "PUT".equals(method)) {
                 c.setDoOutput(true);
                 if (body == null) c.setFixedLengthStreamingMode(0);
                 else {

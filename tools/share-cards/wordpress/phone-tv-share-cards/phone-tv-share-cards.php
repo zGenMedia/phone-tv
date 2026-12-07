@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Phone TV Share Cards
  * Description: Gives every Phone TV share link its own preview card (title, picture, a line about it) on Facebook, X and messaging apps. Serves the share page at /tv/.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Author: zGenMedia
  * License: GPL-3.0-or-later
  *
@@ -21,6 +21,15 @@
  * address to /tv/notify; the address and the date go into one small table, and
  * Tools › Phone TV iPhone list shows how many people are waiting.
  *
+ * And it keeps people's top 10 scenes: ten moments from one film, or an all-time ten taken
+ * from any films, in the order their owner put them. Phone TV posts a list to /tv/scenes/api
+ * when its owner chooses to publish it; /tv/scenes/ shows the lists, lets anyone vote for the ones
+ * they like, and adds up which moments in a film people pick most. A list carries a film's
+ * public id, ten times, short names for them and the name its owner chose to show. The
+ * device that posted it holds a key to change or remove it; only a scrambled form of that
+ * key is kept. Votes keep a scrambled form of the voter, so one person counts once.
+ * Tools › Phone TV top 10s shows the latest lists and can hide one.
+ *
  * Nothing else on the site is touched. Nothing is stored about who shares or opens a link.
  */
 
@@ -31,6 +40,7 @@ if (!defined('ABSPATH')) {
 const PHONETV_SHARE_PATH  = 'tv';
 const PHONETV_SHARE_PAGE  = 'https://zgenmedia.github.io/phone-tv/s/index.html';
 const PHONETV_ABOUT_PAGE  = 'https://zgenmedia.github.io/phone-tv/intro/index.html';
+const PHONETV_SCENES_PAGE = 'https://zgenmedia.github.io/phone-tv/scenes/index.html';
 const PHONETV_SHARE_IMAGE = 'https://zgenmedia.github.io/phone-tv/assets/og.jpg';
 const PHONETV_LIST_GOAL   = 1000; // how many people asking makes the iPhone version worth building
 
@@ -53,6 +63,12 @@ function phonetv_share_maybe_serve() {
     }
     if ($path === PHONETV_SHARE_PATH . '/about') {
         phonetv_about_serve();
+    }
+    if ($path === PHONETV_SHARE_PATH . '/scenes/api') {
+        phonetv_scenes_api();
+    }
+    if ($path === PHONETV_SHARE_PATH . '/scenes') {
+        phonetv_scenes_serve();
     }
     if ($path !== PHONETV_SHARE_PATH) {
         return;
@@ -375,5 +391,410 @@ function phonetv_list_csv() {
         fputcsv($out, $row);
     }
     fclose($out);
+    exit;
+}
+
+
+/* ---------------------------------------------------------------------------------------
+ * Top 10 scenes
+ * ------------------------------------------------------------------------------------- */
+
+const PHONETV_SCENES_PER_LIST = 10;
+
+function phonetv_scenes_tables() {
+    global $wpdb;
+    return array($wpdb->prefix . 'phonetv_lists', $wpdb->prefix . 'phonetv_votes');
+}
+
+/** Makes the two tables the first time they are needed. */
+function phonetv_scenes_ready() {
+    if (get_option('phonetv_scenes_db') === '1') {
+        return;
+    }
+    global $wpdb;
+    list($lists, $votes) = phonetv_scenes_tables();
+    require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+    $charset = $wpdb->get_charset_collate();
+    dbDelta("CREATE TABLE $lists (
+        id varchar(12) NOT NULL,
+        title_id varchar(16) NOT NULL,
+        kind varchar(8) NOT NULL,
+        title varchar(160) NOT NULL,
+        year varchar(12) NOT NULL DEFAULT '',
+        scenes text NOT NULL,
+        by_name varchar(40) NOT NULL DEFAULT '',
+        owner char(64) NOT NULL,
+        votes int(11) NOT NULL DEFAULT 0,
+        hidden tinyint(1) NOT NULL DEFAULT 0,
+        made datetime NOT NULL,
+        changed datetime NOT NULL,
+        PRIMARY KEY  (id),
+        UNIQUE KEY owner_title (owner,title_id),
+        KEY title_id (title_id),
+        KEY votes (votes)
+    ) $charset;");
+    dbDelta("CREATE TABLE $votes (
+        list_id varchar(12) NOT NULL,
+        voter char(64) NOT NULL,
+        made datetime NOT NULL,
+        PRIMARY KEY  (list_id,voter)
+    ) $charset;");
+    update_option('phonetv_scenes_db', '1', false);
+}
+
+/** A key, an address or a browser's token, scrambled with this site's secret so it can be compared but not read back. */
+function phonetv_scramble($what) {
+    return hash('sha256', wp_salt('auth') . '|' . $what);
+}
+
+function phonetv_client_ip() {
+    return isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+}
+
+/** Counts a try against an hourly allowance for one address. False once it is used up. */
+function phonetv_allowance($what, $per_hour) {
+    $key   = 'phonetv_' . $what . '_' . md5(wp_salt() . phonetv_client_ip());
+    $tries = (int) get_transient($key);
+    if ($tries >= $per_hour) {
+        return false;
+    }
+    set_transient($key, $tries + 1, HOUR_IN_SECONDS);
+    return true;
+}
+
+function phonetv_clip($text, $length) {
+    $text = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $text)));
+    return function_exists('mb_substr') ? mb_substr($text, 0, $length) : substr($text, 0, $length);
+}
+
+/** The page: one list, a film's lists, or the newest and best-liked. The card is filled for a list. */
+function phonetv_scenes_serve() {
+    $page = phonetv_fetch_page(PHONETV_SCENES_PAGE, 'phonetv_scenes_page', 'phonetv-scenes');
+    if ($page === '') {
+        wp_redirect('https://zgenmedia.github.io/phone-tv/', 302);
+        exit;
+    }
+    $get = wp_unslash($_GET); // phpcs:ignore -- read-only, validated below
+    $list = isset($get['l']) ? phonetv_scenes_get((string) $get['l']) : null;
+    if ($list) {
+        $who   = $list['by'] !== '' ? $list['by'] . "'s" : 'A';
+        $first = $list['scenes'][0];
+        $mixed = $list['title_id'] === 'all';
+        $card  = array(
+            'title'       => $who . ($mixed ? ' top 10 movie scenes' : ' top 10 scenes in ' . $list['title']) . ' · on Phone TV',
+            'description' => 'Number one: ' . ($mixed ? $first['n'] . ', ' : '') . phonetv_scene_line($first) . '. See all ten, vote for the best list, and make your own.',
+            'image'       => 'https://images.metahub.space/background/medium/' . ($mixed ? $first['t'] : $list['title_id']) . '/img',
+        );
+        $here = home_url('/' . PHONETV_SHARE_PATH . '/scenes/') . '?l=' . rawurlencode($list['id']);
+        $page = phonetv_share_fill($page, $card, $here);
+    }
+    if (!defined('DONOTCACHEPAGE')) {
+        define('DONOTCACHEPAGE', true);
+    }
+    status_header(200);
+    nocache_headers();
+    header('Content-Type: text/html; charset=utf-8');
+    echo $page; // phpcs:ignore -- our own page, every inserted value escaped
+    exit;
+}
+
+function phonetv_scene_line($scene) {
+    $at  = (int) $scene['at'];
+    $clk = $at >= 3600 ? sprintf('%d:%02d:%02d', $at / 3600, $at / 60 % 60, $at % 60) : sprintf('%d:%02d', $at / 60, $at % 60);
+    $ep  = !empty($scene['s']) ? sprintf('S%d · E%d ', $scene['s'], $scene['e']) : '';
+    return $ep . $clk . ($scene['name'] !== '' ? ' ' . $scene['name'] : '');
+}
+
+/** One list as the page and the app read it; null for none, or one that has been hidden. */
+function phonetv_scenes_get($id) {
+    if (!preg_match('/^[a-z0-9]{6,12}$/', $id)) {
+        return null;
+    }
+    global $wpdb;
+    phonetv_scenes_ready();
+    list($lists) = phonetv_scenes_tables();
+    $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM $lists WHERE id = %s AND hidden = 0", $id), ARRAY_A); // phpcs:ignore -- table name is ours
+    return $row ? phonetv_scenes_shape($row) : null;
+}
+
+function phonetv_scenes_shape($row) {
+    $scenes = json_decode($row['scenes'], true);
+    return array(
+        'id'       => $row['id'],
+        'kind'     => $row['kind'],
+        'title_id' => $row['title_id'],
+        'title'    => $row['title'],
+        'year'     => $row['year'],
+        'by'       => $row['by_name'],
+        'votes'    => (int) $row['votes'],
+        'made'     => $row['made'],
+        'scenes'   => is_array($scenes) ? $scenes : array(),
+    );
+}
+
+/**
+ * /tv/scenes/api?do=…
+ *   publish (POST, from Phone TV): a top 10, or a new version of the one this device posted for that film
+ *   remove  (POST): the device that posted a list takes it down
+ *   vote    (POST): one vote per person per list; voting again takes it back
+ *   list, title, recent (GET): what the page and the app show
+ */
+function phonetv_scenes_api() {
+    $origin = isset($_SERVER['HTTP_ORIGIN']) ? (string) $_SERVER['HTTP_ORIGIN'] : '';
+    if (in_array($origin, phonetv_list_origins(), true)) {
+        header('Access-Control-Allow-Origin: ' . $origin);
+        header('Vary: Origin');
+    }
+    nocache_headers();
+    $method = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : 'GET';
+    if ($method === 'OPTIONS') {
+        header('Access-Control-Allow-Methods: GET, POST');
+        header('Access-Control-Allow-Headers: Content-Type');
+        status_header(204);
+        exit;
+    }
+    $get  = wp_unslash($_GET); // phpcs:ignore -- validated per action
+    $do   = isset($get['do']) ? (string) $get['do'] : '';
+    $body = array();
+    if ($method === 'POST') {
+        $raw  = file_get_contents('php://input');
+        $body = json_decode(is_string($raw) ? $raw : '', true);
+        if (!is_array($body)) {
+            $body = wp_unslash($_POST); // phpcs:ignore -- a form post from the page, validated below
+        }
+    }
+    phonetv_scenes_ready();
+    switch ($do) {
+        case 'publish': $method === 'POST' ? phonetv_scenes_publish($body) : wp_send_json(array('ok' => false, 'why' => 'post'), 405); break;
+        case 'remove':  $method === 'POST' ? phonetv_scenes_remove($body) : wp_send_json(array('ok' => false, 'why' => 'post'), 405); break;
+        case 'vote':    $method === 'POST' ? phonetv_scenes_vote($body) : wp_send_json(array('ok' => false, 'why' => 'post'), 405); break;
+        case 'list':    phonetv_scenes_one($get); break;
+        case 'title':   phonetv_scenes_for_title($get); break;
+        case 'recent':  phonetv_scenes_recent(); break;
+        default:        wp_send_json(array('ok' => false, 'why' => 'do'), 400);
+    }
+    exit;
+}
+
+function phonetv_scenes_publish($in) {
+    $kind  = isset($in['t']) ? (string) $in['t'] : '';
+    $id    = isset($in['id']) ? (string) $in['id'] : '';
+    $owner = isset($in['owner']) ? (string) $in['owner'] : '';
+    $given = isset($in['scenes']) && is_array($in['scenes']) ? $in['scenes'] : array();
+    // One film's ten ("movie"/"series" and its id), or an all-time ten from any films ("mixed", id "all").
+    $mixed = $kind === 'mixed' && $id === 'all';
+    if ((!$mixed && (($kind !== 'movie' && $kind !== 'series') || !preg_match('/^tt\d{5,10}$/', $id)))
+        || !preg_match('/^[a-f0-9]{32,64}$/', $owner) || count($given) !== PHONETV_SCENES_PER_LIST) {
+        wp_send_json(array('ok' => false, 'why' => 'list'), 400);
+    }
+    $scenes = array();
+    foreach ($given as $one) {
+        if (!is_array($one)) {
+            wp_send_json(array('ok' => false, 'why' => 'list'), 400);
+        }
+        $at = isset($one['at']) ? (int) $one['at'] : -1;
+        $se = isset($one['s']) ? (int) $one['s'] : 0;
+        $ep = isset($one['e']) ? (int) $one['e'] : 0;
+        if ($at < 0 || $at > 36000 || $se < 0 || $se > 999 || $ep < 0 || $ep > 9999) {
+            wp_send_json(array('ok' => false, 'why' => 'list'), 400);
+        }
+        $scene = array('at' => $at, 's' => $se, 'e' => $ep, 'name' => phonetv_clip(isset($one['name']) ? $one['name'] : '', 60));
+        if ($mixed) {
+            $film = isset($one['t']) ? (string) $one['t'] : '';
+            if (!preg_match('/^tt\d{5,10}$/', $film)) {
+                wp_send_json(array('ok' => false, 'why' => 'list'), 400);
+            }
+            $scene['t'] = $film;
+            $scene['n'] = phonetv_clip(isset($one['n']) ? $one['n'] : '', 160);
+            $scene['k'] = isset($one['k']) && $one['k'] === 'series' ? 'series' : 'movie';
+        }
+        $scenes[] = $scene;
+    }
+    if (!phonetv_allowance('publish', 20)) {
+        wp_send_json(array('ok' => false, 'why' => 'slow'), 429);
+    }
+    global $wpdb;
+    list($lists) = phonetv_scenes_tables();
+    $mine  = phonetv_scramble('owner|' . $owner);
+    $now   = current_time('mysql', true);
+    $title = $mixed ? 'All-time top 10' : phonetv_clip(isset($in['n']) ? $in['n'] : '', 160);
+    $year  = phonetv_clip(isset($in['y']) ? $in['y'] : '', 12);
+    $by    = phonetv_clip(isset($in['by']) ? $in['by'] : '', 30);
+    $had   = $wpdb->get_var($wpdb->prepare("SELECT id FROM $lists WHERE owner = %s AND title_id = %s", $mine, $id)); // phpcs:ignore
+    if ($had) {
+        $wpdb->update($lists, array('scenes' => wp_json_encode($scenes), 'title' => $title !== '' ? $title : $id, 'year' => $year,
+            'by_name' => $by, 'changed' => $now), array('id' => $had));
+        $list = $had;
+    } else {
+        do {
+            $list = strtolower(wp_generate_password(8, false, false));
+        } while ($wpdb->get_var($wpdb->prepare("SELECT id FROM $lists WHERE id = %s", $list))); // phpcs:ignore
+        $wpdb->insert($lists, array('id' => $list, 'title_id' => $id, 'kind' => $kind, 'title' => $title !== '' ? $title : $id,
+            'year' => $year, 'scenes' => wp_json_encode($scenes), 'by_name' => $by, 'owner' => $mine, 'votes' => 0,
+            'hidden' => 0, 'made' => $now, 'changed' => $now));
+    }
+    wp_send_json(array('ok' => true, 'list' => $list, 'url' => home_url('/' . PHONETV_SHARE_PATH . '/scenes/') . '?l=' . $list));
+}
+
+function phonetv_scenes_remove($in) {
+    $list  = isset($in['l']) ? (string) $in['l'] : '';
+    $owner = isset($in['owner']) ? (string) $in['owner'] : '';
+    if (!preg_match('/^[a-z0-9]{6,12}$/', $list) || !preg_match('/^[a-f0-9]{32,64}$/', $owner)) {
+        wp_send_json(array('ok' => false, 'why' => 'list'), 400);
+    }
+    global $wpdb;
+    list($lists, $votes) = phonetv_scenes_tables();
+    $gone = $wpdb->delete($lists, array('id' => $list, 'owner' => phonetv_scramble('owner|' . $owner)));
+    if ($gone) {
+        $wpdb->delete($votes, array('list_id' => $list));
+    }
+    wp_send_json(array('ok' => (bool) $gone));
+}
+
+/** One vote for a list. The same person voting again takes their vote back. */
+function phonetv_scenes_vote($in) {
+    $list  = isset($in['l']) ? (string) $in['l'] : '';
+    $voter = isset($in['voter']) ? (string) $in['voter'] : '';
+    if (!preg_match('/^[a-z0-9]{6,12}$/', $list) || !preg_match('/^[a-zA-Z0-9]{16,64}$/', $voter) || !phonetv_scenes_get($list)) {
+        wp_send_json(array('ok' => false, 'why' => 'list'), 400);
+    }
+    if (!empty($in['website'])) {
+        wp_send_json(array('ok' => true)); // filled in by something that isn't a person
+    }
+    if (!phonetv_allowance('vote', 120)) {
+        wp_send_json(array('ok' => false, 'why' => 'slow'), 429);
+    }
+    global $wpdb;
+    list($lists, $votes) = phonetv_scenes_tables();
+    $who = phonetv_scramble('voter|' . $voter);
+    $had = $wpdb->get_var($wpdb->prepare("SELECT 1 FROM $votes WHERE list_id = %s AND voter = %s", $list, $who)); // phpcs:ignore
+    if ($had) {
+        $wpdb->delete($votes, array('list_id' => $list, 'voter' => $who));
+    } else {
+        $wpdb->query($wpdb->prepare("INSERT IGNORE INTO $votes (list_id, voter, made) VALUES (%s, %s, %s)", $list, $who, current_time('mysql', true))); // phpcs:ignore
+    }
+    $count = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $votes WHERE list_id = %s", $list)); // phpcs:ignore
+    $wpdb->update($lists, array('votes' => $count), array('id' => $list));
+    wp_send_json(array('ok' => true, 'votes' => $count, 'voted' => !$had));
+}
+
+function phonetv_scenes_voted($list, $get) {
+    $voter = isset($get['voter']) ? (string) $get['voter'] : '';
+    if (!preg_match('/^[a-zA-Z0-9]{16,64}$/', $voter)) {
+        return false;
+    }
+    global $wpdb;
+    list(, $votes) = phonetv_scenes_tables();
+    return (bool) $wpdb->get_var($wpdb->prepare("SELECT 1 FROM $votes WHERE list_id = %s AND voter = %s", $list, phonetv_scramble('voter|' . $voter))); // phpcs:ignore
+}
+
+function phonetv_scenes_one($get) {
+    $list = phonetv_scenes_get(isset($get['l']) ? (string) $get['l'] : '');
+    if (!$list) {
+        wp_send_json(array('ok' => false, 'why' => 'gone'), 404);
+    }
+    $list['voted'] = phonetv_scenes_voted($list['id'], $get);
+    wp_send_json(array('ok' => true, 'list' => $list));
+}
+
+/**
+ * Every list for one film, best-liked first, and the moments people pick most: each scene
+ * scores by its place in its list (eleven less its rank), and scenes within half a minute of
+ * each other in the same episode are the same moment.
+ */
+function phonetv_scenes_for_title($get) {
+    $id = isset($get['id']) ? (string) $get['id'] : '';
+    if (!preg_match('/^tt\d{5,10}$/', $id) && $id !== 'all') {
+        wp_send_json(array('ok' => false, 'why' => 'id'), 400);
+    }
+    global $wpdb;
+    list($lists) = phonetv_scenes_tables();
+    $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM $lists WHERE title_id = %s AND hidden = 0 ORDER BY votes DESC, made DESC LIMIT 60", $id), ARRAY_A); // phpcs:ignore
+    $out = array();
+    $moments = array();
+    foreach ($rows as $row) {
+        $list = phonetv_scenes_shape($row);
+        $list['voted'] = phonetv_scenes_voted($list['id'], $get);
+        $out[] = $list;
+        foreach ($list['scenes'] as $rank => $scene) {
+            $placed = false;
+            foreach ($moments as &$m) {
+                if ($m['s'] === $scene['s'] && $m['e'] === $scene['e'] && abs($m['at'] - $scene['at']) <= 30) {
+                    $m['points'] += PHONETV_SCENES_PER_LIST - $rank;
+                    $m['lists']  += 1;
+                    if ($m['name'] === '' && $scene['name'] !== '') {
+                        $m['name'] = $scene['name'];
+                    }
+                    $placed = true;
+                    break;
+                }
+            }
+            unset($m);
+            if (!$placed) {
+                $moments[] = array('at' => (int) $scene['at'], 's' => (int) $scene['s'], 'e' => (int) $scene['e'],
+                    'name' => $scene['name'], 'points' => PHONETV_SCENES_PER_LIST - $rank, 'lists' => 1);
+            }
+        }
+    }
+    usort($moments, function ($a, $b) { return $b['points'] - $a['points']; });
+    // Across all-time lists the same time means nothing: moments are only added up within one film.
+    wp_send_json(array('ok' => true, 'lists' => $out, 'moments' => count($out) > 1 && $id !== 'all' ? array_slice($moments, 0, 10) : array()));
+}
+
+function phonetv_scenes_recent() {
+    global $wpdb;
+    list($lists) = phonetv_scenes_tables();
+    $newest = $wpdb->get_results("SELECT * FROM $lists WHERE hidden = 0 ORDER BY made DESC LIMIT 24", ARRAY_A); // phpcs:ignore
+    $liked  = $wpdb->get_results("SELECT * FROM $lists WHERE hidden = 0 AND votes > 0 ORDER BY votes DESC, made DESC LIMIT 24", ARRAY_A); // phpcs:ignore
+    wp_send_json(array('ok' => true, 'newest' => array_map('phonetv_scenes_shape', $newest), 'liked' => array_map('phonetv_scenes_shape', $liked)));
+}
+
+add_action('admin_menu', 'phonetv_scenes_menu');
+add_action('admin_post_phonetv_scenes_hide', 'phonetv_scenes_hide');
+
+function phonetv_scenes_menu() {
+    add_management_page('Phone TV top 10s', 'Phone TV top 10s', 'manage_options', 'phonetv-top10s', 'phonetv_scenes_screen');
+}
+
+/** Tools › Phone TV top 10s: the latest lists, with a way to hide one that shouldn't be shown. */
+function phonetv_scenes_screen() {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+    global $wpdb;
+    phonetv_scenes_ready();
+    list($lists) = phonetv_scenes_tables();
+    $count = (int) $wpdb->get_var("SELECT COUNT(*) FROM $lists"); // phpcs:ignore
+    $votes = (int) $wpdb->get_var("SELECT COALESCE(SUM(votes),0) FROM $lists"); // phpcs:ignore
+    $rows  = $wpdb->get_results("SELECT * FROM $lists ORDER BY made DESC LIMIT 60", ARRAY_A); // phpcs:ignore
+    echo '<div class="wrap"><h1>Phone TV top 10s</h1>';
+    echo '<p style="font-size:15px">' . esc_html(number_format_i18n($count)) . ' lists, ' . esc_html(number_format_i18n($votes)) . ' votes. '
+        . 'A hidden list stays in place for its owner but is not shown or counted anywhere.</p>';
+    if ($rows) {
+        echo '<table class="widefat striped"><thead><tr><th>Film</th><th>By</th><th>Number one</th><th>Votes</th><th>Posted (UTC)</th><th></th></tr></thead><tbody>';
+        foreach ($rows as $row) {
+            $list = phonetv_scenes_shape($row);
+            $view = home_url('/' . PHONETV_SHARE_PATH . '/scenes/') . '?l=' . $list['id'];
+            $flip = wp_nonce_url(admin_url('admin-post.php?action=phonetv_scenes_hide&l=' . $list['id']), 'phonetv_scenes_hide_' . $list['id']);
+            echo '<tr' . ($row['hidden'] ? ' style="opacity:.5"' : '') . '><td><a href="' . esc_url($view) . '" target="_blank">' . esc_html($list['title']) . '</a></td>'
+                . '<td>' . esc_html($list['by']) . '</td><td>' . esc_html(isset($list['scenes'][0]) ? phonetv_scene_line($list['scenes'][0]) : '') . '</td>'
+                . '<td>' . esc_html((string) $list['votes']) . '</td><td>' . esc_html($list['made']) . '</td>'
+                . '<td><a class="button" href="' . esc_url($flip) . '">' . ($row['hidden'] ? 'Show' : 'Hide') . '</a></td></tr>';
+        }
+        echo '</tbody></table>';
+    }
+    echo '</div>';
+}
+
+function phonetv_scenes_hide() {
+    $list = isset($_GET['l']) ? sanitize_key(wp_unslash($_GET['l'])) : '';
+    if (!current_user_can('manage_options')) {
+        wp_die('Not allowed.');
+    }
+    check_admin_referer('phonetv_scenes_hide_' . $list);
+    global $wpdb;
+    list($lists) = phonetv_scenes_tables();
+    $wpdb->query($wpdb->prepare("UPDATE $lists SET hidden = 1 - hidden WHERE id = %s", $list)); // phpcs:ignore
+    wp_safe_redirect(admin_url('tools.php?page=phonetv-top10s'));
     exit;
 }

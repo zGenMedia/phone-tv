@@ -15,6 +15,15 @@ It also keeps the iPhone waiting list: the "coming to iPhone" page posts an emai
 to `/tv/notify`, and Tools › Phone TV iPhone list shows the count and offers the list as
 a CSV. That is its one table (`wp_phonetv_iphone_list`: email and date).
 
+It also keeps people's top 10 scenes. `/tv/scenes/` is the page (kept in `docs/scenes/`):
+one list with its vote button (`?l=ID`), every list for a title with the moments picked most
+(`?id=tt…`), or the best-liked and newest lists. Phone TV posts to `/tv/scenes/api`
+(`publish`, `remove`, `vote`; and `list`, `title`, `recent` to read). Two tables:
+`wp_phonetv_lists` (the lists, with a scrambled copy of the device key that posted each)
+and `wp_phonetv_votes` (one row per list and scrambled voter key). Tools › Phone TV top 10s
+shows the latest lists and can hide one that shouldn't be shown. Posting is limited to 20 an
+hour from one address, votes to 120.
+
 If the share page can't be reached it sends visitors on to
 the original page on GitHub Pages, so a link never dead-ends.
 

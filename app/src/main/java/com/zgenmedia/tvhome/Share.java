@@ -19,12 +19,16 @@ final class Share {
     static final String PAGE = "https://zgenmedia.com/tv/";
     /** Every address a link has ever had. Links already out in the world must keep opening. */
     private static final java.util.regex.Pattern LINK = java.util.regex.Pattern.compile(
-            "https://(?:(?:www\\.)?zgenmedia\\.com/tv/|zgenmedia\\.github\\.io/phone-tv/s/)\\?\\S+");
+            "https://(?:(?:www\\.)?zgenmedia\\.com/tv/(?:scenes/)?|zgenmedia\\.github\\.io/phone-tv/s/)\\?\\S+");
     static final String MOVIE = "movie", SERIES = "series", PERSON = "person", COMPANY = "company";
+    /** A top 10 posted on the site, named only by its id: the all-time ones, which have no one title. */
+    static final String SCENES = "scenes";
 
     /** What a link points at, once it has been checked. */
     static final class Target {
         String type, id = "", name = "", kind = "";
+        /** The site's id for a posted top 10, when the link names one; empty otherwise. */
+        String listId = "";
         /** A shared top 10 (or any list of scenes): empty for an ordinary link. */
         final java.util.List<Scenes.Scene> scenes = new java.util.ArrayList<>();
     }
@@ -37,8 +41,15 @@ final class Share {
      * for an episode, then "~" and its name when it has one. A version of Phone TV from before
      * scenes, or the web page, simply opens the title.
      */
-    static String link(MediaItem m, java.util.List<Scenes.Scene> scenes) {
+    static String link(MediaItem m, java.util.List<Scenes.Scene> scenes) { return link(m, scenes, null); }
+
+    /**
+     * The same, for a top 10 that was posted on the site: the link goes to its page there, which
+     * people can vote on, and still carries the scenes for a Phone TV from before posting.
+     */
+    static String link(MediaItem m, java.util.List<Scenes.Scene> scenes, String listId) {
         Uri.Builder b = Uri.parse(build(m.isShow() ? SERIES : MOVIE, m.id, m.title, null, null)).buildUpon();
+        if (listId != null && !listId.isEmpty()) b.path("/tv/scenes/").appendQueryParameter("l", listId);
         for (int i = 0; i < scenes.size() && i < SCENES_AT_MOST; i++) {
             Scenes.Scene s = scenes.get(i);
             int[] ep = CatalogRepository.numbered(s.episodeId);
@@ -130,11 +141,16 @@ final class Share {
         t.name = name == null ? "" : name.trim();
         if (t.name.length() > 120) t.name = t.name.substring(0, 120);
         t.kind = Studios.NETWORK.equals(kind) ? Studios.NETWORK : Studios.STUDIO;
+        String list = link.getQueryParameter("l");
+        if (list != null && list.matches("[a-z0-9]{6,12}")) t.listId = list;
+        // A posted list's page on the site, with nothing else: the list is fetched by its id.
+        if ("null".equals(t.type) && !t.listId.isEmpty()) t.type = SCENES;
         switch (t.type) {
             case MOVIE: case SERIES:
                 if (!t.id.matches("tt\\d{5,10}")) return null;
                 readScenes(link, t);
                 return t;
+            case SCENES: return t.listId.isEmpty() ? null : t;
             case COMPANY: return t.id.matches("Q\\d{1,10}") && !t.name.isEmpty() ? t : null;
             case PERSON:
                 if (!t.id.isEmpty() && !t.id.matches("Q\\d{1,10}")) return null;
