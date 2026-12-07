@@ -1,7 +1,7 @@
 {
-  "versionCode": 68,
-  "versionName": "0.33.0",
+  "versionCode": 69,
+  "versionName": "0.34.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "31b7fc09063c9cba32985774b3542a18f2de448c81812fe427185e979205300f",
-  "notes": "Share top 10 right on the title's page, post lists to zgenmedia.com for others to vote on, put your ten in any order, and make an all-time top 10. Philips Hue lights can dim while a film plays and come back after. Scenes can be saved from Plex."
+  "sha256": "ba1c2539205fa6888ef8a438704cfd06fabcc6611f3daea70686f241c5da66d9",
+  "notes": "Live TV from your own M3U or Xtream playlist, with groups, favorites, search and channel up and down. Home Assistant can dim the room, run your scenes and trigger your automations. Saved actors and studios get their own row on For you."
 }
