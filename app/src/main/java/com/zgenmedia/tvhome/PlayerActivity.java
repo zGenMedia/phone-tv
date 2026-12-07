@@ -63,6 +63,10 @@ import java.util.Map;
 // versions); the version is pinned in build.gradle, so using them here is deliberate.
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class PlayerActivity extends Activity {
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Lang.wrap(base)); }
+
     static final String X_URL = "url", X_HEADERS = "headers", X_ID = "id", X_TYPE = "type", X_EPISODE = "episode",
             X_TITLE = "title", X_LABEL = "label", X_POSTER = "poster", X_BACKDROP = "backdrop", X_LOGO = "logo",
             X_RESUME = "resume", X_ADDON = "addon", X_NEXT_EPISODE = "nextEpisode", X_NEXT_LABEL = "nextLabel",
@@ -262,7 +266,7 @@ public final class PlayerActivity extends Activity {
             scenesButton = option(buttons, R.string.player_scenes, this::pickScene);
         }
 
-        if (Lights.of(this).connected()) option(buttons, R.string.player_lights, this::pickLights);
+        if (Lights.of(this).connected() && Features.on(this, Features.HOME)) option(buttons, R.string.player_lights, this::pickLights);
         gap(buttons);
         audioButton = option(buttons, R.string.player_audio, () -> pickTrack(C.TRACK_TYPE_AUDIO));
         subtitleButton = option(buttons, R.string.player_subtitles, () -> pickTrack(C.TRACK_TYPE_TEXT));

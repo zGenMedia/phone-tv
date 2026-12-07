@@ -58,6 +58,7 @@ final class HomeAssistant {
 
     private static HomeAssistant shared;
     private final SharedPreferences sp;
+    private final Context context;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "phonetv-home");
         t.setDaemon(true);
@@ -70,7 +71,7 @@ final class HomeAssistant {
         return shared;
     }
 
-    HomeAssistant(Context c) { sp = c.getSharedPreferences("home", Context.MODE_PRIVATE); }
+    HomeAssistant(Context c) { context = c; sp = c.getSharedPreferences("home", Context.MODE_PRIVATE); }
 
     // ------------------------------------------------------------ settings
 
@@ -204,8 +205,11 @@ final class HomeAssistant {
 
     // ------------------------------------------------------------ while something plays (any thread)
 
+    /** Connected, and the lights part of Phone TV is switched on. */
+    private boolean active() { return connected() && Features.on(context, Features.HOME); }
+
     void playing(final Playing what) {
-        if (!connected()) return;
+        if (!active()) return;
         cancelEnd();
         worker.execute(() -> {
             try {
@@ -222,7 +226,7 @@ final class HomeAssistant {
     }
 
     void paused(final Playing what) {
-        if (!connected()) return;
+        if (!active()) return;
         worker.execute(() -> {
             try {
                 if (dims()) lights(PAUSE_PERCENT);
@@ -234,7 +238,7 @@ final class HomeAssistant {
 
     /** Ended or closed: after a moment (the next episode may start), the room goes back and "ended" runs. */
     synchronized void stopped(final Playing what) {
-        if (!connected()) return;
+        if (!active()) return;
         cancelEnd();
         ending = worker.schedule(() -> {
             try {

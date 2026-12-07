@@ -447,8 +447,10 @@ final class Prefs {
 
     /** Settings that never go into a setup backup: sign-ins, tokens and this device's Plex link. */
     private static boolean privateKey(String key) {
-        return key.startsWith("plex") || key.startsWith("traktAccess") || key.startsWith("traktRefresh")
-                || key.startsWith("traktExpires") || key.startsWith("traktAccount") || key.equals("tmdbKey");
+        if (key.startsWith("plex") || key.startsWith("traktAccess") || key.startsWith("traktRefresh")
+                || key.startsWith("traktExpires") || key.startsWith("traktAccount") || key.equals("tmdbKey")) return true;
+        // And what belongs to this device alone, whatever another device has: which parts it has switched on, its language, whether its guide was done.
+        return key.startsWith("part_") || key.equals("language") || key.equals("setupDone");
     }
 
     /** Every other setting, with its type, so a restore puts back exactly what was there. */

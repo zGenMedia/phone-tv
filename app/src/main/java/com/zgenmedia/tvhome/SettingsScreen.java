@@ -498,7 +498,12 @@ final class SettingsScreen implements Overlay {
         choice(here, "subSize", R.string.set_sub_size, R.string.set_sub_size_hint, names(R.string.size_compact, R.string.size_standard, R.string.size_large),
                 prefs.subtitleSizeIndex(), i -> { prefs.setSubtitleSizeIndex(i); apply(PANE); });
 
-        // Favorite scenes and top 10s: whether shared ones are posted on the site, under what name, and others' lists.
+        if (Features.on(a, Features.MOVIES)) scenesGroup();
+        if (Features.on(a, Features.HOME)) homeGroups();
+    }
+
+    /** Favorite scenes and top 10s: whether shared ones are posted on the site, under what name, and others' lists. */
+    private void scenesGroup() {
         LinearLayout tens = group(R.string.set_group_scenes);
         toggle(tens, "scenesPost", R.string.set_scenes_post, R.string.set_scenes_post_hint, TopLists.posting(a),
                 () -> { TopLists.setPosting(a, !TopLists.posting(a)); apply(PANE); });
@@ -518,8 +523,10 @@ final class SettingsScreen implements Overlay {
                 });
         toggle(tens, "scenesOthers", R.string.set_scenes_others, R.string.set_scenes_others_hint, TopLists.fromOthers(a),
                 () -> { TopLists.setFromOthers(a, !TopLists.fromOthers(a)); apply(PANE); });
+    }
 
-        // Home Assistant: a room that dims, scenes of the viewer's own, and events for automations.
+    /** Home Assistant (a room that dims, the viewer's own scenes, events for automations) and Philips Hue. */
+    private void homeGroups() {
         LinearLayout home = group(R.string.set_group_ha);
         final HomeAssistant ha = HomeAssistant.of(a);
         if (!ha.connected()) {
@@ -561,6 +568,7 @@ final class SettingsScreen implements Overlay {
 
     /** Stremio add-ons: what's installed, adding one by link, and bringing over a Stremio account's list. */
     private void addons() {
+        if (partOff(Features.MOVIES)) return;
         LinearLayout add = group(R.string.set_group_add_addons);
         action(add, "addonAdd", a.getString(R.string.set_addon_add), a.getString(R.string.set_addon_add_hint), null, a::askAddonLinks);
         action(add, "addonStremio", a.getString(R.string.set_addon_stremio), a.getString(R.string.set_addon_stremio_hint), null, a::importStremioAddons);
@@ -581,6 +589,7 @@ final class SettingsScreen implements Overlay {
     }
 
     private void sources() {
+        if (partOff(Features.MOVIES)) return;
         LinearLayout plexGroup = group(R.string.set_group_plex);
         if (a.plex.isLinked()) {
             String profile = prefs.plexProfileName().isEmpty() ? a.getString(R.string.plex_profile_owner) : prefs.plexProfileName();
@@ -675,7 +684,26 @@ final class SettingsScreen implements Overlay {
                 }).show();
     }
 
+    /** A section that belongs to a part that is switched off says so, with the way to switch it on. */
+    private boolean partOff(String part) {
+        if (Features.on(a, part)) return false;
+        LinearLayout off = group(Features.name(part));
+        action(off, "partOn:" + part, a.getString(R.string.part_turn_on, a.getString(Features.name(part))), a.getString(Features.about(part)), null,
+                () -> { Features.set(a, part, true); a.partsChanged(); apply(EVERYTHING); });
+        return true;
+    }
+
     private void system() {
+        // What Phone TV is made of: each part on or off, and the set-up guide to run again.
+        LinearLayout parts = group(R.string.set_group_parts);
+        for (final String part : Features.ALL) {
+            toggle(parts, "part:" + part, Features.name(part), Features.about(part), Features.on(a, part),
+                    () -> { Features.set(a, part, !Features.on(a, part)); a.partsChanged(); apply(EVERYTHING); });
+        }
+        action(parts, "setupGuide", a.getString(R.string.first_run), a.getString(R.string.first_run_hint), null, () -> a.showPage(new SetupGuide(a, false)));
+        LinearLayout langs = group(R.string.set_group_language);
+        choice(langs, "language", R.string.set_language, R.string.set_language_hint, Lang.names(a), Lang.chosenIndex(a), i -> Lang.choose(a, i));
+
         LinearLayout help = group(R.string.set_group_help);
         action(help, "guide", a.getString(R.string.guide_title), a.getString(R.string.guide_hint), null, this::showGuide);
         toggle(help, "speedReadout", R.string.set_speed, R.string.set_speed_hint, prefs.speedReadout(),

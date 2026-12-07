@@ -283,7 +283,7 @@ final class DetailsScreen implements Overlay {
         back.setBackground(ui.ripple(ui.round(0x66000000, 19)));
         back.setFocusable(true);
         back.setContentDescription(a.getString(R.string.close));
-        ui.focusRing(back, 19);
+        ui.roundButton(back, 19, 0x66000000);
         back.setOnClickListener(v -> a.closeOverlay());
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(ui.dp(38), ui.dp(38), Gravity.TOP | Gravity.START);
         blp.setMargins(a.gutter() - ui.dp(4), a.insetTop + ui.dp(12), 0, 0);

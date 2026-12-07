@@ -88,7 +88,9 @@ final class Updater {
     /** The update's file, downloading it again if it has gone missing since it was fetched. Blocking. */
     File ensure(Release r) throws IOException {
         File apk = fileFor(r);
-        return apk.length() > 0 ? apk : download(r);
+        if (apk.length() == 0) return download(r);
+        needRoom(apk.length() * 2); // the system's copy, and unpacking it
+        return apk;
     }
 
     /** Downloads the APK straight to storage and verifies it. Blocking. */
@@ -103,10 +105,8 @@ final class Updater {
         try {
             if (c.getResponseCode() != 200) throw new IOException("the download answered " + c.getResponseCode());
             // The system copies the file before installing it, and then unpacks it: room for all three.
-            long size = c.getContentLength(), free = folder().getUsableSpace();
-            if (size > 0 && free < size * 3) {
-                throw new IOException("not enough free space (" + mb(size * 3) + " MB needed, " + mb(free) + " MB free)");
-            }
+            long size = c.getContentLength();
+            if (size > 0) needRoom(size * 3);
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part)) {
                 byte[] buf = new byte[64 * 1024];
@@ -123,6 +123,39 @@ final class Updater {
         } finally {
             part.delete();
             c.disconnect();
+        }
+    }
+
+    /**
+     * Makes sure there is this much room before anything is downloaded or handed to the system,
+     * so the viewer never meets Android's own "insufficient storage" halfway through. Short of
+     * room, Phone TV first gives back what it can spare itself: old update files, then the
+     * pictures it keeps to open quickly (they are fetched again as needed), then its cache.
+     * Nothing the viewer made (setup, library, scenes) is touched.
+     */
+    void needRoom(long bytes) throws IOException {
+        if (folder().getUsableSpace() >= bytes) return;
+        for (PackageInstaller.SessionInfo stale : ctx.getPackageManager().getPackageInstaller().getMySessions()) {
+            try { ctx.getPackageManager().getPackageInstaller().abandonSession(stale.getSessionId()); } catch (RuntimeException gone) { /* finished */ }
+        }
+        if (folder().getUsableSpace() >= bytes) return;
+        empty(ImageLoader.folder(ctx));
+        if (folder().getUsableSpace() >= bytes) return;
+        empty(ctx.getCacheDir());
+        long free = folder().getUsableSpace();
+        if (free < bytes) {
+            throw new IOException(ctx.getString(R.string.update_no_room, (int) mb(bytes), (int) mb(free), (int) mb(bytes - free)));
+        }
+    }
+
+    /** Deletes what is inside a folder, and leaves the folder. */
+    private static void empty(File dir) {
+        File[] all = dir.listFiles();
+        if (all == null) return;
+        for (File f : all) {
+            if (f.isDirectory()) empty(f);
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
         }
     }
 
