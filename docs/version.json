@@ -1,7 +1,7 @@
 {
-  "versionCode": 69,
-  "versionName": "0.34.0",
+  "versionCode": 70,
+  "versionName": "0.35.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "ba1c2539205fa6888ef8a438704cfd06fabcc6611f3daea70686f241c5da66d9",
-  "notes": "Live TV from your own M3U or Xtream playlist, with groups, favorites, search and channel up and down. Home Assistant can dim the room, run your scenes and trigger your automations. Saved actors and studios get their own row on For you."
+  "sha256": "cb3c8e57d99814d857e897f7c896736bfa9162e4cf66929d73eff2776835cf26",
+  "notes": "Open anyone's top 10 by its short code or link, and keep one scene, a few, or all ten. See everything one person posted. Back twice from the player now goes to For you."
 }
