@@ -1,7 +1,7 @@
 {
-  "versionCode": 71,
-  "versionName": "0.35.1",
+  "versionCode": 72,
+  "versionName": "0.36.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "eaf2dc4348c127131881d0f34d8b7e88421765fde16f6f29c810808c953e9885",
-  "notes": "Open anyone's top 10 by its short code or link, and keep one scene, a few, or all ten. See everything one person posted. Back twice from the player now goes to For you. Top 10s always show the latest votes."
+  "sha256": "3680c132ec5648f4344936a234f38e7d8b7611aa477d42b8b5cb94516119d34b",
+  "notes": "A set-up guide for new installs, parts you can switch on or off (movies and shows, live TV, lights), buttons that are easier to see under the remote, updates that make their own room, and language packs in French, Portuguese, Russian, Chinese and Japanese."
 }
