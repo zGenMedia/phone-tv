@@ -3,6 +3,14 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.37.1 — 2026-12-07
+
+### Changed
+- **An update is the complete download for anyone running the complete
+  Phone TV.** Nothing is asked again and nothing is put together from
+  pieces: the app updates the way it always did. Only an install that chose
+  the base app, or took a plug-in out, is updated as base app and plug-ins.
+
 ## 0.37.0 — 2026-12-07
 
 ### Added

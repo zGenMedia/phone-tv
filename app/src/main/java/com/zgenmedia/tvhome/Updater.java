@@ -63,10 +63,10 @@ final class Updater {
     }
 
     /**
-     * The release as published, put together for this device: the base app with the plug-ins
-     * this device has (or has asked for), each made for its processor. Where the release has
-     * no base and plug-ins, or lacks a plug-in for this processor, it is the complete download,
-     * which carries everything and fits every device. Blocking.
+     * The release as published, put together for this device. A device with every plug-in gets
+     * the complete download, the one file that carries everything. A device that chose fewer
+     * gets the base app with the plug-ins it has (or has asked for), each made for its
+     * processor; where the release lacks one of those, the complete download again. Blocking.
      */
     Release latest() throws IOException, JSONException { return latest(false); }
 
@@ -79,8 +79,11 @@ final class Updater {
         r.apkUrl = o.getString("apkUrl");
         r.sha256 = o.optString("sha256", "").toLowerCase(java.util.Locale.ROOT);
         r.notes = o.optString("notes", "");
-        JSONObject base = o.optJSONObject("base"), published = o.optJSONObject("plugins");
+        JSONObject base = o.optJSONObject("baseApp"), published = o.optJSONObject("plugIns");
         if (complete || base == null || published == null || !ours(base.optString("url"))) return r;
+        // A device with every plug-in is running the complete Phone TV, and is updated with the
+        // complete download, exactly as it always was. Only a device that chose fewer gets pieces.
+        if (Plugins.wanted(ctx).size() == Plugins.ALL.length) return r;
         java.util.List<String[]> with = new java.util.ArrayList<>();
         for (String plugin : Plugins.wanted(ctx)) {
             JSONObject made = published.optJSONObject(plugin);
