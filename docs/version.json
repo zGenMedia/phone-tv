@@ -1,7 +1,7 @@
 {
-  "versionCode": 67,
-  "versionName": "0.32.0",
+  "versionCode": 68,
+  "versionName": "0.33.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "981edea0f232c23721d837d2dceafe6f7f07d165db555ae030729ac480dfd1d3",
-  "notes": "Save your favorite scenes, make a top 10 and share it. Auto-play picks the highest quality your screen can show, Back twice goes to For you, and trailers open on the right video."
+  "sha256": "31b7fc09063c9cba32985774b3542a18f2de448c81812fe427185e979205300f",
+  "notes": "Share top 10 right on the title's page, post lists to zgenmedia.com for others to vote on, put your ten in any order, and make an all-time top 10. Philips Hue lights can dim while a film plays and come back after. Scenes can be saved from Plex."
 }
