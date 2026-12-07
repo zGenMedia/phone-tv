@@ -22,7 +22,12 @@ one list with its vote button (`?l=ID`), every list for a title with the moments
 `wp_phonetv_lists` (the lists, with a scrambled copy of the device key that posted each)
 and `wp_phonetv_votes` (one row per list and scrambled voter key). Tools › Phone TV top 10s
 shows the latest lists and can hide one that shouldn't be shown. Posting is limited to 20 an
-hour from one address, votes to 120.
+hour from one address, votes to 120, and one address adds one vote to a list a day. The
+whole site takes at most 400 new lists and 4,000 votes an hour and keeps at most 50,000
+lists; past those, new lists wait (lists already there can still be changed). Everything
+sent is checked before use, every query is prepared, names lose links and markup, and a
+request body over 32 KB isn't read. `user` lists everything one person posted, by a public
+name that can't be turned back into the key that changes their lists.
 
 If the share page can't be reached it sends visitors on to
 the original page on GitHub Pages, so a link never dead-ends.

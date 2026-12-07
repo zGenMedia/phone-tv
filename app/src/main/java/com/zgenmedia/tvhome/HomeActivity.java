@@ -310,6 +310,7 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         applySystemBars();
+        if (homeOnReturn) { homeOnReturn = false; goHome(); focusFirstRow(); }
         if (!plex.isLinked() && prefs.plexPendingPin() != 0 && !plexLinking) pollPlexPin(prefs.plexPendingPin(), null);
         boolean appsChanged = apps.reload();
         if (catalog.isOlderThan(CONTENT_TTL_MS)) refreshContent();
@@ -431,10 +432,20 @@ public class HomeActivity extends Activity {
      */
     private boolean backKeyDown;
 
-    /** Back pressed twice within this long: straight to For you, from wherever. */
-    static final long TWICE_MS = 600;
+    /**
+     * Back pressed twice within this long: straight to For you, from wherever. A TV remote's
+     * two presses are often more than half a second apart, so this is generous.
+     */
+    static final long TWICE_MS = 900;
     /** When Back was last pressed, here or in the player, so two presses across both still count as twice. */
-    static long lastBackAt;
+    static long lastBackAt = Long.MIN_VALUE / 4;
+    /** "Not pressed lately": long enough ago that no press can be the second of two. */
+    static final long NEVER = Long.MIN_VALUE / 4;
+    /**
+     * The second Back reached the player while it was already closing, and so never reached
+     * this screen: For you is shown as soon as this screen is back in front.
+     */
+    static boolean homeOnReturn;
 
     @Override
     public void onBackPressed() {
@@ -3059,6 +3070,10 @@ public class HomeActivity extends Activity {
                 focusKey(allTime, "lib:allTime");
                 bar.addView(allTime, chipSpacing(6));
             }
+            TextView byCode = chip(getString(R.string.scenes_open_code), false);
+            byCode.setOnClickListener(v -> TopTen.askForCode(this));
+            focusKey(byCode, "lib:openTop");
+            bar.addView(byCode, chipSpacing(6));
             TextView browse = chip(getString(R.string.scenes_browse), false);
             browse.setOnClickListener(v -> TopTen.browse(this));
             focusKey(browse, "lib:browseTops");
@@ -4319,6 +4334,17 @@ public class HomeActivity extends Activity {
         return true;
     }
 
+    /** A top 10's code (from its page) or any Phone TV link, typed or pasted: opened as if it had been tapped. */
+    boolean openCodeOrLink(String typed) {
+        String text = typed == null ? "" : typed.trim();
+        if (text.toLowerCase(java.util.Locale.ROOT).matches("[a-z0-9]{6,12}")) { TopTen.open(this, text.toLowerCase(java.util.Locale.ROOT)); return true; }
+        if (!Share.looksLikeLink(text)) return false;
+        Share.Target t = Share.parse(Share.firstLink(text));
+        if (t == null) return false;
+        openShared(t);
+        return true;
+    }
+
     private void openShared(Share.Target t) {
         if (Share.PERSON.equals(t.type)) {
             if (t.id.isEmpty()) { showPerson(t.name); return; }
@@ -4333,7 +4359,7 @@ public class HomeActivity extends Activity {
             c.kind = t.kind;
             showCompany(c);
         } else if (Share.SCENES.equals(t.type)) {
-            TopTen.open(this, t.listId);
+            if (!t.listId.isEmpty()) TopTen.open(this, t.listId); else TopTen.openPerson(this, t.userId, "");
         } else {
             MediaItem m = MediaItem.catalog(t.id, t.type, t.name, "");
             showDetails(m);
