@@ -21,8 +21,8 @@ android {
         // 25 = Android 7.1, which covers Fire OS 6 devices (Fire TV Stick 4K 1st gen, Cube)
         minSdk 25
         targetSdk 35
-        versionCode 72
-        versionName '0.36.0'
+        versionCode 73
+        versionName '0.36.1'
     }
 
     signingConfigs {
@@ -33,6 +33,17 @@ android {
                 keyAlias keystoreProps['keyAlias']
                 keyPassword keystoreProps['keyPassword']
             }
+        }
+    }
+
+    // One download per kind of processor, each about a third the size, and one that fits all
+    // (for PCs, and for versions from before the app knew to ask for its own).
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'
+            universalApk true
         }
     }
 

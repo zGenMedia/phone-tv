@@ -232,7 +232,14 @@ final class Ui {
     }
 
     /** The main action on a screen, in the accent color. */
-    TextView primary(CharSequence s) { return pill(s, ACCENT, ON_ACCENT); }
+    TextView primary(CharSequence s) {
+        // Not filled with the accent colour any more: a coloured button read as "the remote is
+        // here" even after it had moved on. The main action is the brighter, bolder one;
+        // colour and white are kept for where the remote actualy is.
+        TextView b = pill(s, 0x59FFFFFF, TEXT);
+        b.setTypeface(BOLD);
+        return b;
+    }
 
     /**
      * Cards and tiles: an outline, a slight zoom, or both on focus (see focusStyle),

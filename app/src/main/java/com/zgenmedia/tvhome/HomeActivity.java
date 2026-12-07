@@ -4615,7 +4615,8 @@ public class HomeActivity extends Activity {
         text.setPadding(0, ui.dp(8), 0, ui.dp(16));
         card.addView(text);
 
-        boolean stacked = !land();
+        // Side by side only when they fit: four in a row squeezed the last one against the edge.
+        boolean stacked = !land() || labels.length > 3;
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         for (int i = 0; i < labels.length; i++) {
