@@ -29,6 +29,8 @@ final class Share {
         String type, id = "", name = "", kind = "";
         /** The site's id for a posted top 10, when the link names one; empty otherwise. */
         String listId = "";
+        /** The public name of someone who posted top 10s, for a link to all of theirs; empty otherwise. */
+        String userId = "";
         /** A shared top 10 (or any list of scenes): empty for an ordinary link. */
         final java.util.List<Scenes.Scene> scenes = new java.util.ArrayList<>();
     }
@@ -143,14 +145,16 @@ final class Share {
         t.kind = Studios.NETWORK.equals(kind) ? Studios.NETWORK : Studios.STUDIO;
         String list = link.getQueryParameter("l");
         if (list != null && list.matches("[a-z0-9]{6,12}")) t.listId = list;
-        // A posted list's page on the site, with nothing else: the list is fetched by its id.
-        if ("null".equals(t.type) && !t.listId.isEmpty()) t.type = SCENES;
+        String user = link.getQueryParameter("u");
+        if (user != null && user.matches("[a-f0-9]{12}")) t.userId = user;
+        // A posted list's page on the site (or one person's lists), with nothing else: fetched by its id.
+        if ("null".equals(t.type) && (!t.listId.isEmpty() || !t.userId.isEmpty())) t.type = SCENES;
         switch (t.type) {
             case MOVIE: case SERIES:
                 if (!t.id.matches("tt\\d{5,10}")) return null;
                 readScenes(link, t);
                 return t;
-            case SCENES: return t.listId.isEmpty() ? null : t;
+            case SCENES: return t.listId.isEmpty() && t.userId.isEmpty() ? null : t;
             case COMPANY: return t.id.matches("Q\\d{1,10}") && !t.name.isEmpty() ? t : null;
             case PERSON:
                 if (!t.id.isEmpty() && !t.id.matches("Q\\d{1,10}")) return null;

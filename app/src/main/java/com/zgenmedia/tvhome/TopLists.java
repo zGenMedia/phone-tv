@@ -33,8 +33,12 @@ final class TopLists {
     /** One posted top 10, as the site gives it back. */
     static final class Posted {
         String id = "", titleId = "", kind = "movie", title = "", year = "", by = "";
+        /** The poster's public name on the site, the same for all their lists; empty on lists from before it existed. */
+        String who = "";
         int votes;
         boolean voted;
+        /** The site already counted a vote from this connection today, so this one didn't add. */
+        boolean once;
         final List<Scenes.Scene> scenes = new ArrayList<>();
 
         boolean mixed() { return Scenes.ALL.equals(titleId); }
@@ -146,6 +150,7 @@ final class TopLists {
             if (!r.optBoolean("ok")) throw new IOException("vote: " + r.optString("why"));
             p.votes = r.optInt("votes", p.votes);
             p.voted = r.optBoolean("voted", p.voted);
+            p.once = "once".equals(r.optString("why"));
             return p;
         } catch (JSONException e) {
             throw new IOException(e);
@@ -168,6 +173,12 @@ final class TopLists {
     static List<Posted> forTitle(Context c, String titleId) throws IOException {
         JSONObject r = answer(Http.get(api + "?do=title&id=" + android.net.Uri.encode(titleId) + "&voter=" + owner(c)));
         return readAll(r.optJSONArray("lists"));
+    }
+
+    /** Everything one person posted: their all-time top 10 first, then each film's. */
+    static List<Posted> byPerson(Context c, String who) throws IOException {
+        if (!who.matches("[a-f0-9]{12}")) return new ArrayList<>();
+        return readAll(answer(Http.get(api + "?do=user&u=" + who + "&voter=" + owner(c))).optJSONArray("lists"));
     }
 
     /** The best-liked lists anywhere, then the newest: [liked, newest]. */
@@ -214,6 +225,7 @@ final class TopLists {
         p.title = clip(o.optString("title"), 160);
         p.year = clip(o.optString("year"), 12);
         p.by = clip(o.optString("by"), 30);
+        p.who = o.optString("who").matches("[a-f0-9]{12}") ? o.optString("who") : "";
         p.votes = Math.max(0, o.optInt("votes"));
         p.voted = o.optBoolean("voted");
         if (!p.id.matches("[a-z0-9]{6,12}") || !(p.mixed() || p.titleId.matches("tt\\d{5,10}"))) return null;

@@ -126,7 +126,8 @@ public final class PlayerActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         // A Back pressed before this film started is not the first of two pressed in it.
-        HomeActivity.lastBackAt = 0;
+        HomeActivity.lastBackAt = HomeActivity.NEVER;
+        HomeActivity.homeOnReturn = false;
         prefs = new Prefs(this);
         Ui.applyTheme(prefs);
         ui = new Ui(this, prefs.scale());
@@ -1239,6 +1240,16 @@ public final class PlayerActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
+        if (isFinishing()) {
+            // Closing already, on the first Back: a second one that lands here still means For you.
+            boolean back = code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE || code == KeyEvent.KEYCODE_BUTTON_B;
+            if (back && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0
+                    && android.os.SystemClock.uptimeMillis() - HomeActivity.lastBackAt < HomeActivity.TWICE_MS) {
+                HomeActivity.homeOnReturn = true;
+                HomeActivity.lastBackAt = HomeActivity.NEVER;
+            }
+            return true;
+        }
         boolean barUp = bar.getVisibility() == View.VISIBLE;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         if (code != KeyEvent.KEYCODE_BACK) remote = true;
@@ -1264,8 +1275,10 @@ public final class PlayerActivity extends Activity {
                 HomeActivity.lastBackAt = now;
                 if (twice) { leave(RESULT_HOME); return true; }
                 if (barUp) { hideBar(); return true; }
-                if (code != KeyEvent.KEYCODE_BACK) { finish(); return true; }
-                return super.dispatchKeyEvent(e);
+                // Closed on the press itself, not when it's let go: the sooner this screen is gone,
+                // the more likely a quick second Back reaches the home screen.
+                finish();
+                return true;
             default: break;
         }
         // On the time bar the arrows step as the buttons do, not by a hundredth of the film.

@@ -280,10 +280,93 @@ final class TopTen {
         String title = p.mixed() ? a.getString(R.string.scenes_all_by, who) : a.getString(R.string.scenes_by, who, p.title);
         new AlertDialog.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(title)
-                .setItems(lines, (d, which) -> { Scenes.Scene s = p.scenes.get(which); a.playScene(s.item(), s.episodeId, s.atMs); })
+                .setItems(lines, (d, which) -> oneScene(a, p, which, voted))
                 .setPositiveButton(a.getString(p.voted ? R.string.scenes_voted : R.string.scenes_vote, p.votes), (d, w) -> vote(a, p, voted))
-                .setNeutralButton(R.string.scenes_keep_all, (d, w) -> keep(a, p.scenes, null))
+                .setNeutralButton(R.string.scenes_take, (d, w) -> take(a, p, voted))
                 .setNegativeButton(R.string.close, null)
+                .show();
+    }
+
+    /** One scene of someone's list: watch it from that moment, or keep it with the viewer's own. */
+    private static void oneScene(final HomeActivity a, final TopLists.Posted p, final int at, final Runnable voted) {
+        final Scenes.Scene s = p.scenes.get(at);
+        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+                .setTitle((at + 1) + ".  " + line(s, p.mixed()))
+                .setItems(new String[]{a.getString(R.string.scenes_play_here), a.getString(R.string.scenes_keep_one)}, (d, which) -> {
+                    if (which == 0) a.playScene(s.item(), s.episodeId, s.atMs);
+                    else { keep(a, java.util.Collections.singletonList(s), null); showPosted(a, p, voted); }
+                })
+                .setNegativeButton(R.string.cancel, (d, w) -> showPosted(a, p, voted))
+                .show();
+    }
+
+    /** Taking from someone's list: all ten, the ones the viewer ticks, or a look at everything else they posted. */
+    private static void take(final HomeActivity a, final TopLists.Posted p, final Runnable voted) {
+        final String who = p.by.isEmpty() ? a.getString(R.string.scenes_someone) : p.by;
+        List<String> labels = new ArrayList<>();
+        List<Runnable> runs = new ArrayList<>();
+        labels.add(a.getString(R.string.scenes_keep_all));
+        runs.add(() -> keep(a, p.scenes, null));
+        labels.add(a.getString(R.string.scenes_keep_some));
+        runs.add(() -> pickSome(a, p, voted));
+        if (!p.who.isEmpty()) {
+            labels.add(a.getString(R.string.scenes_more_from, who));
+            runs.add(() -> openPerson(a, p.who, who));
+        }
+        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+                .setTitle(p.mixed() ? a.getString(R.string.scenes_all_by, who) : a.getString(R.string.scenes_by, who, p.title))
+                .setItems(labels.toArray(new String[0]), (d, which) -> runs.get(which).run())
+                .setNegativeButton(R.string.cancel, (d, w) -> showPosted(a, p, voted))
+                .show();
+    }
+
+    private static void pickSome(final HomeActivity a, final TopLists.Posted p, final Runnable voted) {
+        String[] lines = new String[p.scenes.size()];
+        final boolean[] on = new boolean[lines.length];
+        for (int i = 0; i < lines.length; i++) lines[i] = (i + 1) + ".  " + line(p.scenes.get(i), p.mixed());
+        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+                .setTitle(R.string.scenes_keep_some)
+                .setMultiChoiceItems(lines, on, (d, which, checked) -> on[which] = checked)
+                .setPositiveButton(R.string.scenes_keep_these, (d, w) -> {
+                    List<Scenes.Scene> chosen = new ArrayList<>();
+                    for (int i = 0; i < on.length; i++) if (on[i]) chosen.add(p.scenes.get(i));
+                    if (!chosen.isEmpty()) keep(a, chosen, null);
+                })
+                .setNegativeButton(R.string.cancel, (d, w) -> showPosted(a, p, voted))
+                .show();
+    }
+
+    /** Everything one person posted, from their public name on the site: their all-time ten, then each film's. */
+    static void openPerson(final HomeActivity a, final String who, final String name) {
+        later(() -> {
+            List<TopLists.Posted> got;
+            boolean reached = true;
+            try { got = TopLists.byPerson(a, who); } catch (IOException e) { got = new ArrayList<>(); reached = false; }
+            final List<TopLists.Posted> lists = got;
+            final boolean ok = reached;
+            a.main.post(() -> {
+                if (a.isFinishing()) return;
+                if (!ok) { a.toast(a.getString(R.string.scenes_post_failed)); return; }
+                String shown = !name.isEmpty() ? name : lists.isEmpty() || lists.get(0).by.isEmpty() ? a.getString(R.string.scenes_someone) : lists.get(0).by;
+                choose(a, a.getString(R.string.scenes_person_title, shown), lists, true, null);
+            });
+        });
+    }
+
+    /** Library › Scenes › Open a top 10: the code shown on a list's page, or a link pasted in. */
+    static void askForCode(final HomeActivity a) {
+        final android.widget.EditText box = new android.widget.EditText(a);
+        box.setSingleLine(true);
+        box.setHint(R.string.scenes_code_hint);
+        box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        a.keyboardOnSelect(box);
+        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+                .setTitle(R.string.scenes_open_code)
+                .setView(a.dialogForm(a.dialogText(a.getString(R.string.scenes_code_help)), box))
+                .setPositiveButton(R.string.scenes_open_go, (d, w) -> {
+                    if (!a.openCodeOrLink(box.getText().toString())) a.toast(a.getString(R.string.scenes_code_bad));
+                })
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
@@ -295,7 +378,7 @@ final class TopTen {
             a.main.post(() -> {
                 if (a.isFinishing()) return;
                 if (!counted) { a.toast(a.getString(R.string.scenes_post_failed)); return; }
-                a.toast(a.getString(p.voted ? R.string.scenes_vote_counted : R.string.scenes_vote_back));
+                a.toast(a.getString(p.once ? R.string.scenes_vote_once : p.voted ? R.string.scenes_vote_counted : R.string.scenes_vote_back));
                 if (voted != null) voted.run();
                 showPosted(a, p, voted);
             });

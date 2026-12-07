@@ -3,6 +3,25 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.35.0 — 2026-12-07
+
+### Added
+- **Open someone's top 10 by its code.** Every list on zgenmedia.com/tv/scenes
+  now shows a short code and a square code for phones. Library › Scenes ›
+  Open a top 10 takes the code, or a pasted link, so a list can be opened on a
+  TV without typing an address.
+- **Take what you like from it.** Choose a scene in someone's list to watch it
+  from there or keep just that one; Keep… keeps all ten or the ones you tick.
+- **Everything one person posted.** From any of their lists, Keep… › Everything
+  they posted shows their all-time top 10 and each film's. Their page on the
+  site does the same.
+
+### Fixed
+- **Back twice now goes to For you from the player** with a TV remote. The
+  player closes on the first press itself, and a second press that reaches it
+  while it is closing still counts. Two presses count as twice up to 0.9
+  seconds apart (was 0.6), which suits a remote better.
+
 ## 0.34.0 — 2026-12-07
 
 ### Added
