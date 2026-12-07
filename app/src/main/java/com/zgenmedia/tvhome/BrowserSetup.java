@@ -19,7 +19,8 @@ import java.util.Map;
  * phone to set Phone TV up on and transfer from. So, while its screen is open, the TV
  * serves one small web page to the home network. Any phone or computer (iPhones too)
  * opens the address the TV shows, enters the TV's code, and pastes what the TV should
- * have: add-on links, a TMDB key, a Trakt name and lists.
+ * have: add-on links, a TMDB key, a Trakt name and lists, an IPTV playlist or login, and a
+ * Home Assistant token.
  *
  * It listens only while the user keeps the screen open, takes nothing without the code
  * shown on the TV, gives up after a few wrong codes, and can only ever fill in those
@@ -165,6 +166,12 @@ final class BrowserSetup {
                 + "<label>TMDB key<small>Optional. The \"API Key\" from themoviedb.org.</small><input name=\"tmdb\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
                 + "<label>Trakt username<small>Optional, for a public profile. To sign in instead, choose Trakt on the TV and enter its code at trakt.tv/activate.</small><input name=\"traktUser\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
                 + "<label>Trakt list links<small>Optional. One per line.</small><textarea name=\"traktLists\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"></textarea></label>"
+                + "<label>IPTV playlist link<small>Optional. The M3U link from your provider. An Xtream login can go below instead.</small><input name=\"iptvLink\" autocapitalize=\"off\" autocorrect=\"off\" inputmode=\"url\"></label>"
+                + "<label>Xtream server<small>Optional, like http://example.com:8080, with the username and password your provider gave you.</small><input name=\"iptvServer\" autocapitalize=\"off\" autocorrect=\"off\" inputmode=\"url\"></label>"
+                + "<label>Xtream username<input name=\"iptvUser\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
+                + "<label>Xtream password<input name=\"iptvPass\" type=\"password\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
+                + "<label>Home Assistant token<small>Optional. In Home Assistant: your profile › Security › Long-lived access tokens › Create token. Paste it here.</small><textarea name=\"haToken\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\" style=\"min-height:70px\"></textarea></label>"
+                + "<label>Home Assistant address<small>Only if the TV doesn't find it by itself, like http://192.168.1.20:8123</small><input name=\"haUrl\" autocapitalize=\"off\" autocorrect=\"off\" inputmode=\"url\"></label>"
                 + "<button type=\"submit\">Send to the TV</button></form>"
                 + "<div class=\"tip\"><b>Signing in</b> to Trakt, Plex or Stremio doesn't happen here. Choose it on the TV: it shows a short code to enter on this phone, and that works from an iPhone as well.</div>"
                 + "</main></body></html>";

@@ -789,6 +789,13 @@ final class DetailsScreen implements Overlay {
     private void addCast() {
         TextView heading = ui.label(a.getString(R.string.details_cast_heading), 15, Ui.TEXT, Ui.MEDIUM);
         heading.setPadding(a.gutter(), ui.dp(12), ui.dp(20), 0);
+        // Saving an actor is a long press, which nobody finds unless told: the heading says so.
+        android.text.SpannableStringBuilder said = new android.text.SpannableStringBuilder(heading.getText());
+        int from = said.length();
+        said.append("   ").append(a.getString(R.string.details_cast_hold));
+        said.setSpan(new android.text.style.ForegroundColorSpan(Ui.MUTED), from, said.length(), 0);
+        said.setSpan(new android.text.style.RelativeSizeSpan(0.8f), from, said.length(), 0);
+        heading.setText(said);
         extras.addView(heading);
         castHeading = heading;
         castShelf = strip(ui.dp(12), ui.dp(12));

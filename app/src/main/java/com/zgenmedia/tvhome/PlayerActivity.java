@@ -67,6 +67,8 @@ public final class PlayerActivity extends Activity {
             X_TITLE = "title", X_LABEL = "label", X_POSTER = "poster", X_BACKDROP = "backdrop", X_LOGO = "logo",
             X_RESUME = "resume", X_ADDON = "addon", X_NEXT_EPISODE = "nextEpisode", X_NEXT_LABEL = "nextLabel",
             X_PLEX = "plex", X_EPISODES = "episodes";
+    /** A channel from the viewer's own playlist (its key in {@link Iptv}), and the group it was chosen from, for changing channel. */
+    static final String X_LIVE = "live", X_LIVE_GROUP = "liveGroup";
     /** With RESULT_NEXT from a Plex title: the next episode's key on the server, when the server has it. */
     static final String X_PLEX_NEXT = "plexNext";
     static final int RESULT_NEXT = 2, RESULT_OTHER_SOURCE = 3, RESULT_OPEN_TITLE = 4;
@@ -164,6 +166,8 @@ public final class PlayerActivity extends Activity {
         episodes = i.getStringArrayListExtra(X_EPISODES);
         Bundle h = i.getBundleExtra(X_HEADERS);
         if (h != null) for (String k : h.keySet()) headers.put(k, h.getString(k));
+        liveKey = i.getStringExtra(X_LIVE);
+        liveGroup = nz(i.getStringExtra(X_LIVE_GROUP));
     }
 
     // ===================================================================== views
@@ -206,7 +210,7 @@ public final class PlayerActivity extends Activity {
         bar.setPadding(ui.dp(36), ui.dp(60), ui.dp(36), ui.dp(24));
         GradientDrawable shade = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE6000000, 0x00000000});
         bar.setBackground(shade);
-        TextView name = ui.label(title, 22, Color.WHITE, Ui.BOLD);
+        TextView name = nameView = ui.label(title, 22, Color.WHITE, Ui.BOLD);
         name.setMaxLines(1);
         name.setEllipsize(TextUtils.TruncateAt.END);
         bar.addView(name);
@@ -270,7 +274,8 @@ public final class PlayerActivity extends Activity {
         if (nextEpisode != null) nextButton = button(buttons, getString(R.string.player_next), () -> leave(RESULT_NEXT));
         if (episodes != null && episodes.size() > 1) button(buttons, getString(R.string.player_episodes), this::pickEpisode);
         if (plex == null && id != null && id.startsWith("tt")) addMoreLikeThis();
-        if (plex == null) button(buttons, getString(R.string.player_sources), () -> leave(RESULT_OTHER_SOURCE));
+        if (liveKey != null) button(buttons, getString(R.string.player_channels), this::pickChannel);
+        else if (plex == null) button(buttons, getString(R.string.player_sources), () -> leave(RESULT_OTHER_SOURCE));
         refreshOptions();
         android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(this);
         strip.setHorizontalScrollBarEnabled(false);
@@ -289,7 +294,8 @@ public final class PlayerActivity extends Activity {
             @Override public void focusControls() { if (!playButton.requestFocus()) playButton.requestFocusFromTouch(); }
         }, "series".equals(type), nextEpisode == null ? null : nz(nextLabel), episodeTitle(nextEpisode),
                 MediaItem.catalog(nz(id), type, title, "").backdrop(ui.dp(112)));
-        if (plex == null) loadExtras(id, episodeId);
+        if (liveKey != null) { /* a channel: no catalog title behind it */ }
+        else if (plex == null) loadExtras(id, episodeId);
         else identifyPlexTitle();
 
         // Playback details, for when something isn't behaving: off unless switched on in Settings › Playback.
@@ -887,8 +893,13 @@ public final class PlayerActivity extends Activity {
             }
             @Override public void onIsPlayingChanged(boolean playing) {
                 playButton.setText(playing ? "❚❚" : "▶");
-                if (playing) Lights.of(PlayerActivity.this).playing(lightsArt);
-                else if (player != null && player.getPlaybackState() != Player.STATE_ENDED && !isFinishing()) Lights.of(PlayerActivity.this).paused();
+                if (playing) {
+                    Lights.of(PlayerActivity.this).playing(lightsArt);
+                    HomeAssistant.of(PlayerActivity.this).playing(nowPlaying());
+                } else if (player != null && player.getPlaybackState() != Player.STATE_ENDED && !isFinishing()) {
+                    Lights.of(PlayerActivity.this).paused();
+                    HomeAssistant.of(PlayerActivity.this).paused(nowPlaying());
+                }
                 if (!playing) { saveProgress(); showBar(); } else keepBar();
             }
             @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) {
@@ -1057,6 +1068,7 @@ public final class PlayerActivity extends Activity {
         main.removeCallbacks(slowStart);
         saveProgress();
         buffering.setVisibility(View.GONE);
+        if (liveKey != null) { channelFailed(e); return; }
         String why = e.getErrorCodeName().replace("ERROR_CODE_", "").replace('_', ' ').toLowerCase(Locale.ROOT);
         new AlertDialog.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.player_failed)
@@ -1243,6 +1255,8 @@ public final class PlayerActivity extends Activity {
             case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_BUTTON_L2:
                 seekBy(-SEEK_MS); showBar(); return true;
             case KeyEvent.KEYCODE_BOOKMARK: if (sceneTitle() != null) saveScene(); return true;
+            case KeyEvent.KEYCODE_CHANNEL_UP: case KeyEvent.KEYCODE_PAGE_UP: if (liveKey != null) { stepChannel(-1); return true; } break;
+            case KeyEvent.KEYCODE_CHANNEL_DOWN: case KeyEvent.KEYCODE_PAGE_DOWN: if (liveKey != null) { stepChannel(1); return true; } break;
             case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BUTTON_B:
                 if (e.getRepeatCount() > 0) return true;
                 long now = android.os.SystemClock.uptimeMillis();
@@ -1268,7 +1282,10 @@ public final class PlayerActivity extends Activity {
                 case KeyEvent.KEYCODE_DPAD_RIGHT: seekBy(3 * SEEK_MS); showBar(); return true;
                 case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
                     togglePlay(); showBar(); return true;
-                case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN: showBar(); return true;
+                case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN:
+                    // On a channel, up and down change channel, as on any TV. Elsewhere they bring up the bar.
+                    if (liveKey != null) { stepChannel(code == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1); return true; }
+                    showBar(); return true;
                 default: break;
             }
         }
@@ -1282,7 +1299,105 @@ public final class PlayerActivity extends Activity {
         return super.dispatchTouchEvent(e);
     }
 
+    // ================================================================== live channels
+
+    private String liveKey, liveGroup = "";
+    private TextView nameView;
+
+    /** The channels up and down step through: the group it was chosen from (favorites, recents, or a provider's group). */
+    private List<Iptv.Channel> lineUp() {
+        Iptv tv = Iptv.of(this);
+        if (LiveTv.FAVORITES.equals(liveGroup)) return tv.favorites();
+        if (LiveTv.RECENT.equals(liveGroup)) return tv.recent();
+        return tv.inGroup(liveGroup);
+    }
+
+    private void stepChannel(int by) {
+        List<Iptv.Channel> line = lineUp();
+        if (line.isEmpty()) return;
+        int at = 0;
+        for (int i = 0; i < line.size(); i++) if (line.get(i).key.equals(liveKey)) at = i;
+        tune(line.get(((at + by) % line.size() + line.size()) % line.size()));
+    }
+
+    /** The group's channels over the picture, the one playing picked out: a press changes to another. */
+    private void pickChannel() {
+        final List<Iptv.Channel> line = lineUp();
+        if (line.isEmpty()) return;
+        String[] names = new String[line.size()];
+        int at = 0;
+        for (int i = 0; i < names.length; i++) {
+            Iptv.Channel c = line.get(i);
+            names[i] = (c.number > 0 ? c.number + "  " : "") + c.name;
+            if (c.key.equals(liveKey)) at = i;
+        }
+        AlertDialog box = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(LiveTv.groupName(this, liveGroup))
+                .setItems(names, (d, which) -> tune(line.get(which)))
+                .create();
+        box.show();
+        final int current = at;
+        box.getListView().post(() -> box.getListView().setSelection(current));
+    }
+
+    /** Changes channel without leaving the player. */
+    private void tune(Iptv.Channel c) {
+        if (c == null || c.key.equals(liveKey) && player != null && player.isPlaying()) return;
+        liveKey = c.key;
+        url = c.url;
+        title = c.name;
+        headers.clear();
+        headers.putAll(c.headerMap());
+        spares.clear();
+        for (String other : LiveTv.otherWays(this, c)) {
+            Bundle b = new Bundle();
+            b.putString(X_URL, other);
+            b.putBundle(X_HEADERS, new Bundle());
+            spares.add(b);
+        }
+        sourceCount = 1 + spares.size();
+        sourceNumber = 1;
+        if (nameView != null) nameView.setText(c.name);
+        Iptv.of(this).watched(c);
+        main.removeCallbacks(slowStart);
+        if (player != null) { player.release(); player = null; }
+        startPlayer(0);
+        say((c.number > 0 ? c.number + "  " : "") + c.name, 2500);
+    }
+
+    /**
+     * A channel that won't play: say so plainly, and offer the next channel, trying again, or
+     * another player. A provider that is down for one channel is often fine for the next.
+     */
+    private void channelFailed(PlaybackException e) {
+        if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && player != null) {
+            // Fell behind the live edge: back to now.
+            player.seekToDefaultPosition();
+            player.prepare();
+            return;
+        }
+        String why = LiveTv.whyNot(this, e);
+        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(getString(R.string.live_channel_failed, title))
+                .setMessage(why)
+                .setPositiveButton(R.string.live_next_channel, (d, w) -> stepChannel(1))
+                .setNeutralButton(R.string.retry, (d, w) -> { Iptv.Channel c = Iptv.of(this).channel(liveKey); liveKey = ""; tune(c); })
+                .setNegativeButton(R.string.player_open_elsewhere, (d, w) -> openElsewhere())
+                .setOnCancelListener(d -> finish())
+                .show();
+    }
+
     // ================================================================== lights
+
+    /** What is playing, for Home Assistant's automations. */
+    private HomeAssistant.Playing nowPlaying() {
+        HomeAssistant.Playing p = new HomeAssistant.Playing();
+        p.title = knownTitle != null && !knownTitle.isEmpty() ? knownTitle : nz(title);
+        p.type = nz(type);
+        p.id = sceneTitle() == null ? "" : sceneTitle();
+        p.episode = sceneEpisode();
+        return p;
+    }
 
     /** Changes the room's lights now, for this time only; Settings says what they do by default. */
     private void pickLights() {
@@ -1515,6 +1630,7 @@ public final class PlayerActivity extends Activity {
         main.removeCallbacksAndMessages(null);
         if (player != null) { player.release(); player = null; }
         Lights.of(this).stopped();
+        HomeAssistant.of(this).stopped(nowPlaying());
         if (cards != null) cards.release();
         if (coverImages != null) coverImages.shutdown();
         TorrentEngine.release(); // a torrent is only kept while it plays
