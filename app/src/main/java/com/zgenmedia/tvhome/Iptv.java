@@ -532,7 +532,7 @@ final class Iptv {
         try (Counted in = open(s.url, progress, s)) {
             BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8), 64 * 1024);
             String first = r.readLine();
-            if (first == null || !first.trim().replace("﻿", "").startsWith("#EXTM3U")) {
+            if (first == null || !first.trim().replace("\uFEFF", "").startsWith("#EXTM3U")) {
                 throw new Problem(context.getString(R.string.live_not_playlist, s.where()));
             }
             Matcher head = ATTR.matcher(first);

@@ -4528,7 +4528,9 @@ public class HomeActivity extends Activity {
      */
     void libraryChanged(boolean savedTitles) {
         if (household != null) household.changedHere();
-        if (tab == TAB_LIBRARY || (savedTitles && tab == TAB_FOR_YOU && prefs.rowShown(ROW_LIBRARY))) renderPreservingScroll();
+        // For you shows saved titles in one row and saved actors and studios in another: whichever changed is redrawn.
+        boolean forYou = tab == TAB_FOR_YOU && prefs.rowShown(savedTitles ? ROW_LIBRARY : ROW_SAVED_PEOPLE);
+        if (tab == TAB_LIBRARY || forYou) renderPreservingScroll();
     }
 
     /** True when the user is driving with a remote, keyboard or controller rather than touch. */
