@@ -1,22 +1,22 @@
 {
-  "versionCode": 74,
-  "versionName": "0.37.0",
+  "versionCode": 75,
+  "versionName": "0.37.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "d27497c4a1c893072243e82aa1aee74ee61255892ffa783e873d9b07280d2588",
-  "base": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "8e8dc058b033aa77f34614c8bddc681e4ffd41ae04d2472531e139a099a2b7d7"},
-  "plugins": {
+  "sha256": "07c07cfc1f290dda723449d18ae9d99c0e2a235f24366391263899d59f74b226",
+  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "ba32c34e1190f39b195e172bde46e30e97c88179845a79cef310491d3e8b7691"},
+  "plugIns": {
     "formats": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "57910fba1d6351ca13fa1106dc1c52650503f67796768206d9b2e05b38fddf8d"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "2d4cc1b2bc88117c45b4aa5fb98c70f525d6aff4f4f7cc9bcb6fb5dc4cc0f024"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "d42c85bb6ae5c0c3055960a4297e6435243a136b6c2ceadafae99597f46d2776"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "fe3e5bbe99a149b36579248281f5176be9fc7d05b2e482d87aa152b01410664c"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "bdd423dfd5d244c7410468d3512ac783092706c9e1cd7669ff78b10129c551c5"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "d7bcd4c384bda3217385a075f1894e20184d8a5d2d2ab2b19deb3d2a303b15c7"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "367c5aa6f8812020bb9cad1ff4acc7bd3c774642e85e2356f88a4a6fd5ce3c3f"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "42d0ccf4a4ba754f22320afc31ae24c7460706205fa5f0d80438ea0990ae482e"}
     },
     "torrents": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "fad09d1436c66ad736c3228307c8f54afb47f35e272bc9fb404a77e6af552536"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "5b6ad808617ea879ca73895142d8f6097ac33a85dccf1ad6612c8c0862be7c01"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "885c4ba161e90e2bbb5d5e9c0d9e5c0e858bcd0ed4e4fb9c138164d79c0b7a71"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "61f37fd4e9becf5c651ff3adfc13e5be6085827ed8aac5b27a0d6f686cba1ef6"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "9a020d4addfd28ad5861c15b55a2c02a9f3c9cc6fffab6f90a684d7b0df474ef"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "36750c4ee4602774d91fffa6dbfa179b48bbfd98a75eac6a1efa451e44b7107c"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "299e9e21bdae73635e6e02c2593901ba5ad2bd71b4718436568d13c25d2e60ac"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "34e301610a0ed6da51d760673a01b3efcfaf052a2f05c41e1acc7aaad80a157f"}
     }
   },
-  "notes": "Phone TV now comes as a 2 MB base app with plug-ins: the torrent engine and the extra sound and picture formats are added only if you want them, from Settings, System, Plug-ins. The complete download still has everything. Saved set-up files now leave your sign-ins out."
+  "notes": "If you run the complete Phone TV, updates are the complete download, the same as always, and nothing is asked again. New: a 2 MB base app with plug-ins for people who want a smaller install."
 }
