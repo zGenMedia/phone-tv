@@ -917,8 +917,10 @@ public final class PlayerActivity extends Activity {
                     playable |= g.isSupported();
                 }
                 if (hasAudio && !playable) {
-                    status.setText(R.string.player_no_sound_format);
-                    main.postDelayed(() -> status.setText(""), 8000);
+                    // Without the Extra formats plug-in, that is what would play it.
+                    boolean plugin = !Plugins.has(PlayerActivity.this, Plugins.FORMATS);
+                    status.setText(plugin ? R.string.player_no_sound_plugin : R.string.player_no_sound_format);
+                    main.postDelayed(() -> status.setText(""), plugin ? 15000 : 8000);
                 }
                 // The same for the picture: a film with sound and a black screen needs explaining.
                 String unplayed = null;
