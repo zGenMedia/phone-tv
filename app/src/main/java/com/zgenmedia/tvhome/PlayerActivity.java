@@ -181,7 +181,9 @@ public final class PlayerActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         root.setKeepScreenOn(true);
-        root.setOnClickListener(v -> toggleBar());
+        root.setOnClickListener(v -> {
+            if (live != null && bar.getVisibility() != View.VISIBLE) live.tapped(); else toggleBar();
+        });
 
         videoBox = new FrameLayout(this);
         surface = new SurfaceView(this);
@@ -299,7 +301,7 @@ public final class PlayerActivity extends Activity {
             @Override public void focusControls() { if (!playButton.requestFocus()) playButton.requestFocusFromTouch(); }
         }, "series".equals(type), nextEpisode == null ? null : nz(nextLabel), episodeTitle(nextEpisode),
                 MediaItem.catalog(nz(id), type, title, "").backdrop(ui.dp(112)));
-        if (liveKey != null) { /* a channel: no catalog title behind it */ }
+        if (liveKey != null) startLive(); // a channel: no catalog title behind it, and a TV box's controls
         else if (plex == null) loadExtras(id, episodeId);
         else identifyPlexTitle();
 
@@ -572,7 +574,7 @@ public final class PlayerActivity extends Activity {
      * {@link PanoramaView} instead, and goes back to the plain surface when it's switched away.
      */
     private void fitVideo() {
-        int w = root.getWidth(), h = root.getHeight();
+        int w = videoFrame != null ? videoFrame.width() : root.getWidth(), h = videoFrame != null ? videoFrame.height() : root.getHeight();
         if (w == 0 || h == 0) return;
         int mode = pictureMode();
         float widen = videoAspect > 0 ? (w / (float) h) / videoAspect : 1f;
@@ -905,7 +907,8 @@ public final class PlayerActivity extends Activity {
                     Lights.of(PlayerActivity.this).paused();
                     HomeAssistant.of(PlayerActivity.this).paused(nowPlaying());
                 }
-                if (!playing) { saveProgress(); showBar(); } else keepBar();
+                if (live != null) { live.playingChanged(); if (bar.getVisibility() == View.VISIBLE) keepBar(); }
+                else if (!playing) { saveProgress(); showBar(); } else keepBar();
             }
             @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) {
                 refreshOptions();
@@ -933,6 +936,7 @@ public final class PlayerActivity extends Activity {
                 }
                 if (hasVideo && !showing && !toldNoPicture) { toldNoPicture = true; noPicture(unplayed); }
                 matchScreen(tracks);
+                if (live != null) live.playingChanged();
             }
             @Override public void onPlayerError(PlaybackException e) { failed(e); }
         });
@@ -964,7 +968,8 @@ public final class PlayerActivity extends Activity {
                 main.postDelayed(saver, SAVE_EVERY_MS);
             });
         }, "phonetv-subtitles").start();
-        showBar();
+        // A channel says what it is on the banner, as a TV does; anything else shows its controls.
+        if (live != null) live.tuned(); else showBar();
     }
 
     private static String subtitleMime(String url) {
@@ -1259,7 +1264,13 @@ public final class PlayerActivity extends Activity {
         boolean barUp = bar.getVisibility() == View.VISIBLE;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         if (code != KeyEvent.KEYCODE_BACK) remote = true;
-        if (e.getRepeatCount() == 0 && cards.onKey(code, barUp, !seek.isFocused())) return true;
+        if (live != null && !barUp) {
+            int used = live.onKey(e);
+            if (used == LiveControls.USED) return true;
+            if (used == LiveControls.FOR_VIEWS) return super.dispatchKeyEvent(e);
+        }
+        // A channel has nothing to suggest: Down on its buttons is just Down.
+        if (live == null && e.getRepeatCount() == 0 && cards.onKey(code, barUp, !seek.isFocused())) return true;
         switch (code) {
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_SPACE: togglePlay(); showBar(); return true;
             case KeyEvent.KEYCODE_MEDIA_PLAY: if (player != null) player.play(); return true;
@@ -1381,7 +1392,56 @@ public final class PlayerActivity extends Activity {
         main.removeCallbacks(slowStart);
         if (player != null) { player.release(); player = null; }
         startPlayer(0);
-        say((c.number > 0 ? c.number + "  " : "") + c.name, 2500);
+        if (live == null) say((c.number > 0 ? c.number + "  " : "") + c.name, 2500);
+    }
+
+    // ------------------------------------------------------------ a TV box's controls
+
+    private LiveControls live;
+    /** Where the picture is while the guide is open; null for the whole screen. */
+    private android.graphics.Rect videoFrame;
+
+    private void startLive() {
+        // A channel starts clean: no controls over the picture until they're asked for.
+        bar.setVisibility(View.GONE);
+        live = new LiveControls(this, ui, root, new LiveControls.Host() {
+            @Override public String playing() { return liveKey; }
+            @Override public List<Iptv.Channel> lineUp() { return PlayerActivity.this.lineUp(); }
+            @Override public void tune(Iptv.Channel c) { PlayerActivity.this.tune(c); }
+            @Override public void togglePlay() { PlayerActivity.this.togglePlay(); }
+            @Override public boolean paused() { return player != null && !player.getPlayWhenReady(); }
+            @Override public List<String> facts() { return liveFacts(); }
+            @Override public void showOptions() { showBar(); }
+            @Override public void videoIn(android.graphics.Rect frame) { placeVideo(frame); }
+        });
+        LiveGuide.of(this).refresh(() -> { if (live != null && !isFinishing()) live.guideChanged(); });
+    }
+
+    /** HD, 30 FPS, Stereo: what the channel is sending, as the banner's tags. */
+    private List<String> liveFacts() {
+        List<String> f = new ArrayList<>();
+        if (player == null) return f;
+        Format v = player.getVideoFormat(), au = player.getAudioFormat();
+        if (v != null && v.height > 0) f.add(v.height >= 2000 ? "4K" : v.height >= 1000 ? "FHD" : v.height >= 700 ? "HD" : "SD");
+        if (v != null && v.frameRate > 0) f.add(Math.round(v.frameRate) + " FPS");
+        if (au != null && au.channelCount > 0) {
+            f.add(au.channelCount >= 6 ? (au.channelCount - 1) + ".1" : au.channelCount == 2 ? "Stereo" : au.channelCount == 1 ? "Mono" : au.channelCount + " ch");
+        }
+        return f;
+    }
+
+    /** Moves the picture into a frame (the guide's corner) or back to the whole screen. */
+    private void placeVideo(android.graphics.Rect frame) {
+        videoFrame = frame;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(frame == null ? -1 : frame.width(), frame == null ? -1 : frame.height());
+        if (frame != null) {
+            lp.gravity = Gravity.TOP | Gravity.START;
+            lp.leftMargin = frame.left;
+            lp.topMargin = frame.top;
+        }
+        videoBox.setLayoutParams(lp);
+        captions.setVisibility(frame == null ? View.VISIBLE : View.INVISIBLE);
+        main.post(this::fitVideo);
     }
 
     /**

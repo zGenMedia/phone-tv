@@ -1,0 +1,975 @@
+package com.zgenmedia.tvhome;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
+import android.text.format.DateUtils;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.text.DateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * What a channel looks like while it plays, the way a TV box does it.
+ *
+ * Nothing on the picture until it's asked for. OK brings up the banner: the channel's logo,
+ * what is on, how far through it is, what comes next. Down from there brings the row under
+ * it: the TV guide, the channels watched lately, the player's options, and the channels of
+ * the group being watched, each with what's on. The guide is a grid of channels against time
+ * with the picture still playing in its corner.
+ *
+ * Every colour comes from the accent the viewer picked, and the picture behind the text is
+ * shaded just enough to read over.
+ */
+@SuppressLint("ViewConstructor")
+final class LiveControls {
+    /** What the player does for these controls. */
+    interface Host {
+        String playing();
+        List<Iptv.Channel> lineUp();
+        void tune(Iptv.Channel c);
+        void togglePlay();
+        boolean paused();
+        /** HD, 30 FPS, STEREO: what the picture and sound are, as short tags. */
+        List<String> facts();
+        /** The full control bar: sound, subtitles, picture, sleep and the rest. */
+        void showOptions();
+        /** Where the picture goes: a frame on the screen, or null for all of it. */
+        void videoIn(Rect frame);
+    }
+
+    static final int HIDDEN = 0, BANNER = 1, ROW = 2, GUIDE = 3;
+    /** What {@link #onKey} did with a key. */
+    static final int NOT_MINE = 0, USED = 1, FOR_VIEWS = 2;
+    private static final long BANNER_MS = 6_000, ROW_MS = 12_000, HALF_HOUR = 30 * 60_000L;
+
+    private final Context a;
+    private final Ui ui;
+    private final Host host;
+    private final FrameLayout root;
+    private final ImageLoader images;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final DateFormat clock;
+    private int state = HIDDEN;
+
+    private LinearLayout banner, tiles;
+    private ImageView logo;
+    private TextView showTitle, times, left, channelName, about, upNext;
+    private LinearLayout tags;
+    private Bar showBar, timeline;
+    private HorizontalScrollView tileStrip;
+    private TextView guideTile, historyTile, playTile;
+    private boolean showingHistory;
+
+    private FrameLayout guide;
+    private Grid grid;
+    private TextView gTitle, gTimes, gLeft, gChannel, gAbout;
+    private Bar gBar;
+
+    private final Runnable hide = () -> show(HIDDEN);
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            if (state == HIDDEN) return;
+            fill();
+            if (grid != null && state == GUIDE) grid.invalidate();
+            main.postDelayed(this, 30_000);
+        }
+    };
+
+    LiveControls(Context a, Ui ui, FrameLayout root, Host host) {
+        this.a = a;
+        this.ui = ui;
+        this.root = root;
+        this.host = host;
+        images = new ImageLoader(a);
+        clock = android.text.format.DateFormat.getTimeFormat(a);
+        buildBanner();
+    }
+
+    int state() { return state; }
+
+    boolean showing() { return state != HIDDEN; }
+
+    // ================================================================ banner and row
+
+    private void buildBanner() {
+        banner = new LinearLayout(a);
+        banner.setOrientation(LinearLayout.VERTICAL);
+        banner.setClipChildren(false);
+        banner.setClipToPadding(false);
+        banner.setPadding(ui.dp(28), ui.dp(90), ui.dp(28), ui.dp(22));
+        // Dark enough at the bottom to read over a snowfield; clear by the middle of the picture.
+        banner.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{Ui.bg(0xF2), Ui.bg(0xD0), Ui.bg(0x70), 0x00000000}));
+        banner.setVisibility(View.GONE);
+
+        LinearLayout info = new LinearLayout(a);
+        info.setGravity(Gravity.CENTER_VERTICAL);
+        logo = new ImageView(a);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        info.addView(logo, new LinearLayout.LayoutParams(ui.dp(128), ui.dp(76)));
+        LinearLayout text = new LinearLayout(a);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.setPadding(ui.dp(18), 0, 0, 0);
+        showTitle = ui.label("", 24, Color.WHITE, Ui.BOLD);
+        showTitle.setSingleLine(true);
+        showTitle.setEllipsize(TextUtils.TruncateAt.END);
+        text.addView(showTitle);
+
+        LinearLayout meta = new LinearLayout(a);
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        meta.setPadding(0, ui.dp(4), 0, 0);
+        times = ui.label("", 15, Color.WHITE, Ui.MEDIUM);
+        meta.addView(times);
+        showBar = new Bar(a, false);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ui.dp(70), ui.dp(4));
+        blp.setMargins(ui.dp(12), 0, ui.dp(10), 0);
+        meta.addView(showBar, blp);
+        left = ui.label("", 15, Ui.TEXT_DIM, Ui.MEDIUM);
+        meta.addView(left);
+        channelName = ui.label("", 15, Ui.ACCENT, Ui.BOLD);
+        channelName.setSingleLine(true);
+        channelName.setEllipsize(TextUtils.TruncateAt.END);
+        channelName.setPadding(ui.dp(22), 0, ui.dp(10), 0);
+        meta.addView(channelName, new LinearLayout.LayoutParams(-2, -2));
+        tags = new LinearLayout(a);
+        meta.addView(tags);
+        text.addView(meta);
+
+        about = ui.label("", 14, Ui.TEXT_DIM, null);
+        about.setMaxLines(2);
+        about.setEllipsize(TextUtils.TruncateAt.END);
+        about.setPadding(0, ui.dp(6), 0, 0);
+        text.addView(about);
+        upNext = ui.label("", 14, Ui.MUTED, Ui.MEDIUM);
+        upNext.setSingleLine(true);
+        upNext.setEllipsize(TextUtils.TruncateAt.END);
+        upNext.setPadding(0, ui.dp(6), 0, 0);
+        text.addView(upNext);
+        info.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+        banner.addView(info);
+
+        // The row: how far through the show, then what can be done.
+        timeline = new Bar(a, true);
+        timeline.setFocusable(true);
+        timeline.setOnClickListener(v -> { host.togglePlay(); fill(); });
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, ui.dp(22));
+        tlp.topMargin = ui.dp(12);
+        banner.addView(timeline, tlp);
+
+        tiles = new LinearLayout(a);
+        tiles.setClipChildren(false);
+        tiles.setClipToPadding(false);
+        tiles.setPadding(ui.dp(4), ui.dp(10), ui.dp(24), ui.dp(10));
+        tileStrip = new HorizontalScrollView(a);
+        tileStrip.setHorizontalScrollBarEnabled(false);
+        tileStrip.setClipChildren(false);
+        tileStrip.setClipToPadding(false);
+        tileStrip.addView(tiles);
+        banner.addView(tileStrip, new LinearLayout.LayoutParams(-1, -2));
+
+        root.addView(banner, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+    }
+
+    /** One of the action tiles: a sign over a word, white under the remote like every button. */
+    private TextView actionTile(String sign, String word, Runnable action) {
+        TextView t = ui.label(tileText(sign, word), 14, Color.WHITE, Ui.BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setLineSpacing(ui.dp(4), 1f);
+        t.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+        ui.roundButton(t, 12, (Ui.SURFACE & 0x00FFFFFF) | 0xD9000000);
+        t.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(128), ui.dp(92));
+        lp.rightMargin = ui.dp(12);
+        tiles.addView(t, lp);
+        return t;
+    }
+
+    /** The sign big, the word under it. */
+    private static CharSequence tileText(String sign, String word) {
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(sign);
+        b.setSpan(new android.text.style.RelativeSizeSpan(1.9f), 0, sign.length(), 0);
+        return b.append('\n').append(word);
+    }
+
+    /** A channel in the row: its logo, and what's on under it with how far through. */
+    private View channelTile(final Iptv.Channel c, long now) {
+        LinearLayout t = new LinearLayout(a);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(6));
+        boolean here = c.key.equals(host.playing());
+        t.setBackground(tileLook(here));
+        t.setFocusable(true);
+        t.setOnFocusChangeListener((v, has) -> Ui.lift(v, has));
+        t.setOnClickListener(v -> { host.tune(c); show(BANNER); });
+        ImageView mark = new ImageView(a);
+        mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        t.addView(mark, new LinearLayout.LayoutParams(-1, 0, 1));
+        LiveGuide.Show on = LiveGuide.of(a).at(c.key, now);
+        String name = on != null ? on.title : c.name;
+        TextView line = ui.label(name, 13, Color.WHITE, Ui.MEDIUM);
+        line.setSingleLine(true);
+        line.setEllipsize(TextUtils.TruncateAt.END);
+        line.setGravity(Gravity.CENTER);
+        t.addView(line, new LinearLayout.LayoutParams(-1, -2));
+        Bar b = new Bar(a, false);
+        b.set(on == null ? -1f : part(on, now));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, ui.dp(3));
+        blp.topMargin = ui.dp(4);
+        t.addView(b, blp);
+        if (!c.logo.isEmpty()) images.load(mark, c.logo, ui.dp(140), true, null);
+        else { line.setText(c.name); }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(168), ui.dp(92));
+        lp.rightMargin = ui.dp(12);
+        tiles.addView(t, lp);
+        return t;
+    }
+
+    /** A surface at rest; under the remote, lighter and banded with the accent. The playing channel is underlined. */
+    private android.graphics.drawable.Drawable tileLook(boolean playing) {
+        StateListDrawable d = new StateListDrawable();
+        GradientDrawable focused = ui.round(lighter(Ui.SURFACE), 12);
+        focused.setStroke(Math.max(4, ui.dp(3)), Ui.ACCENT);
+        d.addState(new int[]{android.R.attr.state_focused}, focused);
+        GradientDrawable rest = ui.round((Ui.SURFACE & 0x00FFFFFF) | 0xD9000000, 12);
+        if (playing) rest.setStroke(Math.max(2, ui.dp(1.5f)), Ui.ACCENT);
+        d.addState(new int[]{}, rest);
+        return d;
+    }
+
+    private static int lighter(int c) {
+        int r = Math.min(255, Color.red(c) + 40), g = Math.min(255, Color.green(c) + 40), b = Math.min(255, Color.blue(c) + 44);
+        return Color.rgb(r, g, b);
+    }
+
+    private void fillTiles() {
+        tiles.removeAllViews();
+        long now = System.currentTimeMillis();
+        playTile = actionTile(host.paused() ? "▶" : "❚❚", a.getString(host.paused() ? R.string.live_resume : R.string.live_pause), () -> { host.togglePlay(); fill(); });
+        guideTile = actionTile("▦", a.getString(R.string.live_tv_guide), () -> show(GUIDE));
+        historyTile = actionTile("↺", a.getString(showingHistory ? R.string.live_this_group : R.string.live_history), () -> {
+            showingHistory = !showingHistory;
+            fillTiles();
+            if (historyTile != null) historyTile.requestFocus();
+        });
+        actionTile("⋯", a.getString(R.string.live_options), () -> { show(HIDDEN); host.showOptions(); });
+        List<Iptv.Channel> line = showingHistory ? Iptv.of(a).recent() : host.lineUp();
+        // The group starts at the channel playing and goes round, so the ones after it are a
+        // press away and the guide and history tiles stay in sight.
+        int at = 0;
+        if (!showingHistory) for (int i = 0; i < line.size(); i++) if (line.get(i).key.equals(host.playing())) at = i;
+        int many = Math.min(line.size(), 60);
+        for (int i = 0; i < many; i++) channelTile(line.get((at + i) % line.size()), now);
+        tileStrip.scrollTo(0, 0);
+    }
+
+    /** Puts what's on now into the banner. */
+    private void fill() {
+        Iptv.Channel c = Iptv.of(a).channel(host.playing());
+        if (c == null) return;
+        long now = System.currentTimeMillis();
+        LiveGuide g = LiveGuide.of(a);
+        LiveGuide.Show on = g.at(c.key, now), next = g.after(c.key, now);
+        String number = c.number > 0 ? c.number + "  " : "";
+        if (on != null) {
+            showTitle.setText(on.title);
+            times.setText(span(on));
+            times.setVisibility(View.VISIBLE);
+            showBar.setVisibility(View.VISIBLE);
+            showBar.set(part(on, now));
+            left.setText(a.getString(R.string.live_minutes_left, (int) Math.max(1, (on.end - now) / 60_000L)));
+            about.setText(on.about);
+            about.setVisibility(on.about.isEmpty() || state != BANNER ? View.GONE : View.VISIBLE);
+            channelName.setText(number + c.name);
+            channelName.setPadding(ui.dp(22), 0, ui.dp(10), 0);
+            timeline.set(part(on, now));
+        } else {
+            showTitle.setText(c.name);
+            times.setVisibility(View.GONE);
+            showBar.setVisibility(View.GONE);
+            left.setText(LiveGuide.of(a).any() ? a.getString(R.string.live_no_info) : "");
+            about.setVisibility(View.GONE);
+            channelName.setText(number.isEmpty() ? LiveTv.groupName(a, c.group) : number.trim());
+            channelName.setPadding(left.getText().length() > 0 ? ui.dp(22) : 0, 0, ui.dp(10), 0);
+            timeline.set(-1f);
+        }
+        timeline.paused = host.paused();
+        timeline.invalidate();
+        upNext.setText(next == null ? "" : span(next) + "    " + next.title);
+        upNext.setVisibility(next == null ? View.GONE : View.VISIBLE);
+        tags.removeAllViews();
+        List<String> all = new ArrayList<>(host.facts());
+        if (on != null && on.live) all.add(0, a.getString(R.string.live_tag_live));
+        if (on != null && on.fresh) all.add(0, a.getString(R.string.live_tag_new));
+        for (String t : all) {
+            TextView tag = ui.label(t.toUpperCase(Locale.getDefault()), 11, Color.WHITE, Ui.BOLD);
+            GradientDrawable box = ui.round(0x33FFFFFF, 4);
+            box.setStroke(Math.max(1, ui.dp(1)), 0x99FFFFFF);
+            tag.setBackground(box);
+            tag.setPadding(ui.dp(6), ui.dp(1), ui.dp(6), ui.dp(1));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = ui.dp(6);
+            tags.addView(tag, lp);
+        }
+        if (!c.logo.isEmpty()) images.load(logo, c.logo, ui.dp(128), true, null);
+        else logo.setImageDrawable(null);
+        logo.setVisibility(c.logo.isEmpty() ? View.GONE : View.VISIBLE);
+        if (playTile != null) playTile.setText(tileText(host.paused() ? "▶" : "❚❚", a.getString(host.paused() ? R.string.live_resume : R.string.live_pause)));
+        if (state == GUIDE && grid != null) focusInfo();
+    }
+
+    private String span(LiveGuide.Show s) {
+        return clock.format(new Date(s.start)) + " – " + clock.format(new Date(s.end));
+    }
+
+    private static float part(LiveGuide.Show s, long now) {
+        return Math.max(0f, Math.min(1f, (now - s.start) / (float) Math.max(1, s.end - s.start)));
+    }
+
+    // ================================================================ moving between states
+
+    /** Changes what is on screen. */
+    void show(int to) {
+        main.removeCallbacks(hide);
+        int was = state;
+        state = to;
+        if (to != GUIDE && guide != null && guide.getVisibility() == View.VISIBLE) {
+            guide.setVisibility(View.GONE);
+            host.videoIn(null);
+        }
+        if (to == HIDDEN) {
+            if (banner.getVisibility() == View.VISIBLE) banner.animate().alpha(0f).setDuration(Motion.FAST).withEndAction(() -> banner.setVisibility(View.GONE)).start();
+            root.requestFocus();
+            main.removeCallbacks(ticker);
+            return;
+        }
+        if (to == GUIDE) {
+            banner.setVisibility(View.GONE);
+            openGuide();
+        } else {
+            boolean row = to == ROW;
+            timeline.setVisibility(row ? View.VISIBLE : View.GONE);
+            tileStrip.setVisibility(row ? View.VISIBLE : View.GONE);
+            if (row && (was != ROW || tiles.getChildCount() == 0)) fillTiles();
+            banner.animate().cancel();
+            if (banner.getVisibility() != View.VISIBLE) { banner.setAlpha(0f); banner.setVisibility(View.VISIBLE); }
+            banner.animate().alpha(1f).setDuration(Motion.FAST).start();
+            fill();
+            if (row && was != ROW && guideTile != null) guideTile.requestFocus();
+            if (!row) root.requestFocus();
+            stillThere();
+        }
+        main.removeCallbacks(ticker);
+        main.postDelayed(ticker, 30_000);
+    }
+
+    /** Something was pressed: the banner and row stay a while longer. */
+    void stillThere() {
+        main.removeCallbacks(hide);
+        if (state == BANNER) main.postDelayed(hide, BANNER_MS);
+        else if (state == ROW && !host.paused()) main.postDelayed(hide, ROW_MS);
+    }
+
+    /** A new channel is playing: say what it is, briefly. */
+    void tuned() {
+        if (state == GUIDE) { if (grid != null) { grid.invalidate(); focusInfo(); } return; }
+        if (state == ROW) { fillTiles(); fill(); stillThere(); return; }
+        show(BANNER);
+    }
+
+    /** The guide arrived or changed. */
+    void guideChanged() {
+        if (state == HIDDEN) return;
+        fill();
+        if (state == ROW) fillTiles();
+        if (grid != null) grid.invalidate();
+    }
+
+    /** The player started or stopped: the pause tile and the timeline say which. */
+    void playingChanged() {
+        if (state == BANNER || state == ROW) { fill(); stillThere(); }
+    }
+
+    /** A tap on the picture: the row for a finger (it has every control), or away if it's up. */
+    void tapped() { show(state == HIDDEN ? ROW : HIDDEN); }
+
+    /**
+     * @return {@link #USED} if the key was handled here, {@link #FOR_VIEWS} if it should go to
+     *         whatever has focus (moving along the row), {@link #NOT_MINE} if the player should have it
+     */
+    int onKey(KeyEvent e) {
+        int code = e.getKeyCode();
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        boolean back = code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE || code == KeyEvent.KEYCODE_BUTTON_B;
+        // A remote with a guide button opens the guide from anywhere.
+        if (code == KeyEvent.KEYCODE_GUIDE) { show(state == GUIDE ? HIDDEN : GUIDE); return USED; }
+        switch (state) {
+            case HIDDEN:
+                if (ok) { show(BANNER); return USED; }
+                if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO) { show(code == KeyEvent.KEYCODE_INFO ? BANNER : ROW); return USED; }
+                return NOT_MINE;
+            case BANNER:
+                if (back) { show(HIDDEN); return USED; }
+                if (ok || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MENU) { show(ROW); return USED; }
+                if (code == KeyEvent.KEYCODE_DPAD_UP) { show(HIDDEN); return USED; }
+                if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) { stillThere(); return USED; }
+                return NOT_MINE;
+            case ROW:
+                stillThere();
+                if (back) { show(HIDDEN); return USED; }
+                if (code == KeyEvent.KEYCODE_DPAD_UP && timeline.isFocused()) { show(BANNER); return USED; }
+                if (timeline.isFocused() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) return USED;
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN && !timeline.isFocused()) return USED; // nothing below the row
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT
+                        || code == KeyEvent.KEYCODE_DPAD_RIGHT || ok) return FOR_VIEWS;
+                return NOT_MINE;
+            case GUIDE:
+                if (back) { show(HIDDEN); return USED; }
+                if (grid != null && grid.key(code)) { focusInfo(); return USED; }
+                return code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || code == KeyEvent.KEYCODE_MEDIA_PLAY || code == KeyEvent.KEYCODE_MEDIA_PAUSE ? NOT_MINE : USED;
+            default:
+                return NOT_MINE;
+        }
+    }
+
+    // ================================================================ the guide
+
+    private void openGuide() {
+        if (guide == null) buildGuide();
+        guide.setVisibility(View.VISIBLE);
+        guide.setAlpha(0f);
+        guide.animate().alpha(1f).setDuration(Motion.FAST).start();
+        grid.start();
+        guide.post(this::placePreview);
+        focusInfo();
+        LiveGuide.of(a).refresh(this::guideChanged);
+    }
+
+    private FrameLayout top;
+    private View frame;
+    private Shade shade;
+
+    private void buildGuide() {
+        guide = new FrameLayout(a);
+        guide.setClickable(true);
+        shade = new Shade(a);
+        guide.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout column = new LinearLayout(a);
+        column.setOrientation(LinearLayout.VERTICAL);
+        top = new FrameLayout(a);
+        column.addView(top, new LinearLayout.LayoutParams(-1, 0, 42));
+        grid = new Grid(a);
+        column.addView(grid, new LinearLayout.LayoutParams(-1, 0, 58));
+        guide.addView(column, new FrameLayout.LayoutParams(-1, -1));
+
+        frame = new View(a);
+        GradientDrawable edge = new GradientDrawable();
+        edge.setColor(Color.TRANSPARENT);
+        edge.setStroke(Math.max(2, ui.dp(1.5f)), 0x55FFFFFF);
+        edge.setCornerRadius(ui.dp(10));
+        frame.setBackground(edge);
+        top.addView(frame, new FrameLayout.LayoutParams(0, 0));
+
+        LinearLayout info = new LinearLayout(a);
+        info.setOrientation(LinearLayout.VERTICAL);
+        gChannel = ui.label("", 14, Ui.ACCENT, Ui.BOLD);
+        gChannel.setSingleLine(true);
+        gChannel.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(gChannel);
+        gTitle = ui.label("", 26, Color.WHITE, Ui.BOLD);
+        gTitle.setMaxLines(2);
+        gTitle.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(gTitle);
+        LinearLayout meta = new LinearLayout(a);
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        meta.setPadding(0, ui.dp(6), 0, ui.dp(8));
+        gTimes = ui.label("", 16, Color.WHITE, Ui.MEDIUM);
+        meta.addView(gTimes);
+        gBar = new Bar(a, false);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ui.dp(70), ui.dp(4));
+        blp.setMargins(ui.dp(12), 0, ui.dp(10), 0);
+        meta.addView(gBar, blp);
+        gLeft = ui.label("", 16, Ui.TEXT_DIM, Ui.MEDIUM);
+        meta.addView(gLeft);
+        info.addView(meta);
+        gAbout = ui.label("", 15, Ui.TEXT_DIM, null);
+        gAbout.setMaxLines(4);
+        gAbout.setEllipsize(TextUtils.TruncateAt.END);
+        gAbout.setLineSpacing(ui.dp(2), 1f);
+        info.addView(gAbout);
+        top.addView(info, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(guide, new FrameLayout.LayoutParams(-1, -1));
+        guide.setVisibility(View.GONE);
+    }
+
+    /**
+     * The picture goes into the guide's corner, at the picture's own shape, with what's under
+     * the remote beside it. On a phone held upright the picture goes across the top instead,
+     * with the words under it, and the grid takes the rest.
+     */
+    private void placePreview() {
+        if (state != GUIDE) return;
+        int gw = guide.getWidth(), gh = guide.getHeight();
+        if (gw == 0 || gh == 0) { guide.post(this::placePreview); return; }
+        boolean upright = gh > gw;
+        int pad = ui.dp(18);
+        LinearLayout.LayoutParams tlp = (LinearLayout.LayoutParams) top.getLayoutParams();
+        int pw, ph;
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(-1, -1);
+        if (upright) {
+            pw = gw - 2 * pad;
+            ph = pw * 9 / 16;
+            int wanted = pad + ph + ui.dp(14) + ui.dp(150);
+            if (tlp.weight != 0 || tlp.height != wanted) {
+                tlp.weight = 0;
+                tlp.height = wanted;
+                top.setLayoutParams(tlp);
+                top.post(this::placePreview);
+                return;
+            }
+            ilp.setMargins(pad + ui.dp(4), pad + ph + ui.dp(14), pad, 0);
+            gAbout.setMaxLines(2);
+        } else {
+            if (tlp.weight != 42) {
+                tlp.weight = 42;
+                tlp.height = 0;
+                top.setLayoutParams(tlp);
+                top.post(this::placePreview);
+                return;
+            }
+            int w = top.getWidth(), h = top.getHeight();
+            if (w == 0 || h == 0) { top.post(this::placePreview); return; }
+            ph = h - 2 * pad;
+            pw = ph * 16 / 9;
+            if (pw > w * 0.5f) { pw = (int) (w * 0.5f); ph = pw * 9 / 16; }
+            ilp.setMargins(pad + pw + ui.dp(26), pad, ui.dp(28), pad);
+            gAbout.setMaxLines(4);
+        }
+        Rect at = new Rect(pad, pad, pad + pw, pad + ph);
+        int[] here = new int[2], base = new int[2];
+        top.getLocationInWindow(here);
+        root.getLocationInWindow(base);
+        at.offset(here[0] - base[0], here[1] - base[1]);
+        host.videoIn(at);
+        shade.hole(at, ui.dp(10));
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(pw + ui.dp(4), ph + ui.dp(4));
+        flp.setMargins(pad - ui.dp(2), pad - ui.dp(2), 0, 0);
+        frame.setLayoutParams(flp);
+        top.getChildAt(1).setLayoutParams(ilp);
+        grid.invalidate();
+    }
+
+    /** The guide's top shows the show under the remote, not the one playing. */
+    private void focusInfo() {
+        if (grid == null) return;
+        Iptv.Channel c = grid.channel();
+        if (c == null) return;
+        LiveGuide.Show s = grid.show();
+        long now = System.currentTimeMillis();
+        String number = c.number > 0 ? c.number + "  " : "";
+        gChannel.setText(number + c.name);
+        if (s == null) {
+            gTitle.setText(c.name);
+            gTimes.setText(LiveGuide.of(a).any() ? a.getString(R.string.live_no_info) : a.getString(R.string.live_guide_none));
+            gBar.setVisibility(View.GONE);
+            gLeft.setText("");
+            gAbout.setText("");
+            return;
+        }
+        gTitle.setText(s.title);
+        gTimes.setText(span(s));
+        boolean on = s.on(now);
+        gBar.setVisibility(on ? View.VISIBLE : View.GONE);
+        gLeft.setPadding(on ? 0 : ui.dp(14), 0, 0, 0);
+        gBar.set(part(s, now));
+        long minutes = on ? (s.end - now) / 60_000L : (s.end - s.start) / 60_000L;
+        gLeft.setText(a.getString(on ? R.string.live_minutes_left : R.string.live_minutes, (int) Math.max(1, minutes)));
+        gAbout.setText(s.about);
+    }
+
+    /**
+     * The grid of channels against time. Drawn rather than built of views: a group of
+     * thousands of channels is as quick to move through as one of ten, and the remote's keys
+     * are its own.
+     */
+    final class Grid extends View {
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), ink = new Paint(Paint.ANTI_ALIAS_FLAG), dim = new Paint(Paint.ANTI_ALIAS_FLAG),
+                head = new Paint(Paint.ANTI_ALIAS_FLAG), here = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint();
+        private final android.graphics.RectF box = new android.graphics.RectF();
+        private List<Iptv.Channel> rows = new ArrayList<>();
+        private int row, first;
+        private long from, focusAt;
+        private final int rowH = ui.dp(52), headH = ui.dp(40), gap = ui.dp(3);
+        private final java.util.Map<String, android.graphics.Bitmap> logos = new java.util.HashMap<>();
+        private final java.util.Set<String> asked = new java.util.HashSet<>();
+
+        Grid(Context c) {
+            super(c);
+            ink.setColor(Color.WHITE);
+            ink.setTextSize(sp(16));
+            ink.setTypeface(Ui.MEDIUM);
+            dim.setColor(Ui.TEXT_DIM);
+            dim.setTextSize(sp(15));
+            dim.setTypeface(Ui.MEDIUM);
+            head.setColor(Ui.TEXT_DIM);
+            head.setTextSize(sp(15));
+            head.setTypeface(Ui.MEDIUM);
+            here.setColor(Ui.ACCENT);
+            here.setTextSize(sp(15));
+            here.setTypeface(Ui.BOLD);
+            line.setColor(Ui.ACCENT);
+            line.setStrokeWidth(Math.max(2, ui.dp(1.5f)));
+        }
+
+        private float sp(float v) {
+            TextView probe = new TextView(a);
+            ui.text(probe, v);
+            return probe.getTextSize();
+        }
+
+        /** Opens on the channel playing, at now. */
+        void start() {
+            rows = host.lineUp();
+            row = 0;
+            for (int i = 0; i < rows.size(); i++) if (rows.get(i).key.equals(host.playing())) row = i;
+            long now = System.currentTimeMillis();
+            from = now - now % HALF_HOUR;
+            focusAt = now;
+            first = Math.max(0, row - 1);
+            invalidate();
+        }
+
+        Iptv.Channel channel() { return rows.isEmpty() ? null : rows.get(row); }
+
+        LiveGuide.Show show() {
+            Iptv.Channel c = channel();
+            return c == null ? null : LiveGuide.of(a).at(c.key, focusAt);
+        }
+
+        private int visible() { return Math.max(1, (getHeight() - headH) / rowH); }
+
+        private long span() { return getWidth() > getHeight() * 1.4f ? 4 * HALF_HOUR : 3 * HALF_HOUR; }
+
+        private int nameW() { return getWidth() > getHeight() * 1.4f ? (int) (getWidth() * 0.27f) : (int) (getWidth() * 0.26f); }
+
+        boolean key(int code) {
+            if (rows.isEmpty()) return false;
+            LiveGuide.Show s = show();
+            long now = System.currentTimeMillis();
+            switch (code) {
+                case KeyEvent.KEYCODE_DPAD_UP: return moveRow(-1);
+                case KeyEvent.KEYCODE_DPAD_DOWN: return moveRow(1);
+                case KeyEvent.KEYCODE_CHANNEL_UP: case KeyEvent.KEYCODE_PAGE_UP: return moveRow(-visible());
+                case KeyEvent.KEYCODE_CHANNEL_DOWN: case KeyEvent.KEYCODE_PAGE_DOWN: return moveRow(visible());
+                case KeyEvent.KEYCODE_DPAD_RIGHT: {
+                    LiveGuide.Show next = LiveGuide.of(a).after(channel().key, focusAt);
+                    long to = next != null ? next.start : Math.max(focusAt, from) + HALF_HOUR;
+                    if (to > now + 13 * 60 * 60_000L) return true;
+                    focusAt = to;
+                    while (focusAt >= from + span() - HALF_HOUR / 2) from += HALF_HOUR;
+                    invalidate();
+                    return true;
+                }
+                case KeyEvent.KEYCODE_DPAD_LEFT: {
+                    long to = s != null ? s.start - 1 : Math.min(focusAt, from + span()) - HALF_HOUR;
+                    LiveGuide.Show before = LiveGuide.of(a).at(channel().key, to);
+                    if (before != null) to = Math.max(before.start, to - 1);
+                    long floor = now - now % HALF_HOUR - 2 * 60 * 60_000L;
+                    if (to < floor) return true;
+                    focusAt = Math.max(to, floor);
+                    while (focusAt < from) from -= HALF_HOUR;
+                    invalidate();
+                    return true;
+                }
+                case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                    choose();
+                    return true;
+                default: return false;
+            }
+        }
+
+        /** OK on another channel plays it in the corner; OK on the one playing goes back to it full screen. */
+        private void choose() {
+            Iptv.Channel c = channel();
+            if (c == null) return;
+            if (c.key.equals(host.playing())) { LiveControls.this.show(HIDDEN); return; }
+            host.tune(c);
+            invalidate();
+        }
+
+        private boolean moveRow(int by) {
+            int to = Math.max(0, Math.min(rows.size() - 1, row + by));
+            if (to == row) return true;
+            row = to;
+            int seen = visible();
+            if (row < first) first = row;
+            if (row >= first + seen) first = row - seen + 1;
+            invalidate();
+            return true;
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            if (e.getAction() != MotionEvent.ACTION_UP) return true;
+            int r = first + (int) ((e.getY() - headH) / rowH);
+            if (e.getY() < headH || r < 0 || r >= rows.size()) return true;
+            float x = e.getX();
+            long t = x <= nameW() ? System.currentTimeMillis() : from + (long) ((x - nameW()) / (getWidth() - nameW()) * span());
+            boolean same = r == row && (show() == null || show().on(t));
+            row = r;
+            focusAt = Math.max(t, System.currentTimeMillis() - 2 * 60 * 60_000L);
+            if (same) choose();
+            invalidate();
+            focusInfo();
+            return true;
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), names = nameW();
+            if (w == 0 || rows.isEmpty()) return;
+            long now = System.currentTimeMillis(), span = span();
+            float perMs = (w - names - ui.dp(16)) / (float) span;
+            int left = names;
+
+            // The clock and the half hours along the top.
+            String today = DateUtils.formatDateTime(a, now, DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_ALL
+                    | DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_NO_YEAR | DateUtils.FORMAT_SHOW_TIME);
+            here.setTextSize(head.getTextSize());
+            c.drawText(fit(today, here, names - ui.dp(30)), ui.dp(24), headH * 0.62f, here);
+            for (long t = from; t < from + span; t += HALF_HOUR) {
+                float x = left + (t - from) * perMs;
+                c.drawText(clock.format(new Date(t)), x + ui.dp(8), headH * 0.62f, head);
+            }
+            fill.setColor(0x33FFFFFF);
+            c.drawRect(left, headH - ui.dp(1), w, headH, fill);
+
+            int seen = visible();
+            for (int i = 0; i < seen && first + i < rows.size(); i++) {
+                Iptv.Channel ch = rows.get(first + i);
+                int y = headH + i * rowH;
+                boolean focused = first + i == row, playing = ch.key.equals(host.playing());
+                drawName(c, ch, y, names, playing, focused);
+                List<LiveGuide.Show> shows = LiveGuide.of(a).shows(ch.key);
+                boolean any = false;
+                for (LiveGuide.Show s : shows) {
+                    if (s.end <= from || s.start >= from + span) continue;
+                    any = true;
+                    float x0 = left + Math.max(0, s.start - from) * perMs, x1 = left + Math.min(span, s.end - from) * perMs;
+                    boolean on = focused && s.on(focusAt);
+                    cell(c, x0, y, x1, s.title, on, focused, s.on(now), s.fresh ? a.getString(R.string.live_tag_new) : s.live ? a.getString(R.string.live_tag_live) : null);
+                }
+                if (!any) cell(c, left, y, left + span * perMs, a.getString(LiveGuide.of(a).any() ? R.string.live_no_info : R.string.live_guide_none), focused, focused, false, null);
+            }
+
+            // Now: a line in the accent through every row, with a dot where it meets the hours.
+            if (now >= from && now < from + span) {
+                float x = left + (now - from) * perMs;
+                c.drawLine(x, headH - ui.dp(4), x, headH + Math.min(seen, rows.size() - first) * rowH, line);
+                fill.setColor(Ui.ACCENT);
+                c.drawCircle(x, headH - ui.dp(4), ui.dp(4), fill);
+            }
+        }
+
+        private void drawName(Canvas c, Iptv.Channel ch, int y, int names, boolean playing, boolean focused) {
+            int pad = ui.dp(20), logoW = ui.dp(54), mid = y + rowH / 2;
+            if (focused) {
+                fill.setColor(0x1FFFFFFF);
+                box.set(ui.dp(10), y + gap, names - ui.dp(6), y + rowH - gap);
+                c.drawRoundRect(box, ui.dp(8), ui.dp(8), fill);
+            }
+            android.graphics.Bitmap mark = logo(ch);
+            int textX = pad + logoW + ui.dp(12);
+            if (mark != null) {
+                float scale = Math.min(logoW / (float) mark.getWidth(), (rowH - ui.dp(16)) / (float) mark.getHeight());
+                float bw = mark.getWidth() * scale, bh = mark.getHeight() * scale;
+                box.set(pad + (logoW - bw) / 2, mid - bh / 2, pad + (logoW + bw) / 2, mid + bh / 2);
+                c.drawBitmap(mark, null, box, null);
+            }
+            Paint p = playing ? here : ink;
+            p.setTextSize(ink.getTextSize());
+            String name = (ch.number > 0 ? ch.number + "  " : "") + ch.name;
+            float room = names - textX - ui.dp(30);
+            if (room < ui.dp(90)) {
+                // Narrow (a phone held upright): the logo says it, or the name has the whole column.
+                if (mark == null) c.drawText(fit(name, p, names - pad - ui.dp(30)), pad, mid + p.getTextSize() * 0.35f, p);
+            } else {
+                c.drawText(fit(name, p, room), textX, mid + p.getTextSize() * 0.35f, p);
+            }
+            if (playing) {
+                // The one playing: a small play mark at the end of its name.
+                android.graphics.Path tri = new android.graphics.Path();
+                float tx = names - ui.dp(22), s = ui.dp(6);
+                tri.moveTo(tx, mid - s);
+                tri.lineTo(tx + s * 1.5f, mid);
+                tri.lineTo(tx, mid + s);
+                tri.close();
+                fill.setColor(Ui.ACCENT);
+                c.drawPath(tri, fill);
+            }
+        }
+
+        private void cell(Canvas c, float x0, int y, float x1, String title, boolean under, boolean rowFocused, boolean airing, String tag) {
+            box.set(x0 + gap, y + gap, x1 - gap, y + rowH - gap);
+            if (box.width() < ui.dp(4)) return;
+            if (under) {
+                fill.setColor(Ui.ACCENT);
+                c.drawRoundRect(box, ui.dp(6), ui.dp(6), fill);
+            } else {
+                fill.setColor(rowFocused ? 0x40FFFFFF : airing ? 0x2EFFFFFF : 0x1AFFFFFF);
+                c.drawRoundRect(box, ui.dp(6), ui.dp(6), fill);
+            }
+            Paint p = under ? dim : ink;
+            if (under) { p = new Paint(ink); p.setColor(Ui.ON_ACCENT); }
+            float room = box.width() - ui.dp(24);
+            if (room <= ui.dp(10)) return;
+            String shown = fit(title, p, tag != null ? room - ui.dp(40) : room);
+            float tx = box.left + ui.dp(12), ty = box.centerY() + p.getTextSize() * 0.35f;
+            c.save();
+            c.clipRect(box);
+            c.drawText(shown, tx, ty, p);
+            if (tag != null && room > ui.dp(80)) {
+                Paint small = new Paint(p);
+                small.setTextSize(p.getTextSize() * 0.68f);
+                small.setTypeface(Ui.BOLD);
+                c.drawText(tag, tx + p.measureText(shown) + ui.dp(8), ty - p.getTextSize() * 0.3f, small);
+            }
+            c.restore();
+        }
+
+        private String fit(String s, Paint p, float room) {
+            if (room <= 0) return "";
+            if (p.measureText(s) <= room) return s;
+            int n = p.breakText(s, true, room - p.measureText("…"), null);
+            return n <= 0 ? "" : s.substring(0, n).trim() + "…";
+        }
+
+        /** A channel's logo, fetched once and kept while the guide is open. */
+        private android.graphics.Bitmap logo(final Iptv.Channel ch) {
+            if (ch.logo.isEmpty()) return null;
+            android.graphics.Bitmap had = logos.get(ch.logo);
+            if (had != null || !asked.add(ch.logo)) return had;
+            final ImageView holder = new ImageView(a);
+            holder.setLayoutParams(new ViewGroup.LayoutParams(ui.dp(54), ui.dp(36)));
+            images.load(holder, ch.logo, ui.dp(108), true, () -> {
+                android.graphics.drawable.Drawable d = holder.getDrawable();
+                if (d instanceof android.graphics.drawable.BitmapDrawable) {
+                    logos.put(ch.logo, ((android.graphics.drawable.BitmapDrawable) d).getBitmap());
+                    invalidate();
+                }
+            });
+            return null;
+        }
+    }
+
+    // ================================================================ the guide's backdrop
+
+    /**
+     * The guide's dark background, with a window left in it where the picture plays. The
+     * picture is drawn behind everything else, so the window is what lets it show.
+     */
+    static final class Shade extends View {
+        private final Paint dark = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint();
+        private final android.graphics.Path cut = new android.graphics.Path();
+        private final android.graphics.RectF hole = new android.graphics.RectF();
+        private float radius;
+
+        Shade(Context c) {
+            super(c);
+            dark.setColor(Ui.bg(0xF5));
+        }
+
+        void hole(Rect r, float radius) {
+            if (r == null) hole.setEmpty(); else hole.set(r);
+            this.radius = radius;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
+            cut.reset();
+            cut.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+            cut.addRect(0, 0, w, h, android.graphics.Path.Direction.CW);
+            if (!hole.isEmpty()) cut.addRoundRect(hole, radius, radius, android.graphics.Path.Direction.CW);
+            c.drawPath(cut, dark);
+            // A breath of the accent from the top, so the guide wears the colour the app does.
+            glow.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.45f, (Ui.ACCENT & 0x00FFFFFF) | 0x26000000, 0, android.graphics.Shader.TileMode.CLAMP));
+            c.drawPath(cut, glow);
+        }
+    }
+
+    // ================================================================ a progress line
+
+    /** A thin line filled in the accent as far as a show has got; the row's version carries a dot and says paused. */
+    static final class Bar extends View {
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), done = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final boolean big;
+        private float part = -1f;
+        boolean paused;
+
+        Bar(Context c, boolean big) {
+            super(c);
+            this.big = big;
+            track.setColor(0x4DFFFFFF);
+            done.setColor(Ui.ACCENT);
+            ring.setColor(Ui.ACCENT);
+            ring.setStyle(Paint.Style.STROKE);
+        }
+
+        void set(float part) { this.part = part; invalidate(); }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density;
+            float thick = big ? (isFocused() ? 6 * d : 3 * d) : h, y = h / 2f, r = thick / 2f;
+            float x0 = big ? 10 * d : 0, x1 = big ? w - 10 * d : w;
+            c.drawRoundRect(x0, y - thick / 2, x1, y + thick / 2, r, r, track);
+            if (part < 0) return;
+            float x = x0 + (x1 - x0) * part;
+            c.drawRoundRect(x0, y - thick / 2, Math.max(x0 + thick, x), y + thick / 2, r, r, done);
+            if (!big) return;
+            float dot = (isFocused() ? 8 : 6) * d;
+            c.drawCircle(x, y, dot, done);
+            if (isFocused()) {
+                ring.setStrokeWidth(2 * d);
+                ring.setColor(Color.WHITE);
+                c.drawCircle(x, y, dot + 3 * d, ring);
+            }
+            if (paused) {
+                // Two short bars by the dot: the channel is paused here.
+                Paint white = new Paint(Paint.ANTI_ALIAS_FLAG);
+                white.setColor(Color.WHITE);
+                c.drawRect(x + 14 * d, y - 6 * d, x + 17 * d, y + 6 * d, white);
+                c.drawRect(x + 20 * d, y - 6 * d, x + 23 * d, y + 6 * d, white);
+            }
+        }
+
+        @Override
+        protected void onFocusChanged(boolean gained, int direction, Rect previous) {
+            super.onFocusChanged(gained, direction, previous);
+            invalidate();
+        }
+    }
+}
