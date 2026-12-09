@@ -3,6 +3,29 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.38.0 — 2026-12-09
+
+### Added
+- **Live TV looks like a TV box.** Nothing covers the picture until it's
+  asked for. OK brings up a banner: the channel's logo, what's on, how far
+  through it is, minutes left, the picture and sound (HD, frame rate,
+  stereo) and what's on next. Down from there opens a row: pause, the TV
+  guide, channels watched lately, the player's options, and the channels of
+  the group with what's on each.
+- **TV guide.** A grid of channels against the time, with the channel still
+  playing in the corner and the show under the remote described beside it.
+  OK on another channel plays it in the corner; OK on the one playing goes
+  back to it full screen. A remote's Guide button opens it from anywhere.
+- **Guides come with the playlist.** The guide named in an M3U playlist, or
+  the one an Xtream login has, is read every six hours. Only the hours
+  around now are kept, so even a very large guide takes little room.
+- Everything takes the accent colour picked in Settings › Look.
+
+### Changed
+- "More like this" no longer opens on a channel.
+- Up and down still change channel; left and right, play/pause and the
+  full control bar (now under Options) work as before.
+
 ## 0.37.1 — 2026-12-07
 
 ### Changed

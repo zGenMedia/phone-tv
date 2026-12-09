@@ -209,6 +209,7 @@ final class Iptv {
         bySource.remove(id);
         //noinspection ResultOfMethodCallIgnored
         new File(dir, id + ".tsv").delete();
+        LiveGuide.of(context).drop(id);
         String prefix = id + "|";
         for (String k : new String[]{"iptvFavs", "iptvHidden", "iptvRecent"}) {
             List<String> kept = new ArrayList<>();
