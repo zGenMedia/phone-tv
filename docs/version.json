@@ -1,22 +1,22 @@
 {
-  "versionCode": 75,
-  "versionName": "0.37.1",
+  "versionCode": 76,
+  "versionName": "0.38.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "07c07cfc1f290dda723449d18ae9d99c0e2a235f24366391263899d59f74b226",
-  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "ba32c34e1190f39b195e172bde46e30e97c88179845a79cef310491d3e8b7691"},
+  "sha256": "c90b47aa685645de5d299f8bef7070521c2f55f5233193771e395d87daf167f4",
+  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "2181231b7e4faf0f0d233abba5442b767505f789cffbdcc9388f8a6c61521183"},
   "plugIns": {
     "formats": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "bdd423dfd5d244c7410468d3512ac783092706c9e1cd7669ff78b10129c551c5"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "d7bcd4c384bda3217385a075f1894e20184d8a5d2d2ab2b19deb3d2a303b15c7"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "367c5aa6f8812020bb9cad1ff4acc7bd3c774642e85e2356f88a4a6fd5ce3c3f"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "42d0ccf4a4ba754f22320afc31ae24c7460706205fa5f0d80438ea0990ae482e"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "05532d1a55fb2eb51b04bc96e76b59373ca4e50d1ba9b499dcea238734e7a418"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "fa93aeaef07585ade9e433f42945c58ee6f48af2f50d29b707cd606eec13073d"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "fe79fedbd00e1af3e065699e2f596a15df52ee98dd6679034e7ec1073ba0f255"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "cd05aa0a040ab8adb2e90d015d91a1aca95ddf9ef21ccb80fefbbe1c71c026c2"}
     },
     "torrents": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "9a020d4addfd28ad5861c15b55a2c02a9f3c9cc6fffab6f90a684d7b0df474ef"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "36750c4ee4602774d91fffa6dbfa179b48bbfd98a75eac6a1efa451e44b7107c"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "299e9e21bdae73635e6e02c2593901ba5ad2bd71b4718436568d13c25d2e60ac"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "34e301610a0ed6da51d760673a01b3efcfaf052a2f05c41e1acc7aaad80a157f"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "33d512edde583801286b5400b662d7e6d0f20d77a1a9c83ac4d553e429a9eb3c"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "e21064dd2b3b336e6b9b82a163e39c7d81a86046f57466fb3be8232bd0f19c6a"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "0cfde3b8fd8272662016ef38aa98e8250ef92a149b286d946fd6e8536134f5c6"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "3c63b8be7f420b27f45bf104f0c5d05b569042a9151c46edaa30d85d1b5674d8"}
     }
   },
-  "notes": "If you run the complete Phone TV, updates are the complete download, the same as always, and nothing is asked again. New: a 2 MB base app with plug-ins for people who want a smaller install."
+  "notes": "Live TV now looks like a TV box: a banner with what's on and what's next, a row of channels with what's on each, and a full TV guide with the channel still playing in the corner. The guide comes from your own playlist and takes the colour you picked."
 }
