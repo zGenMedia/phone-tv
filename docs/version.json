@@ -1,22 +1,22 @@
 {
-  "versionCode": 76,
-  "versionName": "0.38.0",
+  "versionCode": 77,
+  "versionName": "0.38.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "c90b47aa685645de5d299f8bef7070521c2f55f5233193771e395d87daf167f4",
-  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "2181231b7e4faf0f0d233abba5442b767505f789cffbdcc9388f8a6c61521183"},
+  "sha256": "e127c22b55d270fd714ccca36b6ee6e7bd006aa4e6caa144338cf80db264dbcb",
+  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "a02c44f5a250f1335d2fd9233d54dba672ebe3278370576b08e235d5ad8dc5a2"},
   "plugIns": {
     "formats": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "05532d1a55fb2eb51b04bc96e76b59373ca4e50d1ba9b499dcea238734e7a418"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "fa93aeaef07585ade9e433f42945c58ee6f48af2f50d29b707cd606eec13073d"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "fe79fedbd00e1af3e065699e2f596a15df52ee98dd6679034e7ec1073ba0f255"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "cd05aa0a040ab8adb2e90d015d91a1aca95ddf9ef21ccb80fefbbe1c71c026c2"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "9154acd5d2c972994a746257d299e90d35385ea2032dd2faecc826ab7662f5cf"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "fc4cdbc2e362f6afc2a1bcfdccc33834d75e93193caa08586fa7070d543b3c77"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "4d6fb08b606e9f8a1c65f1d288fcbf66d2e9ceb1df1bdbc0eecfd783394e6aa2"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "17ef5f9350c0982e79b5e0992931eb7ef1af3fe0cce08cd4380fe924a3cb792c"}
     },
     "torrents": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "33d512edde583801286b5400b662d7e6d0f20d77a1a9c83ac4d553e429a9eb3c"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "e21064dd2b3b336e6b9b82a163e39c7d81a86046f57466fb3be8232bd0f19c6a"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "0cfde3b8fd8272662016ef38aa98e8250ef92a149b286d946fd6e8536134f5c6"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "3c63b8be7f420b27f45bf104f0c5d05b569042a9151c46edaa30d85d1b5674d8"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "e8cba725dc159a1f4b60e7318db28e8a1560dfff02d9587dd3d2750d99e89f07"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "339378f62db421e472ba459720530e969ae6c3bc0e4e45d444c2865db79e9dcb"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "49ef0fcb209412b0f848beab33cb6d7f3f34956215d3e79e31626d9a99f8c3d6"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "367d8c0e1852e609b0b4e50e0db947bcd8542bb5b64a4392d74c9dada2950c5e"}
     }
   },
-  "notes": "Live TV now looks like a TV box: a banner with what's on and what's next, a row of channels with what's on each, and a full TV guide with the channel still playing in the corner. The guide comes from your own playlist and takes the colour you picked."
+  "notes": "OK twice on a channel shows the channels watched lately. The TV guide moves smoothly and more playlists get a guide. Back twice from inside a tab stays on For you. Real-Debrid keeps working on a TV set up from another one."
 }
