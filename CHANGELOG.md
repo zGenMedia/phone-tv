@@ -3,6 +3,27 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.38.1 — 2026-12-09
+
+### Added
+- **OK twice on a channel shows the channels watched lately,** with the one
+  before this already under the remote, so OK goes straight back to it.
+- **More playlists get a guide.** An M3U link from an Xtream server
+  (get.php with a login) now reads that server's guide, and a playlist that
+  names no guide uses the one set in Settings › TV guide. "Getting the
+  guide…" shows while it loads.
+
+### Changed
+- The TV guide glides from row to row and along the hours instead of
+  jumping, and the row under the banner opens without rebuilding every time.
+
+### Fixed
+- **Back twice from inside a tab now stays on For you.** It used to land on
+  For you and then bounce back to the tab it came from.
+- **Real-Debrid on a TV set up from another one.** Both TVs share one
+  sign-in, and each new key one fetches ends the other's. A TV whose key is
+  turned away now fetches its own and tries again, instead of failing.
+
 ## 0.38.0 — 2026-12-09
 
 ### Added

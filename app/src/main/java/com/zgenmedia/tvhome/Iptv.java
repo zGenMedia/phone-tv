@@ -88,6 +88,18 @@ final class Iptv {
         String guideUrl() {
             if (!guide.isEmpty()) return guide;
             if (XTREAM.equals(kind)) return server() + "/xmltv.php?username=" + enc(user) + "&password=" + enc(pass);
+            // Most providers' M3U links are an Xtream server's get.php: the same login reads its guide.
+            try {
+                android.net.Uri u = android.net.Uri.parse(url);
+                String path = u.getPath() == null ? "" : u.getPath();
+                String name = u.getQueryParameter("username"), word = u.getQueryParameter("password");
+                if (path.endsWith("/get.php") && name != null && word != null) {
+                    return u.buildUpon().path(path.substring(0, path.length() - "get.php".length()) + "xmltv.php").clearQuery()
+                            .appendQueryParameter("username", name).appendQueryParameter("password", word).build().toString();
+                }
+            } catch (RuntimeException notAnAddress) {
+                // Then there's no guide to find this way.
+            }
             return "";
         }
 

@@ -253,13 +253,23 @@ final class Debrid {
     }
 
     /** Real-Debrid's code sign-in gives a key that lasts an hour and a way to get the next one. */
-    private static String realDebridKey(Prefs prefs) throws IOException {
+    private static String realDebridKey(Prefs prefs) throws IOException { return realDebridKey(prefs, null); }
+
+    /**
+     * @param refused a key the service has just turned away: a new one is fetched even if this
+     *                one should still have time left. Two devices set up from one (a set-up sent
+     *                to a new TV) share one sign-in, and each new key one of them fetches ends the
+     *                other's, so a refusal means "fetch your own", not "signed out".
+     */
+    private static String realDebridKey(Prefs prefs, String refused) throws IOException {
         String key = prefs.debridKey(REAL_DEBRID);
         String[] renewal = prefs.debridRenewal(); // client, secret, refresh token, good until
-        if (renewal[2].isEmpty() || System.currentTimeMillis() < Long.parseLong(renewal[3]) - 60_000) return key;
+        boolean stale = refused != null && refused.equals(key);
+        if (renewal[2].isEmpty() || (!stale && System.currentTimeMillis() < Long.parseLong(renewal[3]) - 60_000)) return key;
         synchronized (Debrid.class) {
             renewal = prefs.debridRenewal();
-            if (System.currentTimeMillis() < Long.parseLong(renewal[3]) - 60_000) return prefs.debridKey(REAL_DEBRID);
+            stale = refused != null && refused.equals(prefs.debridKey(REAL_DEBRID));
+            if (!stale && System.currentTimeMillis() < Long.parseLong(renewal[3]) - 60_000) return prefs.debridKey(REAL_DEBRID);
             Answer token = form(RD_AUTH + "token", null, "client_id", renewal[0], "client_secret", renewal[1], "code", renewal[2],
                     "grant_type", "http://oauth.net/grant_type/device/1.0");
             mustBeLetIn(token);
@@ -318,6 +328,11 @@ final class Debrid {
     private static Link viaRealDebrid(Prefs prefs, Wanted w) throws IOException, JSONException {
         String key = realDebridKey(prefs);
         Answer added = form(RD + "torrents/addMagnet", key, "magnet", w.magnet());
+        if (added.code == 401 || added.code == 403) {
+            // Turned away: most often another device signed in with the same account has fetched a newer key.
+            String fresh = realDebridKey(prefs, key);
+            if (!fresh.equals(key)) { key = fresh; added = form(RD + "torrents/addMagnet", key, "magnet", w.magnet()); }
+        }
         mustBeLetIn(added);
         String id = added.ok() ? added.json().optString("id") : "";
         if (id.isEmpty()) throw new NotHeld("Real-Debrid wouldn't take the torrent");

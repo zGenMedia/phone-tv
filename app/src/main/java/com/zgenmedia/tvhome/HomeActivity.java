@@ -1498,6 +1498,7 @@ public class HomeActivity extends Activity {
         boolean caseUp = overlay instanceof CaseScreen && ((CaseScreen) overlay).forTv();
         if (caseUp) return; // with a TV attached, Home on the phone is the case screen
         while (overlay != null) closeOverlay();
+        if (tabFollow != null) main.removeCallbacks(tabFollow); // a tab the remote rested on on the way must not open after this
         if (tab != TAB_FOR_YOU) { tab = TAB_FOR_YOU; render(); }
         else if (scroll != null) { Motion.glideY(scroll, 0); setTopBarVisible(true); }
     }
@@ -1969,6 +1970,9 @@ public class HomeActivity extends Activity {
         }
         topBar = buildTopBar();
         home.addView(topBar, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        // Focus on another tab's place in the top menu isn't kept when the page changes: landing
+        // there would open that tab again (Back twice to For you would bounce straight back).
+        if (restoreFocusKey != null && restoreFocusKey.startsWith("tab:") && !restoreFocusKey.equals("tab:" + tab)) restoreFocusKey = "tab:" + tab;
         View target = restoreFocusKey == null ? null : focusTarget(restoreFocusKey);
         if (target != null) target.post(target::requestFocus);
     }
