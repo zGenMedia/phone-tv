@@ -106,6 +106,9 @@ final class LiveGuide {
         return null;
     }
 
+    /** Fetching a guide now. */
+    synchronized boolean busy() { return busy; }
+
     synchronized boolean any() {
         if (!readFiles) readAll();
         return !byChannel.isEmpty();
@@ -128,6 +131,8 @@ final class LiveGuide {
             boolean changed = false;
             for (Iptv.Source s : Iptv.of(context).sources()) {
                 String address = s.guideUrl();
+                // A playlist that names no guide reads the one set in Settings › TV guide, if there is one.
+                if (address.isEmpty()) address = new Prefs(context).epgUrl().trim();
                 File f = file(s.id);
                 if (address.isEmpty() || (f.exists() && System.currentTimeMillis() - f.lastModified() < FRESH_FOR)) continue;
                 try {

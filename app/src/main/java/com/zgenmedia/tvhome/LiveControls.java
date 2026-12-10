@@ -60,6 +60,9 @@ final class LiveControls {
     static final int HIDDEN = 0, BANNER = 1, ROW = 2, GUIDE = 3;
     /** What {@link #onKey} did with a key. */
     static final int NOT_MINE = 0, USED = 1, FOR_VIEWS = 2;
+    /** Two OKs this close together are a double press. */
+    private static final long TWICE_MS = 450;
+    private long lastOkAt;
     private static final long BANNER_MS = 6_000, ROW_MS = 12_000, HALF_HOUR = 30 * 60_000L;
 
     private final Context a;
@@ -262,25 +265,63 @@ final class LiveControls {
         return Color.rgb(r, g, b);
     }
 
-    private void fillTiles() {
-        tiles.removeAllViews();
+    /** What the row was last built for: the channel playing and which list. Built again only when that changes, or a minute on. */
+    private String tilesFor = "";
+    private long tilesAt;
+    private List<Iptv.Channel> tileLine = new ArrayList<>();
+    private int tileStart, tilesMade;
+    private static final int TILES_AT_ONCE = 14;
+
+    private void fillTiles() { fillTiles(false); }
+
+    private void fillTiles(boolean always) {
+        String wanted = host.playing() + "|" + showingHistory;
         long now = System.currentTimeMillis();
+        if (!always && wanted.equals(tilesFor) && now - tilesAt < 60_000 && tiles.getChildCount() > 0) return;
+        tilesFor = wanted;
+        tilesAt = now;
+        tiles.removeAllViews();
         playTile = actionTile(host.paused() ? "▶" : "❚❚", a.getString(host.paused() ? R.string.live_resume : R.string.live_pause), () -> { host.togglePlay(); fill(); });
         guideTile = actionTile("▦", a.getString(R.string.live_tv_guide), () -> show(GUIDE));
         historyTile = actionTile("↺", a.getString(showingHistory ? R.string.live_this_group : R.string.live_history), () -> {
             showingHistory = !showingHistory;
-            fillTiles();
+            fillTiles(true);
             if (historyTile != null) historyTile.requestFocus();
         });
         actionTile("⋯", a.getString(R.string.live_options), () -> { show(HIDDEN); host.showOptions(); });
-        List<Iptv.Channel> line = showingHistory ? Iptv.of(a).recent() : host.lineUp();
+        tileLine = showingHistory ? Iptv.of(a).recent() : host.lineUp();
         // The group starts at the channel playing and goes round, so the ones after it are a
         // press away and the guide and history tiles stay in sight.
-        int at = 0;
-        if (!showingHistory) for (int i = 0; i < line.size(); i++) if (line.get(i).key.equals(host.playing())) at = i;
-        int many = Math.min(line.size(), 60);
-        for (int i = 0; i < many; i++) channelTile(line.get((at + i) % line.size()), now);
+        tileStart = 0;
+        if (!showingHistory) for (int i = 0; i < tileLine.size(); i++) if (tileLine.get(i).key.equals(host.playing())) tileStart = i;
+        tilesMade = 0;
+        moreTiles();
         tileStrip.scrollTo(0, 0);
+    }
+
+    /** A few more channels on the end of the row; called again as the remote nears the last one. */
+    private void moreTiles() {
+        long now = System.currentTimeMillis();
+        int upTo = Math.min(tileLine.size(), tilesMade + TILES_AT_ONCE);
+        for (; tilesMade < upTo; tilesMade++) {
+            final int n = tilesMade;
+            View t = channelTile(tileLine.get((tileStart + n) % tileLine.size()), now);
+            t.setOnFocusChangeListener((v, has) -> {
+                Ui.lift(v, has);
+                if (has && n >= tilesMade - 3 && tilesMade < tileLine.size()) v.post(this::moreTiles);
+            });
+        }
+    }
+
+    /** OK twice, quickly: the channels watched lately, with the one before this ready to go back to. */
+    private void openHistory() {
+        showingHistory = true;
+        if (state != ROW) show(ROW); else fillTiles();
+        // Action tiles first (four), then the history: this channel, then the one before it.
+        int previous = 4 + (tileLine.size() > 1 && tileLine.get(0).key.equals(host.playing()) ? 1 : 0);
+        View pick = tiles.getChildCount() > previous ? tiles.getChildAt(previous) : historyTile;
+        if (pick != null) pick.requestFocus();
+        stillThere();
     }
 
     /** Puts what's on now into the banner. */
@@ -307,7 +348,7 @@ final class LiveControls {
             showTitle.setText(c.name);
             times.setVisibility(View.GONE);
             showBar.setVisibility(View.GONE);
-            left.setText(LiveGuide.of(a).any() ? a.getString(R.string.live_no_info) : "");
+            left.setText(LiveGuide.of(a).busy() ? a.getString(R.string.live_guide_loading) : LiveGuide.of(a).any() ? a.getString(R.string.live_no_info) : "");
             about.setVisibility(View.GONE);
             channelName.setText(number.isEmpty() ? LiveTv.groupName(a, c.group) : number.trim());
             channelName.setPadding(left.getText().length() > 0 ? ui.dp(22) : 0, 0, ui.dp(10), 0);
@@ -425,18 +466,26 @@ final class LiveControls {
         if (code == KeyEvent.KEYCODE_GUIDE) { show(state == GUIDE ? HIDDEN : GUIDE); return USED; }
         switch (state) {
             case HIDDEN:
-                if (ok) { show(BANNER); return USED; }
+                if (ok) { lastOkAt = e.getEventTime(); show(BANNER); return USED; }
                 if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO) { show(code == KeyEvent.KEYCODE_INFO ? BANNER : ROW); return USED; }
                 return NOT_MINE;
             case BANNER:
                 if (back) { show(HIDDEN); return USED; }
-                if (ok || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MENU) { show(ROW); return USED; }
+                if (ok && e.getEventTime() - lastOkAt < TWICE_MS) { lastOkAt = 0; openHistory(); return USED; }
+                if (ok) lastOkAt = e.getEventTime();
+                if (ok || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MENU) {
+                    if (showingHistory && !ok) { showingHistory = false; }
+                    show(ROW);
+                    return USED;
+                }
                 if (code == KeyEvent.KEYCODE_DPAD_UP) { show(HIDDEN); return USED; }
                 if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) { stillThere(); return USED; }
                 return NOT_MINE;
             case ROW:
                 stillThere();
                 if (back) { show(HIDDEN); return USED; }
+                // The second of two quick OKs that opened the row: the history, not the tile under the remote.
+                if (ok && e.getEventTime() - lastOkAt < TWICE_MS) { lastOkAt = 0; openHistory(); return USED; }
                 if (code == KeyEvent.KEYCODE_DPAD_UP && timeline.isFocused()) { show(BANNER); return USED; }
                 if (timeline.isFocused() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) return USED;
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN && !timeline.isFocused()) return USED; // nothing below the row
@@ -591,7 +640,7 @@ final class LiveControls {
         gChannel.setText(number + c.name);
         if (s == null) {
             gTitle.setText(c.name);
-            gTimes.setText(LiveGuide.of(a).any() ? a.getString(R.string.live_no_info) : a.getString(R.string.live_guide_none));
+            gTimes.setText(a.getString(LiveGuide.of(a).busy() ? R.string.live_guide_loading : LiveGuide.of(a).any() ? R.string.live_no_info : R.string.live_guide_none));
             gBar.setVisibility(View.GONE);
             gLeft.setText("");
             gAbout.setText("");
@@ -618,6 +667,13 @@ final class LiveControls {
                 head = new Paint(Paint.ANTI_ALIAS_FLAG), here = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint();
         private final android.graphics.RectF box = new android.graphics.RectF();
         private List<Iptv.Channel> rows = new ArrayList<>();
+        /** Where the drawing has got to while it glides after the remote: the top row, and the start of the hours. */
+        private float shownFirst;
+        private double shownFrom;
+        private android.animation.ValueAnimator glider;
+        private String today = "", tagNew, tagLive;
+        private long todayAt = -1;
+        private final Paint onAccent = new Paint(Paint.ANTI_ALIAS_FLAG), small = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int row, first;
         private long from, focusAt;
         private final int rowH = ui.dp(52), headH = ui.dp(40), gap = ui.dp(3);
@@ -640,6 +696,11 @@ final class LiveControls {
             here.setTypeface(Ui.BOLD);
             line.setColor(Ui.ACCENT);
             line.setStrokeWidth(Math.max(2, ui.dp(1.5f)));
+            onAccent.set(ink);
+            onAccent.setColor(Ui.ON_ACCENT);
+            small.setTypeface(Ui.BOLD);
+            tagNew = a.getString(R.string.live_tag_new);
+            tagLive = a.getString(R.string.live_tag_live);
         }
 
         private float sp(float v) {
@@ -657,6 +718,9 @@ final class LiveControls {
             from = now - now % HALF_HOUR;
             focusAt = now;
             first = Math.max(0, row - 1);
+            shownFirst = first;
+            shownFrom = from;
+            if (glider != null) glider.cancel();
             invalidate();
         }
 
@@ -688,7 +752,7 @@ final class LiveControls {
                     if (to > now + 13 * 60 * 60_000L) return true;
                     focusAt = to;
                     while (focusAt >= from + span() - HALF_HOUR / 2) from += HALF_HOUR;
-                    invalidate();
+                    glide();
                     return true;
                 }
                 case KeyEvent.KEYCODE_DPAD_LEFT: {
@@ -699,7 +763,7 @@ final class LiveControls {
                     if (to < floor) return true;
                     focusAt = Math.max(to, floor);
                     while (focusAt < from) from -= HALF_HOUR;
-                    invalidate();
+                    glide();
                     return true;
                 }
                 case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
@@ -722,10 +786,12 @@ final class LiveControls {
             int to = Math.max(0, Math.min(rows.size() - 1, row + by));
             if (to == row) return true;
             row = to;
+            // A row of what's next stays in view past the focus, so the remote never runs into the edge.
             int seen = visible();
-            if (row < first) first = row;
-            if (row >= first + seen) first = row - seen + 1;
-            invalidate();
+            if (row <= first && first > 0) first = Math.max(0, row - 1);
+            if (row >= first + seen - 1) first = Math.min(Math.max(0, rows.size() - seen), row - seen + 2);
+            first = Math.max(0, first);
+            glide();
             return true;
         }
 
@@ -747,49 +813,84 @@ final class LiveControls {
 
         @Override
         protected void onDraw(Canvas c) {
-            int w = getWidth(), names = nameW();
+            int w = getWidth(), h = getHeight(), names = nameW();
             if (w == 0 || rows.isEmpty()) return;
-            long now = System.currentTimeMillis(), span = span();
+            long now = System.currentTimeMillis(), span = span(), fromT = (long) shownFrom;
             float perMs = (w - names - ui.dp(16)) / (float) span;
             int left = names;
 
             // The clock and the half hours along the top.
-            String today = DateUtils.formatDateTime(a, now, DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_ALL
-                    | DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_NO_YEAR | DateUtils.FORMAT_SHOW_TIME);
+            if (now / 60_000L != todayAt) {
+                todayAt = now / 60_000L;
+                today = DateUtils.formatDateTime(a, now, DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_ALL
+                        | DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_NO_YEAR | DateUtils.FORMAT_SHOW_TIME);
+            }
             here.setTextSize(head.getTextSize());
             c.drawText(fit(today, here, names - ui.dp(30)), ui.dp(24), headH * 0.62f, here);
-            for (long t = from; t < from + span; t += HALF_HOUR) {
-                float x = left + (t - from) * perMs;
+            c.save();
+            c.clipRect(left, 0, w, headH);
+            for (long t = fromT - fromT % HALF_HOUR; t < fromT + span; t += HALF_HOUR) {
+                float x = left + (t - fromT) * perMs;
                 c.drawText(clock.format(new Date(t)), x + ui.dp(8), headH * 0.62f, head);
             }
+            c.restore();
             fill.setColor(0x33FFFFFF);
             c.drawRect(left, headH - ui.dp(1), w, headH, fill);
 
-            int seen = visible();
-            for (int i = 0; i < seen && first + i < rows.size(); i++) {
-                Iptv.Channel ch = rows.get(first + i);
-                int y = headH + i * rowH;
-                boolean focused = first + i == row, playing = ch.key.equals(host.playing());
+            // Rows slide into place rather than jump: drawn from where the glide has got to.
+            int seen = visible(), base = (int) Math.floor(shownFirst);
+            float shift = (shownFirst - base) * rowH;
+            String none = a.getString(LiveGuide.of(a).busy() ? R.string.live_guide_loading : LiveGuide.of(a).any() ? R.string.live_no_info : R.string.live_guide_none);
+            c.save();
+            c.clipRect(0, headH, w, h);
+            int lastY = headH;
+            for (int i = 0; i <= seen && base + i < rows.size(); i++) {
+                if (base + i < 0) continue;
+                Iptv.Channel ch = rows.get(base + i);
+                int y = (int) (headH + i * rowH - shift);
+                lastY = y + rowH;
+                boolean focused = base + i == row, playing = ch.key.equals(host.playing());
                 drawName(c, ch, y, names, playing, focused);
-                List<LiveGuide.Show> shows = LiveGuide.of(a).shows(ch.key);
+                c.save();
+                c.clipRect(left, headH, w, h);
                 boolean any = false;
-                for (LiveGuide.Show s : shows) {
-                    if (s.end <= from || s.start >= from + span) continue;
+                for (LiveGuide.Show s : LiveGuide.of(a).shows(ch.key)) {
+                    if (s.end <= fromT || s.start >= fromT + span) continue;
                     any = true;
-                    float x0 = left + Math.max(0, s.start - from) * perMs, x1 = left + Math.min(span, s.end - from) * perMs;
+                    float x0 = left + (s.start - fromT) * perMs, x1 = left + (s.end - fromT) * perMs;
                     boolean on = focused && s.on(focusAt);
-                    cell(c, x0, y, x1, s.title, on, focused, s.on(now), s.fresh ? a.getString(R.string.live_tag_new) : s.live ? a.getString(R.string.live_tag_live) : null);
+                    cell(c, Math.max(x0, left - ui.dp(8)), y, Math.min(x1, w + ui.dp(8)), s.title, on, focused, s.on(now), s.fresh ? tagNew : s.live ? tagLive : null);
                 }
-                if (!any) cell(c, left, y, left + span * perMs, a.getString(LiveGuide.of(a).any() ? R.string.live_no_info : R.string.live_guide_none), focused, focused, false, null);
+                if (!any) cell(c, left, y, left + span * perMs, none, focused, focused, false, null);
+                c.restore();
             }
+            c.restore();
 
             // Now: a line in the accent through every row, with a dot where it meets the hours.
-            if (now >= from && now < from + span) {
-                float x = left + (now - from) * perMs;
-                c.drawLine(x, headH - ui.dp(4), x, headH + Math.min(seen, rows.size() - first) * rowH, line);
+            if (now >= fromT && now < fromT + span) {
+                float x = left + (now - fromT) * perMs;
+                c.drawLine(x, headH - ui.dp(4), x, Math.min(h, lastY), line);
                 fill.setColor(Ui.ACCENT);
                 c.drawCircle(x, headH - ui.dp(4), ui.dp(4), fill);
             }
+        }
+
+        /** Moves what is drawn toward where the remote has put it, quickly and without a jump. */
+        private void glide() {
+            final float r0 = shownFirst, r1 = first;
+            final double f0 = shownFrom, f1 = from;
+            if (glider != null) glider.cancel();
+            if (r0 == r1 && f0 == f1) { invalidate(); return; }
+            glider = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            glider.setDuration(170);
+            glider.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+            glider.addUpdateListener(v -> {
+                float p = (float) v.getAnimatedValue();
+                shownFirst = r0 + (r1 - r0) * p;
+                shownFrom = f0 + (f1 - f0) * p;
+                invalidate();
+            });
+            glider.start();
         }
 
         private void drawName(Canvas c, Iptv.Channel ch, int y, int names, boolean playing, boolean focused) {
@@ -840,8 +941,7 @@ final class LiveControls {
                 fill.setColor(rowFocused ? 0x40FFFFFF : airing ? 0x2EFFFFFF : 0x1AFFFFFF);
                 c.drawRoundRect(box, ui.dp(6), ui.dp(6), fill);
             }
-            Paint p = under ? dim : ink;
-            if (under) { p = new Paint(ink); p.setColor(Ui.ON_ACCENT); }
+            Paint p = under ? onAccent : ink;
             float room = box.width() - ui.dp(24);
             if (room <= ui.dp(10)) return;
             String shown = fit(title, p, tag != null ? room - ui.dp(40) : room);
@@ -850,9 +950,8 @@ final class LiveControls {
             c.clipRect(box);
             c.drawText(shown, tx, ty, p);
             if (tag != null && room > ui.dp(80)) {
-                Paint small = new Paint(p);
+                small.setColor(p.getColor());
                 small.setTextSize(p.getTextSize() * 0.68f);
-                small.setTypeface(Ui.BOLD);
                 c.drawText(tag, tx + p.measureText(shown) + ui.dp(8), ty - p.getTextSize() * 0.3f, small);
             }
             c.restore();
