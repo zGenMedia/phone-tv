@@ -95,7 +95,9 @@ public final class PlayerActivity extends Activity {
     private TextView captions, timeNow, timeLeft, status, playButton, nextButton, details;
     private String nextLabel;
     private View buffering;
-    private LinearLayout bar, buttons;
+    private LinearLayout bar;
+    /** The buttons under the time bar; they go onto more lines when large text makes them too wide. */
+    private WrapRow buttons;
     PlayerCards cards;
     /** The last thing the viewer used was a remote or a key, not a finger. A TV starts out that way. */
     private boolean remote;
@@ -259,7 +261,7 @@ public final class PlayerActivity extends Activity {
         // The buttons, in three groups a thumb can find without reading: playing (play, back, forward),
         // how it looks and sounds (each button showing what's chosen now, so nothing has to be opened to
         // find out), and where to go next.
-        buttons = new LinearLayout(this);
+        buttons = new WrapRow(this);
         buttons.setGravity(Gravity.CENTER_VERTICAL);
         buttons.setPadding(ui.dp(4), ui.dp(12), 0, ui.dp(4));
         buttons.setClipChildren(false);
@@ -291,11 +293,7 @@ public final class PlayerActivity extends Activity {
         if (liveKey != null) button(buttons, getString(R.string.player_channels), this::pickChannel);
         else if (plex == null) button(buttons, getString(R.string.player_sources), () -> leave(RESULT_OTHER_SOURCE));
         refreshOptions();
-        android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(this);
-        strip.setHorizontalScrollBarEnabled(false);
-        strip.setClipChildren(false);
-        strip.addView(buttons);
-        bar.addView(strip);
+        bar.addView(buttons, new LinearLayout.LayoutParams(-1, -2));
         root.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
         cards = new PlayerCards(this, ui, prefs, root, bar, new PlayerCards.Host() {
@@ -1277,7 +1275,13 @@ public final class PlayerActivity extends Activity {
             if (used == LiveControls.FOR_VIEWS) return super.dispatchKeyEvent(e);
         }
         // A channel has nothing to suggest: Down on its buttons is just Down.
-        if (live == null && e.getRepeatCount() == 0 && cards.onKey(code, barUp, !seek.isFocused())) return true;
+        // With the buttons on two lines, Down goes to the second line first; only from the last line does it open the suggestions.
+        View held = root.findFocus();
+        if (barUp && held != null && held.getParent() == buttons) {
+            View next = code == KeyEvent.KEYCODE_DPAD_DOWN ? buttons.below(held) : code == KeyEvent.KEYCODE_DPAD_UP ? buttons.above(held) : null;
+            if (next != null) { next.requestFocus(); keepBar(); return true; }
+        }
+        if (live == null && e.getRepeatCount() == 0 && cards.onKey(code, barUp, !seek.isFocused() && buttons.onLastLine(held))) return true;
         switch (code) {
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_SPACE: togglePlay(); showBar(); return true;
             case KeyEvent.KEYCODE_MEDIA_PLAY: if (player != null) player.play(); return true;

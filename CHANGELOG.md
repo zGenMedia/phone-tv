@@ -12,6 +12,10 @@ version is shown in the app's footer and at the top of Settings.
   instead of the second press moving along the buttons. Held down, the steps
   grow. OK on the time bar pauses and plays; Down reaches the buttons. Live
   channels are unchanged.
+- **The player's buttons go onto a second line when they don't fit** (large
+  text, smaller screens) instead of running off the side. Down moves from
+  the first line to the second; only Down from the last line opens "More
+  like this". Up goes back a line, then to the time bar.
 
 ## 0.38.1 — 2026-12-09
 
