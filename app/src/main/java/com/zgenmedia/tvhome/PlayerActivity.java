@@ -234,6 +234,13 @@ public final class PlayerActivity extends Activity {
         seek.setMax(1000);
         seek.setFocusable(true);
         seek.setKeyProgressIncrement(10);
+        // Under the remote the bar lights up in the accent, so it's plain that left and right move the film.
+        seek.setOnFocusChangeListener((v, has) -> {
+            seek.setBackground(has ? ui.round(0x26FFFFFF, 14) : null);
+            seek.setThumbTintList(has ? android.content.res.ColorStateList.valueOf(Ui.ACCENT) : null);
+            seek.setProgressTintList(has ? android.content.res.ColorStateList.valueOf(Ui.ACCENT) : null);
+            seek.setScaleY(has ? 1.25f : 1f);
+        });
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 if (fromUser && player != null && player.getDuration() > 0) {
@@ -1298,9 +1305,20 @@ public final class PlayerActivity extends Activity {
                 return true;
             default: break;
         }
+        // The bar is up but nothing on it has the remote yet: the arrows go to the time bar, and move the film.
+        if (barUp && liveKey == null && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)
+                && (getCurrentFocus() == null || getCurrentFocus() == root) && seek.requestFocus()) { /* falls to the time bar below */ }
         // On the time bar the arrows step as the buttons do, not by a hundredth of the film.
         if (seek.isFocused() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
-            seekBy(code == KeyEvent.KEYCODE_DPAD_LEFT ? -SEEK_MS : 3 * SEEK_MS);
+            // Held down, the steps grow, so a long way through a film is a short hold.
+            long step = e.getRepeatCount() > 20 ? 4 : e.getRepeatCount() > 8 ? 2 : 1;
+            seekBy(code == KeyEvent.KEYCODE_DPAD_LEFT ? -SEEK_MS * step : 3 * SEEK_MS * step);
+            keepBar();
+            return true;
+        }
+        if (seek.isFocused() && code == KeyEvent.KEYCODE_DPAD_DOWN) { playButton.requestFocus(); keepBar(); return true; }
+        if (seek.isFocused() && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+            togglePlay();
             keepBar();
             return true;
         }
@@ -1595,7 +1613,9 @@ public final class PlayerActivity extends Activity {
             bar.setAlpha(0f);
             bar.animate().alpha(1f).setDuration(Motion.FAST).start();
             refreshOptions();
-            playButton.requestFocus();
+            // The time bar takes the remote first, so left and right go back and forward as soon as
+            // the bar is up; Down reaches the buttons. A channel has no time to move along.
+            if (liveKey == null && seek.isEnabled()) seek.requestFocus(); else playButton.requestFocus();
         }
         keepBar();
     }
@@ -1622,7 +1642,7 @@ public final class PlayerActivity extends Activity {
         timeNow.setText(clock(p));
         boolean known = d > 0 && d != C.TIME_UNSET;
         timeLeft.setText(known ? "−" + clock(d - p) : "");
-        if (known && !seeking && !seek.isFocused()) seek.setProgress((int) (1000 * p / d));
+        if (known && !seeking) seek.setProgress((int) (1000 * p / d));
         if (known && nextButton != null && d - p < 90_000) nextButton.setVisibility(View.VISIBLE);
         cards.onTick(p, known ? d : 0);
         if (details != null) details.setText(describePlayback(p, known ? d : 0));
