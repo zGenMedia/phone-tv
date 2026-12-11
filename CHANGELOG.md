@@ -3,6 +3,16 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.38.2 — 2026-12-11
+
+### Changed
+- **Left and right always move a film or episode back and forward.** When
+  the controls come up, the time bar has the remote (lit in the accent), so
+  every press of right goes forward 30 seconds and left goes back 10,
+  instead of the second press moving along the buttons. Held down, the steps
+  grow. OK on the time bar pauses and plays; Down reaches the buttons. Live
+  channels are unchanged.
+
 ## 0.38.1 — 2026-12-09
 
 ### Added
