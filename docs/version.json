@@ -1,22 +1,22 @@
 {
-  "versionCode": 77,
-  "versionName": "0.38.1",
+  "versionCode": 78,
+  "versionName": "0.38.2",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "e127c22b55d270fd714ccca36b6ee6e7bd006aa4e6caa144338cf80db264dbcb",
-  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "a02c44f5a250f1335d2fd9233d54dba672ebe3278370576b08e235d5ad8dc5a2"},
+  "sha256": "32957134771bad06d8c2b28ab707b68ae4f0ef32ea510c118274f176b12ba4c8",
+  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "bc2983431f197906dc3268bc909ecf67f0d304c8eb889b250ff7c109bc6578bd"},
   "plugIns": {
     "formats": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "9154acd5d2c972994a746257d299e90d35385ea2032dd2faecc826ab7662f5cf"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "fc4cdbc2e362f6afc2a1bcfdccc33834d75e93193caa08586fa7070d543b3c77"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "4d6fb08b606e9f8a1c65f1d288fcbf66d2e9ceb1df1bdbc0eecfd783394e6aa2"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "17ef5f9350c0982e79b5e0992931eb7ef1af3fe0cce08cd4380fe924a3cb792c"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "c2ecde7b0728fd8ed51a70e7088d5c4f163e67739761147c482aab72f48649cd"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "f66fe3ad9a978b82f48c22170d33e56e3dbaaab22c4e9857ebfeebe147dd7887"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "206b77e3699caf2e2f9ba84ddc8011aa7d65140e3a06a16607d5f28a0ef7cc77"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "bfd4c1fbb413bb833dd2fd86db152eb85f0e0425df707c24301de1a314fe83b5"}
     },
     "torrents": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "e8cba725dc159a1f4b60e7318db28e8a1560dfff02d9587dd3d2750d99e89f07"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "339378f62db421e472ba459720530e969ae6c3bc0e4e45d444c2865db79e9dcb"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "49ef0fcb209412b0f848beab33cb6d7f3f34956215d3e79e31626d9a99f8c3d6"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "367d8c0e1852e609b0b4e50e0db947bcd8542bb5b64a4392d74c9dada2950c5e"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "65a55316cf73ac60c298b3b4d67df6ff529ad336dc0ed782bfe20c0c00448ad5"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "a366b0b07c02cf661864e89fa7de2be12924ee638d17ca03d9b55de40b5154c3"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "c08545c69dfa7ad1c393a31de180885800cc5effbc65a82fedeb1733ff1244cf"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "f1e7b8a9e95fde2cd1b4720c591da8f83a7c35af94eafdb0df94d18482d2c6c8"}
     }
   },
-  "notes": "OK twice on a channel shows the channels watched lately. The TV guide moves smoothly and more playlists get a guide. Back twice from inside a tab stays on For you. Real-Debrid keeps working on a TV set up from another one."
+  "notes": "Watching a film or show, right always goes forward and left always goes back, even with the controls showing. With large text, the player's buttons wrap onto a second line instead of running off the screen."
 }
