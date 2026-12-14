@@ -17,7 +17,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Intel Macs: the Apple-silicon queue has been too full to take jobs.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
       - name: Make the Xcode project
