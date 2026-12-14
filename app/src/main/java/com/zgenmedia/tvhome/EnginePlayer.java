@@ -325,6 +325,7 @@ public class EnginePlayer extends Activity implements MPVLib.Listener {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        e = Pad.asRemote(e);
         int k = e.getKeyCode();
         if (e.getAction() != KeyEvent.ACTION_DOWN) {
             if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) seekRepeat = 0;

@@ -3,6 +3,15 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.40.1 — 2026-12-14
+
+### Fixed
+- **A on a game controller is now exactly OK, and B exactly Back,
+  everywhere**: every screen, the TV guide, the channel row, the player and
+  every notice. Android only treats a remote's centre key as "press", so a
+  controller's A was missed wherever a screen hadn't been taught it; it's now
+  turned into the remote's OK as soon as it arrives.
+
 ## 0.40.0 — 2026-12-14
 
 ### Added

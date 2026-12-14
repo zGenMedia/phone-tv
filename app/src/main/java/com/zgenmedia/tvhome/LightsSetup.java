@@ -19,7 +19,7 @@ final class LightsSetup {
     private LightsSetup() {}
 
     static void start(final HomeActivity a, final Runnable done) {
-        final AlertDialog looking = new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        final AlertDialog looking = new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(R.string.lights_setup_title)
                 .setMessage(R.string.lights_looking)
                 .setNegativeButton(R.string.cancel, null)
@@ -36,7 +36,7 @@ final class LightsSetup {
                 else {
                     String[] names = new String[bridges.size()];
                     for (int i = 0; i < names.length; i++) names[i] = a.getString(R.string.lights_bridge_at, bridges.get(i).address);
-                    new AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_which_bridge)
+                    new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_which_bridge)
                             .setItems(names, (d, which) -> pair(a, bridges.get(which).address, done))
                             .setNegativeButton(R.string.cancel, null).show();
                 }
@@ -51,7 +51,7 @@ final class LightsSetup {
         box.setHint("192.168.1.20");
         box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         a.keyboardOnSelect(box);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_not_found)
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_not_found)
                 .setView(a.dialogForm(a.dialogText(a.getString(R.string.lights_not_found_body)), box))
                 .setPositiveButton(R.string.lights_connect, (d, w) -> {
                     String typed = box.getText().toString().trim();
@@ -63,7 +63,7 @@ final class LightsSetup {
     /** "Press the button on the bridge": asked every couple of seconds until it is, or the time runs out. */
     static void pair(final HomeActivity a, final String address, final Runnable done) {
         final TextView left = a.dialogText(a.getString(R.string.lights_press_left, (int) (WAIT_MS / 1000)));
-        final AlertDialog waiting = new AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_press)
+        final AlertDialog waiting = new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_press)
                 .setView(a.dialogForm(a.dialogText(a.getString(R.string.lights_press_body)), left))
                 .setNegativeButton(R.string.cancel, null)
                 .show();
@@ -107,7 +107,7 @@ final class LightsSetup {
                 if (found == null || found.isEmpty()) { a.toast(a.getString(R.string.lights_no_rooms)); return; }
                 String[] names = new String[found.size()];
                 for (int i = 0; i < names.length; i++) names[i] = found.get(i).name;
-                new AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_which_room)
+                new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_which_room)
                         .setItems(names, (d, which) -> {
                             Lights.of(a).setRoom(found.get(which));
                             a.toast(a.getString(R.string.lights_ready, found.get(which).name));

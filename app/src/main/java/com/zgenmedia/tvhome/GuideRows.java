@@ -372,7 +372,7 @@ final class GuideRows {
         box.setText(a.prefs.epgUrl());
         a.keyboardOnSelect(box);
         String help = a.getString(R.string.tv_guide_help);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(R.string.set_tv_guide_address)
                 .setView(a.dialogForm(a.dialogText(help), box))
                 .setPositiveButton(R.string.save, (d, w) -> {
@@ -500,7 +500,7 @@ final class GuideRows {
         });
         fill[0].run();
 
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(a.getString(R.string.set_tv_channels_pick, Epg.FAVOURITES))
                 .setView(a.dialogForm(find, count, rows))
                 .setPositiveButton(R.string.save, (d, w) -> {

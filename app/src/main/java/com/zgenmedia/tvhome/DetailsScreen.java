@@ -669,7 +669,7 @@ final class DetailsScreen implements Overlay {
         box.setSelection(box.getText().length());
         box.setHint(R.string.scene_name_hint);
         a.keyboardOnSelect(box);
-        new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.scene_rename)
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.scene_rename)
                 .setView(a.dialogForm(box))
                 .setPositiveButton(R.string.save, (d, w) -> { Scenes.of(a).rename(s.id, box.getText().toString()); fillScenes(); })
                 .setNegativeButton(R.string.cancel, null)
