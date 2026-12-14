@@ -30,12 +30,16 @@ jobs:
           cd ios
           xcodebuild -project PhoneTV.xcodeproj -scheme PhoneTV -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | tail -80
-          exit ${PIPESTATUS[0]}
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1; code=$?
+          grep -E "error:" build.log | sort -u | head -80
+          tail -15 build.log
+          exit $code
       - name: Build for the Apple TV simulator
         run: |
           cd ios
           xcodebuild -project PhoneTV.xcodeproj -scheme PhoneTV-TV -configuration Debug \
             -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | tail -80
-          exit ${PIPESTATUS[0]}
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1; code=$?
+          grep -E "error:" build.log | sort -u | head -80
+          tail -15 build.log
+          exit $code
