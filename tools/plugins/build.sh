@@ -4,6 +4,7 @@
 #   PhoneTV.apk                    the complete app, unchanged: every plug-in built in
 #   PhoneTV-base.apk               the same app without the processor-specific engines
 #   plugins/<name>-<abi>.apk       each engine as a split of the app, per kind of processor
+#                                  (the second player engine only for ARM; see engine.sh)
 #   version.json                   what the app reads to update itself and to add plug-ins
 #
 # A plug-in is an ordinary Android split: same package, same version, same signing key, no
@@ -35,12 +36,18 @@ sign "$OUT/PhoneTV-base.apk"
 
 # Which libraries belong to which plug-in.
 libs_of() { case $1 in torrents) echo "libtorrent4j.so";; formats) echo "libass.so libavcodec.so libavformat.so libavutil.so libffmpegJNI.so libmedia3ext.so libswresample.so libswscale.so";; esac; }
+# Which processors each plug-in is made for.
+abis_of() { case $1 in engine) echo "arm64-v8a armeabi-v7a";; *) echo "arm64-v8a armeabi-v7a x86_64 x86";; esac; }
+PLUGINS="formats torrents engine"
 
 unzip -q "$FULL" 'lib/*' -d "$WORK/full"
-for PLUGIN in formats torrents; do
-  for ABI in arm64-v8a armeabi-v7a x86_64 x86; do
+# The second engine isn't in the complete app: its libraries come from engine.sh (checked against a known checksum).
+"$ROOT/tools/plugins/engine.sh" "$WORK/engine" >/dev/null
+for PLUGIN in $PLUGINS; do
+  for ABI in $(abis_of $PLUGIN); do
     D="$WORK/$PLUGIN-$ABI"; mkdir -p "$D/lib/$ABI"
-    for L in $(libs_of $PLUGIN); do cp "$WORK/full/lib/$ABI/$L" "$D/lib/$ABI/"; done
+    if [ $PLUGIN = engine ]; then cp "$WORK/engine/$ABI/"*.so "$D/lib/$ABI/"
+    else for L in $(libs_of $PLUGIN); do cp "$WORK/full/lib/$ABI/$L" "$D/lib/$ABI/"; done; fi
     cat > "$D/AndroidManifest.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -66,13 +73,15 @@ sha() { sha256sum "$1" | cut -d' ' -f1; }
   echo "  \"sha256\": \"$(sha "$OUT/PhoneTV.apk")\","
   echo "  \"baseApp\": {\"url\": \"$SITE/PhoneTV-base.apk\", \"sha256\": \"$(sha "$OUT/PhoneTV-base.apk")\"},"
   echo "  \"plugIns\": {"
-  for PLUGIN in formats torrents; do
+  LAST_P=${PLUGINS##* }
+  for PLUGIN in $PLUGINS; do
     echo "    \"$PLUGIN\": {"
-    for ABI in arm64-v8a armeabi-v7a x86_64 x86; do
-      [ $ABI = x86 ] && C="" || C=","
+    A=$(abis_of $PLUGIN); LAST_A=${A##* }
+    for ABI in $A; do
+      [ $ABI = $LAST_A ] && C="" || C=","
       echo "      \"$ABI\": {\"url\": \"$SITE/plugins/$PLUGIN-$ABI.apk\", \"sha256\": \"$(sha "$OUT/plugins/$PLUGIN-$ABI.apk")\"}$C"
     done
-    [ $PLUGIN = torrents ] && echo "    }" || echo "    },"
+    [ $PLUGIN = $LAST_P ] && echo "    }" || echo "    },"
   done
   echo "  },"
   echo "  \"notes\": \"$NOTES\""

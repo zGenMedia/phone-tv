@@ -475,6 +475,10 @@ final class SettingsScreen implements Overlay {
             toggle(here, "tunneling", R.string.set_tunneling, R.string.set_tunneling_hint, prefs.tunneling(),
                     () -> { prefs.setTunneling(!prefs.tunneling()); apply(PANE); });
         }
+        if (Plugins.has(a, Plugins.ENGINE)) {
+            toggle(here, "secondEngine", R.string.set_second_engine, R.string.set_second_engine_hint, prefs.secondEngine(),
+                    () -> { prefs.setSecondEngine(!prefs.secondEngine()); apply(PANE); });
+        }
         choice(here, "fastBuffering", R.string.set_fast_buffering, R.string.set_fast_buffering_hint,
                 names(R.string.fast_auto, R.string.fast_always, R.string.fast_off),
                 prefs.fastBuffering(), i -> { prefs.setFastBuffering(i); apply(PANE); });
@@ -709,6 +713,7 @@ final class SettingsScreen implements Overlay {
         // The heavy pieces, added only where they're wanted.
         LinearLayout plugins = group(R.string.set_group_plugins);
         for (final String plugin : Plugins.ALL) {
+            if (!Plugins.madeFor(plugin)) continue;
             final boolean here = Plugins.has(a, plugin);
             action(plugins, "plugin:" + plugin, a.getString(Plugins.name(plugin)), a.getString(Plugins.about(plugin)),
                     a.getString(here ? R.string.plugin_installed : R.string.plugin_add), () -> {

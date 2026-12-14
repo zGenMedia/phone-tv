@@ -25,12 +25,41 @@ final class Plugins {
     static final String TORRENTS = "torrents";
     /** Sound and picture formats beyond the device's own: DTS, AC3, some 10-bit video, styled subtitles. */
     static final String FORMATS = "formats";
-    static final String[] ALL = {FORMATS, TORRENTS};
+    /**
+     * A second player engine (mpv), for files the usual player can't read. Not part of the
+     * complete download (it would make it twice the size), so it's always a plug-in, and made
+     * only for ARM processors, which is what TVs and phones run.
+     */
+    static final String ENGINE = "engine";
+    static final String[] ALL = {FORMATS, TORRENTS, ENGINE};
+    /** What the complete download carries: a device with these, and nothing more, gets that download. */
+    static final String[] COMPLETE = {FORMATS, TORRENTS};
+    private static final String[] ENGINE_ABIS = {"arm64-v8a", "armeabi-v7a"};
 
     private Plugins() {}
 
     /** The library each plug-in is known by: there once the plug-in is installed, however it got there. */
-    private static String marker(String plugin) { return TORRENTS.equals(plugin) ? "torrent4j" : "ffmpegJNI"; }
+    private static String marker(String plugin) {
+        return TORRENTS.equals(plugin) ? "torrent4j" : ENGINE.equals(plugin) ? "mpv" : "ffmpegJNI";
+    }
+
+    /** Whether a plug-in is made for this device's processor at all. */
+    static boolean madeFor(String plugin) {
+        if (!ENGINE.equals(plugin)) return true;
+        for (String abi : android.os.Build.SUPPORTED_ABIS) for (String ok : ENGINE_ABIS) if (ok.equals(abi)) return true;
+        return false;
+    }
+
+    /**
+     * Whether the next install is the complete download: the device wants exactly what it
+     * carries. Anything more (the engine) or less means the base app with its plug-ins.
+     */
+    static boolean wantsComplete(Context c) {
+        Set<String> w = wanted(c);
+        if (w.size() != COMPLETE.length) return false;
+        for (String p : COMPLETE) if (!w.contains(p)) return false;
+        return true;
+    }
 
     /**
      * Whether a plug-in is installed. True on the complete download (which carries them all)
@@ -41,7 +70,7 @@ final class Plugins {
         if (loader instanceof dalvik.system.BaseDexClassLoader) {
             return ((dalvik.system.BaseDexClassLoader) loader).findLibrary(marker(plugin)) != null;
         }
-        return true; // not on a device (the tests): everything is there
+        return !ENGINE.equals(plugin); // not on a device (the tests): the complete app
     }
 
     private static SharedPreferences sp(Context c) { return c.getSharedPreferences("home", Context.MODE_PRIVATE); }
@@ -69,7 +98,11 @@ final class Plugins {
         e.apply();
     }
 
-    static int name(String plugin) { return TORRENTS.equals(plugin) ? R.string.plugin_torrents : R.string.plugin_formats; }
+    static int name(String plugin) {
+        return TORRENTS.equals(plugin) ? R.string.plugin_torrents : ENGINE.equals(plugin) ? R.string.plugin_engine : R.string.plugin_formats;
+    }
 
-    static int about(String plugin) { return TORRENTS.equals(plugin) ? R.string.plugin_torrents_about : R.string.plugin_formats_about; }
+    static int about(String plugin) {
+        return TORRENTS.equals(plugin) ? R.string.plugin_torrents_about : ENGINE.equals(plugin) ? R.string.plugin_engine_about : R.string.plugin_formats_about;
+    }
 }

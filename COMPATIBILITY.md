@@ -31,6 +31,17 @@ what was saved. These are the rules that keep that true.
   with a switch to put it back.
 - A feature is not removed.
 
+## Downloads and plug-ins
+
+- A device running the complete app is always updated with the complete
+  download. The complete download never changes what it carries (the formats
+  and torrent plug-ins); a new plug-in is published only as a plug-in.
+- A device that added a plug-in the complete download doesn't carry (the
+  second engine) is updated as base app and plug-ins. A plug-in not made for
+  its processor is left out, never swapped for something else.
+- Older versions read `version.json` the same way as before: new plug-ins are
+  new entries under `plugIns`, and nothing existing is renamed or moved.
+
 ## Uninstalling
 
 The app marks its data as worth keeping, so on Android 10 and later the

@@ -3,6 +3,24 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.40.0 — 2026-12-14
+
+### Added
+- **Second player engine, as a plug-in.** Settings › Plug-ins › Second player
+  engine adds mpv (about 13 MB, ARM TVs and phones). When the usual player
+  can't read or decode a file, the film carries on in the second engine from
+  the same moment, with the same link and the add-ons' subtitles, before Phone
+  TV moves to another source. It keeps the Continue watching card and goes on
+  to the next episode at the end. Settings › Player › Second engine when a film
+  won't play turns the hand-over off.
+- Without the plug-in, the "couldn't play" message says when the second engine
+  might play the file.
+
+### Compatibility
+- The complete download stays exactly as it was and doesn't carry the second
+  engine. A complete app that adds it is installed as base app and plug-ins
+  from then on; removing it goes back to the complete download.
+
 ## 0.39.1 — 2026-12-13
 
 ### Fixed

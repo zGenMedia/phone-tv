@@ -1087,6 +1087,7 @@ public final class PlayerActivity extends Activity {
         freshLinkAsked = false;
         oneConnection = false;
         againForThisSource = 0;
+        engineTried = false;
         severalConnections = false;
         stalls = 0;
         toldNoPicture = false;
@@ -1113,15 +1114,24 @@ public final class PlayerActivity extends Activity {
             return;
         }
         if (recover(e)) return;
+        if (toSecondEngine(e)) return;
         if (nextSource()) return;
+        giveUp(e);
+    }
+
+    /** Nothing more to try: says so, with the ways on from here. */
+    private void giveUp(PlaybackException e) {
         main.removeCallbacks(slowStart);
         saveProgress();
         buffering.setVisibility(View.GONE);
         if (liveKey != null) { channelFailed(e); return; }
         String why = e.getErrorCodeName().replace("ERROR_CODE_", "").replace('_', ' ').toLowerCase(Locale.ROOT);
+        String body = getString(R.string.player_failed_body, why);
+        if (engineTried) body += "\n\n" + getString(R.string.engine_failed_too);
+        else if (engineCouldRead(e) && Plugins.madeFor(Plugins.ENGINE) && !Plugins.has(this, Plugins.ENGINE)) body += "\n\n" + getString(R.string.engine_might);
         new AlertDialog.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.player_failed)
-                .setMessage(getString(R.string.player_failed_body, why))
+                .setMessage(body)
                 .setPositiveButton(plex != null ? R.string.player_open_plex : R.string.player_try_other, (d, w) -> leave(RESULT_OTHER_SOURCE))
                 .setNeutralButton(R.string.player_open_elsewhere, (d, w) -> openElsewhere())
                 .setNegativeButton(R.string.player_close, (d, w) -> finish())
@@ -1228,6 +1238,76 @@ public final class PlayerActivity extends Activity {
             return true;
         }
         return false;
+    }
+
+    // ------------------------------------------------------------ the second engine
+
+    private static final int ENGINE_REQUEST = 41;
+    /** The second engine has had this source (whatever it made of it). */
+    private boolean engineTried;
+    /** What the usual player said, kept for the message if the second engine can't play it either. */
+    private PlaybackException beforeEngine;
+
+    /** A failure that's about the file itself (its container, codec or sound), which mpv reads differently. */
+    private static boolean engineCouldRead(PlaybackException e) {
+        int kind = e.errorCode / 1000;
+        return kind == 3 || kind == 4 || kind == 5 || Streaming.unreadable(e);
+    }
+
+    /**
+     * Hands the film to the second engine (when it's installed and the viewer leaves it on),
+     * from the same moment, with the same link and headers. Its result comes back to
+     * {@link #onActivityResult}: played, left, or no better, in which case the next source.
+     */
+    private boolean toSecondEngine(PlaybackException e) {
+        if (engineTried || liveKey != null || plex != null || isFinishing() || !prefs.secondEngine()
+                || !engineCouldRead(e) || !Plugins.has(this, Plugins.ENGINE)) return false;
+        engineTried = true;
+        beforeEngine = e;
+        long at = player == null ? 0 : Math.max(0, player.getCurrentPosition());
+        if (at == 0 && !hasPlayed) at = getIntent().getLongExtra(X_RESUME, 0);
+        main.removeCallbacks(saver);
+        main.removeCallbacks(slowStart);
+        main.removeCallbacks(tick);
+        saveProgress();
+        if (player != null) { player.release(); player = null; }
+        Bundle h = new Bundle();
+        for (Map.Entry<String, String> one : headers.entrySet()) h.putString(one.getKey(), one.getValue());
+        ArrayList<String> subs = new ArrayList<>();
+        List<Addons.Subtitle> known = knownSubtitles;
+        if (known != null) for (Addons.Subtitle sub : known) subs.add(sub.url);
+        Intent go = new Intent(this, EnginePlayer.class)
+                .putExtra(X_URL, url).putExtra(X_HEADERS, h).putExtra(X_RESUME, at)
+                .putExtra(X_ID, id).putExtra(X_TYPE, type).putExtra(X_EPISODE, episodeId)
+                .putExtra(X_TITLE, title).putExtra(X_LABEL, label).putExtra(X_ADDON, addon)
+                .putExtra(X_POSTER, getIntent().getStringExtra(X_POSTER))
+                .putExtra(X_BACKDROP, getIntent().getStringExtra(X_BACKDROP))
+                .putExtra(X_LOGO, getIntent().getStringExtra(X_LOGO))
+                .putStringArrayListExtra(EnginePlayer.X_SUBTITLES, subs);
+        say(getString(R.string.engine_trying), 3000);
+        try {
+            startActivityForResult(go, ENGINE_REQUEST);
+        } catch (RuntimeException notThere) {
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != ENGINE_REQUEST) return;
+        if (result == EnginePlayer.RESULT_ENDED) {
+            markFinished();
+            boolean bedtime = sleepAfterThis;
+            if (bedtime) clearSleep();
+            if (nextEpisode != null && !bedtime) leave(RESULT_NEXT); else finish();
+        } else if (result == EnginePlayer.RESULT_FAILED) {
+            if (nextSource()) return;
+            giveUp(beforeEngine);
+        } else {
+            leave(RESULT_CANCELED); // watched with the engine, and left
+        }
     }
 
     /** This same source started over from a moment, keeping the sound and subtitles chosen. */

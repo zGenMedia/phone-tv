@@ -15,3 +15,6 @@
 -keep class io.github.anilbeesetti.nextlib.media3ext.ffdecoder.** { *; }
 -keep class androidx.media3.decoder.VideoDecoderOutputBuffer { *; }
 -dontwarn io.github.anilbeesetti.nextlib.**
+
+# The second engine's native half (a plug-in) calls back into this class by name.
+-keep class dev.jdtech.mpv.** { *; }
