@@ -18,3 +18,7 @@ keystore.properties
 *.jks
 *.keystore
 upload.properties
+
+# Made from ios/project.yml
+ios/PhoneTV.xcodeproj/
+ios/build/
