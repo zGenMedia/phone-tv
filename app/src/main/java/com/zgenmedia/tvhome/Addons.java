@@ -300,24 +300,61 @@ final class Addons {
     }
 
     /** Subtitles for a title or episode from every subtitle add-on. Blocks; failures are skipped. */
-    List<Subtitle> subtitles(String type, String id) {
-        List<Subtitle> out = new ArrayList<>();
-        for (Addon a : installed) {
-            if (!a.serves("subtitles", type, id)) continue;
-            try {
-                JSONArray arr = new JSONObject(get(a.base + "/subtitles/" + type + "/" + Uri.encode(id) + ".json")).optJSONArray("subtitles");
-                if (arr == null) continue;
-                for (int i = 0; i < arr.length(); i++) {
-                    JSONObject o = arr.getJSONObject(i);
-                    Subtitle sub = new Subtitle();
-                    sub.id = o.optString("id", String.valueOf(i));
-                    sub.url = o.optString("url");
-                    sub.lang = o.optString("lang", "und");
-                    sub.addon = a.name;
-                    if (sub.url.startsWith("http")) out.add(sub);
+    List<Subtitle> subtitles(String type, String id) { return subtitles(type, id, 60_000); }
+
+    /** Subtitle lists already in, by title, for a few minutes: an add-on that answered late still counts next time. */
+    private static final Map<String, List<Subtitle>> subtitlesKnown = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Long> subtitlesKnownAt = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Subtitles from every subtitle add-on at once, for as long as the film can wait: a film
+     * doesn't sit on a black screen because one subtitle add-on is slow. What comes after the
+     * wait is kept, and is there the next time this title is played (or the player starts again).
+     */
+    List<Subtitle> subtitles(String type, String id, long waitMs) {
+        final String key = type + "/" + id;
+        Long at = subtitlesKnownAt.get(key);
+        if (at != null && System.currentTimeMillis() - at < REMEMBER_MS * 5) return new ArrayList<>(subtitlesKnown.get(key));
+        final List<Addon> asked = new ArrayList<>();
+        for (Addon a : installed) if (a.serves("subtitles", type, id)) asked.add(a);
+        if (asked.isEmpty()) return new ArrayList<>();
+        final List<List<Subtitle>> answers = new ArrayList<>();
+        for (int i = 0; i < asked.size(); i++) answers.add(null);
+        final java.util.concurrent.CountDownLatch all = new java.util.concurrent.CountDownLatch(asked.size());
+        for (int n = 0; n < asked.size(); n++) {
+            final Addon a = asked.get(n);
+            final int slot = n;
+            Thread t = new Thread(() -> {
+                List<Subtitle> mine = new ArrayList<>();
+                try {
+                    JSONArray arr = new JSONObject(get(a.base + "/subtitles/" + type + "/" + Uri.encode(id) + ".json")).optJSONArray("subtitles");
+                    for (int i = 0; arr != null && i < arr.length(); i++) {
+                        JSONObject o = arr.getJSONObject(i);
+                        Subtitle sub = new Subtitle();
+                        sub.id = o.optString("id", String.valueOf(i));
+                        sub.url = o.optString("url");
+                        sub.lang = o.optString("lang", "und");
+                        sub.addon = a.name;
+                        if (sub.url.startsWith("http")) mine.add(sub);
+                    }
+                } catch (IOException | JSONException | RuntimeException ignored) { /* next add-on */ }
+                synchronized (answers) {
+                    answers.set(slot, mine);
+                    all.countDown();
+                    if (all.getCount() == 0) {
+                        List<Subtitle> every = new ArrayList<>();
+                        for (List<Subtitle> one : answers) every.addAll(one);
+                        subtitlesKnown.put(key, every);
+                        subtitlesKnownAt.put(key, System.currentTimeMillis());
+                    }
                 }
-            } catch (IOException | JSONException ignored) { /* next add-on */ }
+            }, "phonetv-subtitles-ask");
+            t.setDaemon(true);
+            t.start();
         }
+        try { all.await(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        List<Subtitle> out = new ArrayList<>();
+        synchronized (answers) { for (List<Subtitle> one : answers) if (one != null) out.addAll(one); }
         return out;
     }
 
