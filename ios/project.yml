@@ -35,6 +35,7 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [audio]
         ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: Phone TV talks to your Philips Hue bridge, Home Assistant and Plex server on your home network.
         # Add-ons and playlists the viewer adds may serve video over plain http.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsForMedia: true

@@ -86,6 +86,13 @@ struct PlayerScreen: View {
             .padding(.trailing, 16).padding(.top, 8)
             .opacity(model.failed ? 0 : 1)
         }
+        .overlay(alignment: .topTrailing) {
+            Button { model.saveScene() } label: {
+                Image(systemName: "bookmark").font(.headline).padding(12).background(.ultraThinMaterial, in: Circle())
+            }
+            .padding(.trailing, 70).padding(.top, 8)
+            .opacity(model.failed ? 0 : 1)
+        }
         .onChange(of: model.asleep) { asleep in if asleep { dismiss() } }
         .task { model.start(request) }
         .onDisappear { model.stop() }
@@ -128,8 +135,15 @@ final class PlayerModel: ObservableObject {
     private var endWatch: NSObjectProtocol?
     private var started = false
 
+    private var rateWatch: NSKeyValueObservation?
+
     func start(_ r: PlayRequest) {
         request = r
+        // The room dims while the film plays and comes back up on pause.
+        rateWatch = player.observe(\.timeControlStatus) { p, _ in
+            let playing = p.timeControlStatus == .playing
+            Task { @MainActor in Lights.playing(playing) }
+        }
         timeWatch = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 15, preferredTimescale: 1), queue: .main) { [weak self] _ in
             Task { @MainActor in self?.save() }
         }
@@ -285,6 +299,15 @@ final class PlayerModel: ObservableObject {
         }
     }
 
+    /// Saves this moment as a scene, to watch again from here.
+    func saveScene() {
+        guard let r = request else { return }
+        let at = second.map { $0.positionMs } ?? Int64(max(0, player.currentTime().seconds) * 1000)
+        Library.shared.addScene(SavedScene(item: r.item, episodeId: r.episode?.id ?? "", episodeLabel: r.episode?.label ?? "", atMs: at))
+        note = "Scene saved at " + SavedScene.clock(at)
+        Task { try? await Task.sleep(nanoseconds: 2_000_000_000); note = nil }
+    }
+
     func sleep(minutes: Int) {
         sleepTask?.cancel()
         sleepAfterThis = false
@@ -297,6 +320,8 @@ final class PlayerModel: ObservableObject {
     }
 
     func stop() {
+        Lights.playing(false)
+        rateWatch = nil
         nextTask?.cancel()
         sleepTask?.cancel()
         save()
