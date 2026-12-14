@@ -88,10 +88,15 @@ struct Stream: Hashable, Identifiable {
     var size: Int64 = 0
     var bingeGroup: String?
     var headers: [String: String] = [:]
+    /// For a torrent: where else it can be found ("tracker:…").
+    var sources: [String] = []
 
+    var isTorrent: Bool { url == nil && infoHash != nil }
+
+    /// A link to play, or a torrent a download service can turn into one.
     var playable: Bool {
-        guard let url else { return false }
-        return url.hasPrefix("http://") || url.hasPrefix("https://")
+        if let url { return url.hasPrefix("http://") || url.hasPrefix("https://") }
+        return infoHash != nil && !Debrid.signedIn.isEmpty
     }
 }
 

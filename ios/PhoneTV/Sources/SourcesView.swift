@@ -60,8 +60,9 @@ struct SourcesView: View {
             if !s.title.isEmpty { Text(s.title).font(.caption).foregroundStyle(Theme.textDim).lineLimit(4) }
             let size = AddonStore.sizeLabel(s.size)
             if !size.isEmpty { Text(size).font(.caption2).foregroundStyle(Theme.muted) }
-            if !s.playable && s.externalUrl == nil {
-                Text("A torrent: add a download service add-on to play it here").font(.caption2).foregroundStyle(Theme.muted)
+            if s.isTorrent {
+                Text(s.playable ? "Through " + (Debrid.signedIn.first?.name ?? "") : "A torrent: sign in to a download service in Settings to play it")
+                    .font(.caption2).foregroundStyle(Theme.muted)
             }
         }
         .padding(.vertical, 4)

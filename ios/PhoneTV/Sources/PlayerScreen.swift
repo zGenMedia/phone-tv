@@ -95,6 +95,25 @@ final class PlayerModel: ObservableObject {
     }
 
     private func load(_ s: Stream, from ms: Int64) {
+        if s.isTorrent, let hash = s.infoHash {
+            // A torrent is asked of the viewer's download service first, then played as a link.
+            note = "Asking " + (Debrid.signedIn.first?.name ?? "the download service") + "…"
+            let w = Debrid.Wanted(hash: hash, filename: s.filename ?? "", trackers: s.sources.filter { $0.hasPrefix("tracker:") }.map { String($0.dropFirst(8)) },
+                                  season: request?.episode?.season ?? 0, episode: request?.episode?.number ?? 0)
+            Task {
+                do {
+                    var linked = s
+                    linked.url = try await Debrid.link(for: w)
+                    linked.infoHash = nil
+                    note = nil
+                    load(linked, from: ms)
+                } catch {
+                    note = nil
+                    next(error.localizedDescription)
+                }
+            }
+            return
+        }
         guard let address = s.url, let url = URL(string: address) else { return next("no address") }
         // A kind of file the system player can't open goes straight to the second engine.
         if SecondEngine.wanted(for: s) { return toSecond(s, from: ms) }

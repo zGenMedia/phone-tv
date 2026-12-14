@@ -91,6 +91,7 @@ struct SettingsView: View {
             }
             Section {
                 NavigationLink("Add-ons (\(addons.installed.count))") { AddonsView() }
+                NavigationLink("Download services") { ServicesView() }
             } footer: {
                 Text("Add-ons find sources, subtitles and extra catalogs. Phone TV comes with none; you choose each one and are responsible for what it serves.")
             }
