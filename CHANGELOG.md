@@ -3,6 +3,15 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.39.1 — 2026-12-13
+
+### Fixed
+- **A on a game controller now presses what is under the remote** in the TV
+  guide, the channel row and the player's buttons, as OK does.
+- **The channel row no longer loses the remote.** When the row is rebuilt
+  under it (a new channel, a new minute), the remote stays at the same place
+  along the row; and if nothing has it, the first press puts it back.
+
 ## 0.39.0 — 2026-12-13
 
 Streams play more often. Nothing on screen changes; this is all in how a

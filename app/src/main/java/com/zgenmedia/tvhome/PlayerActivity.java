@@ -1466,7 +1466,13 @@ public final class PlayerActivity extends Activity {
             return true;
         }
         if (seek.isFocused() && code == KeyEvent.KEYCODE_DPAD_DOWN) { playButton.requestFocus(); keepBar(); return true; }
-        if (seek.isFocused() && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+        // A game controller's A presses what is under the remote, as OK does.
+        if (code == KeyEvent.KEYCODE_BUTTON_A && barUp && !seek.isFocused()) {
+            View under = root.findFocus();
+            if (under != null && under.isClickable()) { under.performClick(); keepBar(); return true; }
+        }
+        if (seek.isFocused() && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+                || code == KeyEvent.KEYCODE_BUTTON_A)) {
             togglePlay();
             keepBar();
             return true;
@@ -1477,7 +1483,7 @@ public final class PlayerActivity extends Activity {
             switch (code) {
                 case KeyEvent.KEYCODE_DPAD_LEFT: seekBy(-SEEK_MS); showBar(); return true;
                 case KeyEvent.KEYCODE_DPAD_RIGHT: seekBy(3 * SEEK_MS); showBar(); return true;
-                case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_BUTTON_A:
                     togglePlay(); showBar(); return true;
                 case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN:
                     // On a channel, up and down change channel, as on any TV. Elsewhere they bring up the bar.
