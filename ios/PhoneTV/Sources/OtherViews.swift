@@ -47,29 +47,7 @@ struct LibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if !library.continueWatching.isEmpty { ContinueRow(entries: library.continueWatching) }
-                if !library.scenes.isEmpty {
-                    Text("Scenes").font(.headline).padding(.horizontal, 16)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 12) {
-                            ForEach(library.scenes) { sc in
-                                NavigationLink(value: sc.item) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Art(url: sc.item.background.isEmpty ? sc.item.poster : sc.item.background)
-                                            .frame(width: 200, height: 112).clipShape(RoundedRectangle(cornerRadius: 10))
-                                        Text(sc.label).font(.caption.bold()).lineLimit(1)
-                                        Text(sc.item.title + (sc.episodeLabel.isEmpty ? "" : " · " + sc.episodeLabel)).font(.caption2)
-                                            .foregroundStyle(Theme.textDim).lineLimit(1)
-                                    }
-                                    .frame(width: 200, alignment: .leading)
-                                }
-                                .buttonStyle(.plain)
-                                .simultaneousGesture(TapGesture().onEnded { library.jumpTo(sc) })
-                                .contextMenu { Button("Remove scene", role: .destructive) { library.removeScene(sc) } }
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                    }
-                }
+                if !library.scenes.isEmpty { ScenesRow() }
                 Text("My list").font(.headline).padding(.horizontal, 16)
                 if library.saved.isEmpty {
                     Text("Add films and shows with + on their page.").foregroundStyle(Theme.textDim).padding(.horizontal, 16)
@@ -155,21 +133,9 @@ struct AddonsView: View {
                 Text("Paste the link an add-on's page gives you. Links starting with stremio:// work too.")
             }
             Section("Installed") {
-                ForEach(addons.installed) { a in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Toggle(isOn: Binding(get: { a.enabled }, set: { addons.setEnabled(a, $0) })) {
-                            VStack(alignment: .leading) {
-                                Text(a.name).font(.body.bold())
-                                Text([a.version, a.resources.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(Theme.muted)
-                            }
-                        }
-                    }
-                }
-                .removable { idx in idx.map { addons.installed[$0] }.forEach(addons.remove) }
-                #if os(iOS)
-                .onMove { addons.move(from: $0, to: $1) }
-                #endif
+                ForEach(addons.installed) { a in AddonRow(addon: a) }
+                    .editable(remove: { idx in idx.map { addons.installed[$0] }.forEach(addons.remove) },
+                              move: { addons.move(from: $0, to: $1) })
             }
         }
         .scrollContentBackground(.hidden)
@@ -257,5 +223,55 @@ struct TraktView: View {
                 problem = error.localizedDescription
             }
         }
+    }
+}
+
+/// Saved scenes: a tap opens the title, set to start from that moment.
+struct ScenesRow: View {
+    @EnvironmentObject var library: Library
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Scenes").font(.headline).padding(.horizontal, 16)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(library.scenes) { sc in
+                        NavigationLink(value: sc.item) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Art(url: sc.item.background.isEmpty ? sc.item.poster : sc.item.background)
+                                    .frame(width: 200, height: 112).clipShape(RoundedRectangle(cornerRadius: 10))
+                                Text(sc.label).font(.caption.bold()).lineLimit(1)
+                                Text(sc.item.title + (sc.episodeLabel.isEmpty ? "" : " · " + sc.episodeLabel)).font(.caption2)
+                                    .foregroundStyle(Theme.textDim).lineLimit(1)
+                            }
+                            .frame(width: 200, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                        .simultaneousGesture(TapGesture().onEnded { library.jumpTo(sc) })
+                        .contextMenu { Button("Remove scene", role: .destructive) { library.removeScene(sc) } }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+    }
+}
+
+private struct AddonRow: View {
+    let addon: Addon
+    @EnvironmentObject var addons: AddonStore
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { addon.enabled }, set: { addons.setEnabled(addon, $0) })) {
+            VStack(alignment: .leading) {
+                Text(addon.name).font(.body.bold())
+                Text(details).font(.caption).foregroundStyle(Theme.muted)
+            }
+        }
+        .contextMenu { Button("Remove", role: .destructive) { addons.remove(addon) } }
+    }
+
+    private var details: String {
+        [addon.version, addon.resources.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
