@@ -35,6 +35,25 @@ struct PlayerScreen: View {
                     Spacer()
                 }
             }
+            if let e = model.nextUp {
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Next episode" + (model.countdown > 0 ? " in \(model.countdown)" : "")).font(.caption).foregroundStyle(Theme.textDim)
+                            Text(e.label).font(.headline).lineLimit(2)
+                            HStack {
+                                Button("Play now") { model.playNext() }.buttonStyle(.borderedProminent)
+                                Button("Stop") { model.cancelNext(); dismiss() }.buttonStyle(.bordered)
+                            }
+                        }
+                        .padding(16)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                        .padding(24)
+                    }
+                }
+            }
             if model.failed {
                 VStack(spacing: 14) {
                     Text("This couldn't be played").font(.headline)
@@ -51,6 +70,23 @@ struct PlayerScreen: View {
             .padding(.leading, 16).padding(.top, 8)
             .opacity(model.failed || model.second != nil ? 0 : 1)
         }
+        .overlay(alignment: .topTrailing) {
+            Menu {
+                Section(model.sleepLabel) {
+                    Button("15 minutes") { model.sleep(minutes: 15) }
+                    Button("30 minutes") { model.sleep(minutes: 30) }
+                    Button("1 hour") { model.sleep(minutes: 60) }
+                    Button("1 hour 30") { model.sleep(minutes: 90) }
+                    if model.request?.episode != nil { Button("End of this episode") { model.sleepAfterThis = true; model.sleepLabel = "After this episode" } }
+                    Button("Off") { model.sleep(minutes: 0) }
+                }
+            } label: {
+                Image(systemName: model.sleepLabel == "Sleep timer" ? "moon" : "moon.fill").font(.headline).padding(12).background(.ultraThinMaterial, in: Circle())
+            }
+            .padding(.trailing, 16).padding(.top, 8)
+            .opacity(model.failed ? 0 : 1)
+        }
+        .onChange(of: model.asleep) { asleep in if asleep { dismiss() } }
         .task { model.start(request) }
         .onDisappear { model.stop() }
     }
@@ -79,7 +115,14 @@ final class PlayerModel: ObservableObject {
     private var subtitles: [Subtitle] = []
     private var subtitlesAsked: Task<[Subtitle], Never>?
 
-    private var request: PlayRequest?
+    private(set) var request: PlayRequest?
+    @Published var nextUp: Episode?
+    @Published var countdown = 0
+    @Published var sleepLabel = "Sleep timer"
+    @Published var asleep = false
+    var sleepAfterThis = false
+    private var sleepTask: Task<Void, Never>?
+    private var nextTask: Task<Void, Never>?
     private var statusWatch: NSKeyValueObservation?
     private var timeWatch: Any?
     private var endWatch: NSObjectProtocol?
@@ -142,7 +185,7 @@ final class PlayerModel: ObservableObject {
         }
         if let endWatch { NotificationCenter.default.removeObserver(endWatch) }
         endWatch = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.save(ended: true) }
+            Task { @MainActor in self?.save(ended: true); self?.ended() }
         }
         player.replaceCurrentItem(with: item)
     }
@@ -156,7 +199,7 @@ final class PlayerModel: ObservableObject {
             self.second = nil
             self.next(why)
         }
-        engine.onEnd = { [weak self] in self?.save(ended: true) }
+        engine.onEnd = { [weak self] in self?.save(ended: true); self?.ended() }
         second = engine
         Task {
             let subs = await subtitlesAsked?.value ?? []
@@ -196,7 +239,66 @@ final class PlayerModel: ObservableObject {
                                             positionMs: Int64((ended ? duration : position) * 1000), durationMs: Int64(duration * 1000)))
     }
 
+    // ------------------------------------------------------------------ after the end
+
+    /// A show goes on to the next episode after a short count, as on the TV; a film just closes.
+    private func ended() {
+        guard nextUp == nil, let r = request, r.episode != nil else { if request?.episode == nil { asleep = true }; return }
+        if sleepAfterThis { asleep = true; return }
+        nextTask = Task {
+            var item = r.item
+            guard let d = try? await Catalogs.details(&item), let e = r.episode,
+                  let i = d.episodes.firstIndex(where: { $0.id == e.id }), i + 1 < d.episodes.count else { asleep = true; return }
+            nextUp = d.episodes[i + 1]
+            for left in stride(from: 10, through: 1, by: -1) {
+                countdown = left
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled { return }
+            }
+            countdown = 0
+            playNext()
+        }
+    }
+
+    func cancelNext() { nextTask?.cancel(); nextUp = nil }
+
+    /// Finds the next episode's sources and plays the first, keeping to the same release when the add-on marks one.
+    func playNext() {
+        nextTask?.cancel()
+        guard let r = request, let e = nextUp else { return }
+        note = "Finding " + e.label + "…"
+        Task {
+            var found: [Stream] = []
+            for await (soFar, _) in AddonStore.shared.streams(type: r.type, id: e.id, addons: AddonStore.shared.installed) {
+                found = soFar
+                if let g = r.stream.bingeGroup, soFar.contains(where: { $0.bingeGroup == g && $0.playable }) { break }
+            }
+            let playable = found.filter(\.playable)
+            let first = playable.first { $0.bingeGroup != nil && $0.bingeGroup == r.stream.bingeGroup } ?? playable.first
+            guard let first else { note = nil; why = "No source for \(e.label)"; failed = true; return }
+            note = nil
+            nextUp = nil
+            second?.stop(); second = nil
+            if let timeWatch { player.removeTimeObserver(timeWatch) }
+            timeWatch = nil
+            start(PlayRequest(item: r.item, episode: e, stream: first, type: r.type, streamId: e.id, others: playable.filter { $0.id != first.id }))
+        }
+    }
+
+    func sleep(minutes: Int) {
+        sleepTask?.cancel()
+        sleepAfterThis = false
+        guard minutes > 0 else { sleepLabel = "Sleep timer"; return }
+        sleepLabel = "Sleeping in \(minutes) min"
+        sleepTask = Task {
+            try? await Task.sleep(nanoseconds: UInt64(minutes) * 60_000_000_000)
+            if !Task.isCancelled { player.pause(); second?.player.pause(); asleep = true }
+        }
+    }
+
     func stop() {
+        nextTask?.cancel()
+        sleepTask?.cancel()
         save()
         second?.stop()
         player.pause()
