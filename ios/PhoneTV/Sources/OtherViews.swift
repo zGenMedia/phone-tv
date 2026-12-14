@@ -166,14 +166,18 @@ struct AddonsView: View {
                         }
                     }
                 }
-                .onDelete { idx in idx.map { addons.installed[$0] }.forEach(addons.remove) }
+                .removable { idx in idx.map { addons.installed[$0] }.forEach(addons.remove) }
+                #if os(iOS)
                 .onMove { addons.move(from: $0, to: $1) }
+                #endif
             }
         }
         .scrollContentBackground(.hidden)
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Add-ons")
+        #if os(iOS)
         .toolbar { EditButton() }
+        #endif
     }
 
     private func add() async {
@@ -224,7 +228,7 @@ struct TraktView: View {
                 Button("Sign out", role: .destructive) { Trakt.signOut(); refresh += 1 }
             } else if let code {
                 Text("On any phone or computer, open \(code.page) and enter").foregroundStyle(Theme.textDim)
-                Text(code.user).font(.system(size: 34, weight: .bold, design: .monospaced)).textSelection(.enabled)
+                Text(code.user).font(.system(size: 34, weight: .bold, design: .monospaced)).copyable()
                 ProgressView("Waiting for Trakt…")
             } else {
                 Button("Sign in with a code") { start() }

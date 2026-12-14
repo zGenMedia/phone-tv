@@ -61,7 +61,7 @@ private struct CodeSignIn: View {
                     Text("On any phone or computer, open").foregroundStyle(Theme.textDim)
                     if let url = URL(string: code.page) { Link(code.page, destination: url).font(.headline) }
                     Text("and enter").foregroundStyle(Theme.textDim)
-                    Text(code.user).font(.system(size: 40, weight: .bold, design: .monospaced)).textSelection(.enabled)
+                    Text(code.user).font(.system(size: 40, weight: .bold, design: .monospaced)).copyable()
                     ProgressView("Waiting for \(service.name)…")
                 } else if let problem {
                     Text(problem).foregroundStyle(.red)

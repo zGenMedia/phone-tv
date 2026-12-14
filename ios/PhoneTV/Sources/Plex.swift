@@ -158,7 +158,7 @@ struct PlexView: View {
                 Button("Unlink", role: .destructive) { Plex.unlink(); refresh += 1 }
             } else if let code {
                 Text("On any phone or computer, open \(Plex.linkPage) and enter").foregroundStyle(Theme.textDim)
-                Text(code).font(.system(size: 34, weight: .bold, design: .monospaced)).textSelection(.enabled)
+                Text(code).font(.system(size: 34, weight: .bold, design: .monospaced)).copyable()
                 ProgressView("Waiting for Plex…")
             } else {
                 Button("Link with a code") { start() }

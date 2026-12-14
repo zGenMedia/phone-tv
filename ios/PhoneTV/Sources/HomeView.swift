@@ -50,7 +50,7 @@ struct HomeView: View {
         }
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Phone TV")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .navigationDestination(for: MediaItem.self) { DetailsView(item: $0) }
         .task { if rows.isEmpty { await load() } }
         .refreshable { await load() }

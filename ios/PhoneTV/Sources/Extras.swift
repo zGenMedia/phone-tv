@@ -92,7 +92,7 @@ struct ProfilesView: View {
                     }
                     .foregroundStyle(Theme.text)
                 }
-                .onDelete { idx in idx.map { profiles.all[$0] }.forEach(profiles.remove) }
+                .removable { idx in idx.map { profiles.all[$0] }.forEach(profiles.remove) }
             } footer: { Text("Each profile has its own Continue watching, My list and scenes.") }
             Section("New profile") {
                 TextField("Name", text: $typed)
@@ -208,7 +208,9 @@ struct LightsView: View {
                 if Lights.kind != .none { Button("Turn off", role: .destructive) { Lights.off(); refresh += 1 } }
                 VStack(alignment: .leading) {
                     Text("Dim to \(Int(dim)) % while playing")
-                    Slider(value: $dim, in: 0...60, step: 5) { _ in UserDefaults.standard.set(Int(dim), forKey: "lightsDim") }
+                    Picker("Dim to", selection: Binding(get: { Int(dim) }, set: { dim = Double($0); UserDefaults.standard.set($0, forKey: "lightsDim") })) {
+                        ForEach(Array(stride(from: 0, through: 60, by: 5)), id: \.self) { Text("\($0) %").tag($0) }
+                    }
                 }
             } header: { Text("Lights") }
             Section("Philips Hue") {

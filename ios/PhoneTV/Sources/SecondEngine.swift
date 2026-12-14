@@ -1,5 +1,9 @@
 import SwiftUI
+#if os(tvOS)
+import TVVLCKit
+#else
 import MobileVLCKit
+#endif
 
 /// The second engine on iPhone and iPad (VLC), built in. The system player reads MP4, MOV and
 /// HLS; films often come as MKV, AVI or WebM, with sound the system player won't decode, so
@@ -48,10 +52,14 @@ struct SecondEngineView: View {
             .foregroundStyle(.white)
             Spacer()
             VStack(spacing: 4) {
+                #if os(tvOS)
+                ProgressView(value: engine.fraction).tint(.white)
+                #else
                 Slider(value: Binding(get: { dragging ?? engine.fraction }, set: { dragging = $0; keepBar() }),
                        onEditingChanged: { editing in
                            if !editing, let d = dragging { engine.seek(fraction: d); dragging = nil }
                        })
+                #endif
                 HStack {
                     Text(clock(engine.positionMs))
                     Spacer()

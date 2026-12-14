@@ -105,7 +105,9 @@ struct PlayerController: UIViewControllerRepresentable {
         let c = AVPlayerViewController()
         c.player = player
         c.allowsPictureInPicturePlayback = true
+        #if os(iOS)
         c.canStartPictureInPictureAutomaticallyFromInline = true
+        #endif
         return c
     }
     func updateUIViewController(_ c: AVPlayerViewController, context: Context) { c.player = player }

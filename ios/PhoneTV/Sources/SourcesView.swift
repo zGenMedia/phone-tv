@@ -39,7 +39,7 @@ struct SourcesView: View {
         .scrollContentBackground(.hidden)
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle(watch.episode?.label ?? watch.item.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .fullScreenCover(item: $playing) { PlayerScreen(request: $0) }
         .task { await look() }
     }
