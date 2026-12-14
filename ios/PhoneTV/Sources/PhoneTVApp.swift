@@ -6,6 +6,7 @@ struct PhoneTVApp: App {
     @StateObject private var prefs = Prefs.shared
     @StateObject private var addons = AddonStore.shared
     @StateObject private var library = Library.shared
+    @StateObject private var live = LiveTV.shared
 
     init() {
         // Films keep playing with the ringer switch off, as a TV would.
@@ -18,6 +19,7 @@ struct PhoneTVApp: App {
                 .environmentObject(prefs)
                 .environmentObject(addons)
                 .environmentObject(library)
+                .environmentObject(live)
                 .preferredColorScheme(.dark)
                 .tint(prefs.accent)
         }
@@ -31,6 +33,8 @@ struct RootView: View {
         TabView {
             NavigationStack { HomeView() }
                 .tabItem { Label("For you", systemImage: "house.fill") }
+            NavigationStack { LiveView() }
+                .tabItem { Label("Live TV", systemImage: "tv") }
             NavigationStack { SearchView() }
                 .tabItem { Label("Search", systemImage: "magnifyingglass") }
             NavigationStack { LibraryView() }

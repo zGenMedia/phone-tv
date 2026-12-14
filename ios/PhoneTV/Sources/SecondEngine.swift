@@ -15,7 +15,7 @@ struct SecondEngineView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            VLCSurface(engine: engine).ignoresSafeArea()
+            SecondSurface(engine: engine).ignoresSafeArea()
                 .onTapGesture { barShown.toggle(); keepBar() }
             if engine.buffering { ProgressView().tint(.white).scaleEffect(1.4) }
             if barShown { controls.transition(.opacity) }
@@ -78,7 +78,7 @@ struct SecondEngineView: View {
     }
 }
 
-private struct VLCSurface: UIViewRepresentable {
+struct SecondSurface: UIViewRepresentable {
     let engine: SecondEngine
     func makeUIView(context: Context) -> UIView {
         let v = UIView()
