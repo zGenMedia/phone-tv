@@ -61,7 +61,7 @@ final class TopTen {
         for (Scenes.Scene s : pool(a, key)) if (!placed.contains(s.id)) left.add(s);
         String[] names = new String[left.size()];
         for (int i = 0; i < names.length; i++) names[i] = line(left.get(i), all);
-        AlertDialog.Builder box = new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        AlertDialog.Builder box = new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(a.getString(R.string.scenes_top_pick, placed.size() + 1))
                 .setItems(names, (d, which) -> { List<String> next = new ArrayList<>(placed); next.add(left.get(which).id); pick(a, key, m, next, changed); })
                 .setNegativeButton(R.string.cancel, null);
@@ -79,7 +79,7 @@ final class TopTen {
         final boolean all = Scenes.ALL.equals(key);
         String[] lines = new String[top.size()];
         for (int i = 0; i < lines.length; i++) lines[i] = (i + 1) + ".  " + line(top.get(i), all);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(heading(a, key, m))
                 .setItems(lines, (d, which) -> a.playScene(top.get(which).item(), top.get(which).episodeId, top.get(which).atMs))
                 .setPositiveButton(R.string.scenes_top_share, (d, w) -> share(a, key, m))
@@ -101,7 +101,7 @@ final class TopTen {
             labels.add(a.getString(R.string.scenes_top_unpost));
             runs.add(() -> unpost(a, key, posted));
         }
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(heading(a, key, m))
                 .setItems(labels.toArray(new String[0]), (d, which) -> runs.get(which).run())
                 .setNegativeButton(R.string.cancel, (d, w) -> show(a, key, m, changed))
@@ -118,7 +118,7 @@ final class TopTen {
         final boolean all = Scenes.ALL.equals(key);
         String[] lines = new String[top.size()];
         for (int i = 0; i < lines.length; i++) lines[i] = (i + 1) + ".  " + line(top.get(i), all);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(R.string.scenes_order_title)
                 .setItems(lines, (d, which) -> place(a, key, m, which, changed))
                 .setPositiveButton(R.string.done, (d, w) -> show(a, key, m, changed))
@@ -143,7 +143,7 @@ final class TopTen {
         }
         labels.add(a.getString(R.string.scenes_swap));
         runs.add(null); // the swap opens its own list
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle((at + 1) + ".  " + line(top.get(at), Scenes.ALL.equals(key)))
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     Runnable run = runs.get(which);
@@ -168,7 +168,7 @@ final class TopTen {
         }
         String[] names = new String[others.size()];
         for (int i = 0; i < names.length; i++) names[i] = line(others.get(i), Scenes.ALL.equals(key));
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(a.getString(R.string.scenes_swap_title, at + 1))
                 .setItems(names, (d, which) -> {
                     store.replace(key, at, others.get(which).id);
@@ -247,7 +247,7 @@ final class TopTen {
         name.setHint(R.string.scenes_post_name_hint);
         name.setText(TopLists.shownName(a));
         a.keyboardOnSelect(name);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(R.string.scenes_post_title)
                 .setView(a.dialogForm(a.dialogText(a.getString(R.string.scenes_post_body)), name))
                 .setPositiveButton(R.string.scenes_post_yes, (d, w) -> {
@@ -278,7 +278,7 @@ final class TopTen {
         for (int i = 0; i < lines.length; i++) lines[i] = (i + 1) + ".  " + line(p.scenes.get(i), p.mixed());
         String who = p.by.isEmpty() ? a.getString(R.string.scenes_someone) : p.by;
         String title = p.mixed() ? a.getString(R.string.scenes_all_by, who) : a.getString(R.string.scenes_by, who, p.title);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(title)
                 .setItems(lines, (d, which) -> oneScene(a, p, which, voted))
                 .setPositiveButton(a.getString(p.voted ? R.string.scenes_voted : R.string.scenes_vote, p.votes), (d, w) -> vote(a, p, voted))
@@ -290,7 +290,7 @@ final class TopTen {
     /** One scene of someone's list: watch it from that moment, or keep it with the viewer's own. */
     private static void oneScene(final HomeActivity a, final TopLists.Posted p, final int at, final Runnable voted) {
         final Scenes.Scene s = p.scenes.get(at);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle((at + 1) + ".  " + line(s, p.mixed()))
                 .setItems(new String[]{a.getString(R.string.scenes_play_here), a.getString(R.string.scenes_keep_one)}, (d, which) -> {
                     if (which == 0) a.playScene(s.item(), s.episodeId, s.atMs);
@@ -313,7 +313,7 @@ final class TopTen {
             labels.add(a.getString(R.string.scenes_more_from, who));
             runs.add(() -> openPerson(a, p.who, who));
         }
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(p.mixed() ? a.getString(R.string.scenes_all_by, who) : a.getString(R.string.scenes_by, who, p.title))
                 .setItems(labels.toArray(new String[0]), (d, which) -> runs.get(which).run())
                 .setNegativeButton(R.string.cancel, (d, w) -> showPosted(a, p, voted))
@@ -324,7 +324,7 @@ final class TopTen {
         String[] lines = new String[p.scenes.size()];
         final boolean[] on = new boolean[lines.length];
         for (int i = 0; i < lines.length; i++) lines[i] = (i + 1) + ".  " + line(p.scenes.get(i), p.mixed());
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(R.string.scenes_keep_some)
                 .setMultiChoiceItems(lines, on, (d, which, checked) -> on[which] = checked)
                 .setPositiveButton(R.string.scenes_keep_these, (d, w) -> {
@@ -360,7 +360,7 @@ final class TopTen {
         box.setHint(R.string.scenes_code_hint);
         box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         a.keyboardOnSelect(box);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(R.string.scenes_open_code)
                 .setView(a.dialogForm(a.dialogText(a.getString(R.string.scenes_code_help)), box))
                 .setPositiveButton(R.string.scenes_open_go, (d, w) -> {
@@ -416,7 +416,7 @@ final class TopTen {
             String what = !named ? "" : (p.mixed() ? a.getString(R.string.scenes_all_title) : p.title) + "  ·  ";
             lines[i] = what + who + "  ·  ♥ " + p.votes + (p.voted ? " ✓" : "") + "\n#1  " + line(p.scenes.get(0), p.mixed());
         }
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(title)
                 .setItems(lines, (d, which) -> showPosted(a, lists.get(which), voted))
                 .setNegativeButton(R.string.close, null)

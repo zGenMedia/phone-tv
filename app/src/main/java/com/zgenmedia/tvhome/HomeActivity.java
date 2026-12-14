@@ -504,6 +504,7 @@ public class HomeActivity extends Activity {
      */
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        e = Pad.asRemote(e);
         if (overlay instanceof CaseScreen && !e.isSystem()) {
             // Volume, Back and Home pass through; anything else is for the case screen to answer.
             if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) ((CaseScreen) overlay).onInput(false);
@@ -1226,7 +1227,7 @@ public class HomeActivity extends Activity {
         TextView codeView = dialogCode(code.substring(0, 3) + " " + code.substring(3));
         final TextView log = dialogText("");
         log.setTextColor(Ui.ACCENT);
-        final AlertDialog dialog = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        final AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.browser_setup_title).setView(dialogForm(body, where, codeLabel, codeView, log))
                 .setNegativeButton(R.string.setup_stop, null).create();
         if (browserSetup == null) browserSetup = new BrowserSetup();
@@ -1321,7 +1322,7 @@ public class HomeActivity extends Activity {
         TextView where = dialogText("");
         where.setTextSize(13);
         LinearLayout form = dialogForm(body, codeView, where);
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.setup_send_title).setView(form)
                 .setNegativeButton(R.string.setup_stop, null).create();
         dialog.setOnDismissListener(d -> transfer().stopOffering());
@@ -1367,7 +1368,7 @@ public class HomeActivity extends Activity {
         boolean emulator = SetupTransfer.behindEmulator(SetupTransfer.localAddress());
         LinearLayout form = dialogForm(dialogText(getString(emulator ? R.string.setup_get_help_emulator : R.string.setup_get_help)), looking, found, address);
         if (emulator) looking.setVisibility(View.GONE); // nothing can be found from in here; the address is typed
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.setup_get_title).setView(form)
                 .setPositiveButton(R.string.setup_use_address, null)
                 .setNegativeButton(R.string.cancel, null).create();
@@ -1415,7 +1416,7 @@ public class HomeActivity extends Activity {
         code.setTextSize(24);
         code.setLetterSpacing(0.2f);
         keyboardOnSelect(code);
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(name).setView(dialogForm(dialogText(getString(R.string.setup_code_help)), code))
                 .setPositiveButton(R.string.setup_get, null)
                 .setNegativeButton(R.string.cancel, null).create();
@@ -3658,7 +3659,7 @@ public class HomeActivity extends Activity {
         FrameLayout form = new FrameLayout(this);
         form.setPadding((int) (24 * d), (int) (8 * d), (int) (24 * d), 0);
         form.addView(name);
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.library_add_actor)
                 .setView(form)
                 .setPositiveButton(R.string.library_find, (dlg, w) -> {
@@ -4341,7 +4342,7 @@ public class HomeActivity extends Activity {
         }
         String[] lines = new String[scenes.size()];
         for (int i = 0; i < lines.length; i++) lines[i] = (i + 1) + ".  " + TopTen.line(scenes.get(i), false);
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(getString(scenes.size() == Scenes.TOP ? R.string.scenes_shared_top : R.string.scenes_shared, m.title))
                 .setItems(lines, (d, which) -> playScene(m, scenes.get(which).episodeId, scenes.get(which).atMs))
                 .setPositiveButton(R.string.scenes_keep_all, (d, w) -> TopTen.keep(this, scenes, m))
@@ -4434,7 +4435,7 @@ public class HomeActivity extends Activity {
         qrRow.addView(qr, new LinearLayout.LayoutParams(ui.dp(200), ui.dp(200)));
         TextView address = dialogText(link);
         address.setTextIsSelectable(false);
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(getString(R.string.share_title, subject))
                 .setView(dialogForm(dialogText(getString(R.string.share_qr_help)), qrRow, address))
                 .setPositiveButton(R.string.close, null)
@@ -4541,7 +4542,7 @@ public class HomeActivity extends Activity {
         FrameLayout box = new FrameLayout(this);
         box.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0);
         box.addView(name);
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.profile_add)
                 .setView(box)
                 .setPositiveButton(R.string.save, (d, w) -> {
@@ -4557,7 +4558,7 @@ public class HomeActivity extends Activity {
         List<String> options = new ArrayList<>();
         options.add(getString(R.string.profile_rename));
         if (!p.id.isEmpty()) options.add(getString(R.string.profile_remove));
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(p.name)
                 .setItems(options.toArray(new String[0]), (d, which) -> {
                     if (which == 0) {
@@ -4568,14 +4569,14 @@ public class HomeActivity extends Activity {
                         FrameLayout box = new FrameLayout(this);
                         box.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0);
                         box.addView(name);
-                        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+                        new Pad.Builder(this, R.style.PhoneTvDialog)
                                 .setTitle(R.string.profile_rename)
                                 .setView(box)
                                 .setPositiveButton(R.string.save, (d2, w) -> { Profiles.rename(this, p.id, name.getText().toString()); render(); if (done != null) done.run(); })
                                 .setNegativeButton(R.string.cancel, null)
                                 .show();
                     } else {
-                        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+                        new Pad.Builder(this, R.style.PhoneTvDialog)
                                 .setTitle(getString(R.string.profile_remove_title, p.name))
                                 .setMessage(R.string.profile_remove_message)
                                 .setPositiveButton(R.string.profile_remove, (d2, w) -> {
@@ -4687,6 +4688,7 @@ public class HomeActivity extends Activity {
      */
     void showNotice(String title, String body, String[] labels, Runnable[] actions) {
         Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
+        Pad.answer(d, null);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(ui.round(Ui.PANEL, 18));
@@ -4743,7 +4745,7 @@ public class HomeActivity extends Activity {
         labels.add(getString(R.string.menu_uninstall));
         actions.add(() -> { if (!startSafely(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + app.pkg)))) toast(getString(R.string.open_failed, app.label)); });
 
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(app.label)
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> { actions.get(which).run(); renderPreservingScroll(); })
                 .show();
@@ -4770,7 +4772,7 @@ public class HomeActivity extends Activity {
                         PlexClient.HomeUser u = users.get(i);
                         names[i] = u.title + (u.needsPin ? getString(R.string.plex_profile_pin_suffix) : "");
                     }
-                    new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+                    new Pad.Builder(this, R.style.PhoneTvDialog)
                             .setTitle(R.string.plex_profile_title)
                             .setItems(names, (d, which) -> {
                                 PlexClient.HomeUser u = users.get(which);
@@ -4793,7 +4795,7 @@ public class HomeActivity extends Activity {
         int pad = (int) (24 * getResources().getDisplayMetrics().density);
         box.setPadding(pad, 0, pad, 0);
         box.addView(pin);
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(getString(R.string.plex_profile_pin_title, user.title))
                 .setView(box)
                 .setPositiveButton(android.R.string.ok, (d, w) -> switchPlexProfile(user, pin.getText().toString()))
@@ -4829,7 +4831,7 @@ public class HomeActivity extends Activity {
 
     /** Explains the experimental home replacement and opens the system screen that turns it on. */
     void explainHomeKeeper() {
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.keeper_title)
                 .setMessage(getString(isFireTv() ? R.string.keeper_body_fire : R.string.keeper_body, getPackageName() + "/" + HomeKeeperService.class.getName()))
                 .setPositiveButton(R.string.keeper_open_settings, (d, w) -> {
@@ -4858,7 +4860,7 @@ public class HomeActivity extends Activity {
         keyboardOnSelect(words);
         form.addView(words);
 
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.mood_title)
                 .setView(form)
                 .setPositiveButton(R.string.mood_show, null)
@@ -4900,7 +4902,7 @@ public class HomeActivity extends Activity {
         key.setText(prefs.tmdbKey());
         keyboardOnSelect(key);
         form.addView(key);
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.tmdb_title)
                 .setView(form)
                 .setPositiveButton(R.string.save, (dlg, w) -> {
@@ -4954,7 +4956,7 @@ public class HomeActivity extends Activity {
         keyboardOnSelect(user);
         form.addView(user);
 
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.trakt_title)
                 .setView(form)
                 .setPositiveButton(R.string.save, (dlg, w) -> {
@@ -5004,7 +5006,7 @@ public class HomeActivity extends Activity {
         note.setTextSize(13);
         form.addView(note);
 
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.trakt_signin_title)
                 .setView(form)
                 .setPositiveButton(R.string.plex_open_link, null)
@@ -5106,7 +5108,7 @@ public class HomeActivity extends Activity {
         code.setGravity(Gravity.CENTER);
         code.setPadding(0, (int) (16 * d), 0, (int) (12 * d));
         form.addView(code, new LinearLayout.LayoutParams(-1, -2));
-        final AlertDialog dialog = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        final AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(getString(R.string.debrid_sign_in_to, name))
                 .setView(form)
                 .setNegativeButton(R.string.cancel, (dlg, w) -> debridCode = null)
@@ -5172,7 +5174,7 @@ public class HomeActivity extends Activity {
         key.setSingleLine(true);
         keyboardOnSelect(key);
         form.addView(key);
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(getString(R.string.debrid_sign_in_to, name))
                 .setView(form)
                 .setPositiveButton(R.string.save, (dlg, w) -> {
@@ -5241,7 +5243,7 @@ public class HomeActivity extends Activity {
         note.setTextSize(13);
         form.addView(note);
 
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.plex_link_title)
                 .setView(form)
                 .setPositiveButton(R.string.plex_copy_code, null)
@@ -5767,7 +5769,7 @@ public class HomeActivity extends Activity {
         box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         box.setMinLines(2);
         keyboardOnSelect(box);
-        AlertDialog d = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        AlertDialog d = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.set_addon_add)
                 .setView(dialogForm(dialogText(getString(R.string.addon_link_help)), box))
                 .setPositiveButton(R.string.addon_install, null)
@@ -5788,7 +5790,7 @@ public class HomeActivity extends Activity {
      */
     void installAddons(List<String> links) {
         final TextView body = dialogText(getString(R.string.addon_installing, links.size()));
-        final AlertDialog d = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        final AlertDialog d = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.set_addons).setView(dialogForm(body))
                 .setPositiveButton(R.string.close, null).create();
         d.show();
@@ -5845,7 +5847,7 @@ public class HomeActivity extends Activity {
         LinearLayout qrRow = new LinearLayout(this);
         qrRow.setGravity(Gravity.CENTER);
         qrRow.addView(qr, new LinearLayout.LayoutParams(ui.dp(168), ui.dp(168)));
-        final AlertDialog d = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        final AlertDialog d = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.set_addon_stremio).setView(dialogForm(body, qrRow, code))
                 .setPositiveButton(R.string.stremio_open_link, null)
                 .setNegativeButton(R.string.cancel, null).create();

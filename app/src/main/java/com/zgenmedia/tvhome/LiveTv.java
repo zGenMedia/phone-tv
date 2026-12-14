@@ -293,7 +293,7 @@ final class LiveTv {
         final String[] names = new String[all.size()];
         final boolean[] on = new boolean[all.size()];
         for (int i = 0; i < names.length; i++) { names[i] = all.get(i).name; on[i] = !all.get(i).hidden; }
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_keep_only_title)
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_keep_only_title)
                 .setMultiChoiceItems(names, on, (d, which, checked) -> on[which] = checked)
                 .setPositiveButton(R.string.save, (d, w) -> {
                     java.util.Set<String> wanted = new java.util.HashSet<>();
@@ -323,7 +323,7 @@ final class LiveTv {
         box.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         box.setHint(R.string.live_pin_hint);
         a.keyboardOnSelect(box);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(setting ? R.string.live_pin_set : R.string.live_pin_enter)
                 .setView(a.dialogForm(box))
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
@@ -367,7 +367,7 @@ final class LiveTv {
         if (xtream) { form.add(user); form.add(pass); }
         form.add(name);
         form.add(guide);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(xtream ? R.string.live_add_xtream : R.string.live_add_m3u)
                 .setView(a.dialogForm(form.toArray(new View[0])))
                 .setPositiveButton(R.string.save, (d, w) -> {
@@ -416,7 +416,7 @@ final class LiveTv {
             names[i] = s.name + "\n" + a.getResources().getQuantityString(R.plurals.live_channels, s.channels, s.channels) + "  ·  " + when;
         }
         names[all.size()] = a.getString(R.string.live_add);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_playlists)
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_playlists)
                 .setItems(names, (d, which) -> {
                     if (which == all.size()) { addPlaylist(); return; }
                     final Iptv.Source s = all.get(which);

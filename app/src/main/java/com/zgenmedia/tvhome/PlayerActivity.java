@@ -659,7 +659,7 @@ public final class PlayerActivity extends Activity {
             names[i] = speedName(SPEEDS[i]);
             if (Math.abs(SPEEDS[i] - player.getPlaybackParameters().speed) < 0.01f) chosen = i;
         }
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_speed)
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_speed)
                 .setSingleChoiceItems(names, chosen, (d, which) -> { player.setPlaybackSpeed(SPEEDS[which]); refreshOptions(); d.dismiss(); }).show();
     }
 
@@ -681,7 +681,7 @@ public final class PlayerActivity extends Activity {
             names[i] = timingName(SHIFTS_MS[i]);
             if (SHIFTS_MS[i] == subtitleShift()) chosen = i;
         }
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_sub_timing)
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_sub_timing)
                 .setSingleChoiceItems(names, chosen, (d, which) -> {
                     if (SHIFTS_MS[which] == 0) SHIFTED.remove(pictureKey()); else SHIFTED.put(pictureKey(), SHIFTS_MS[which]);
                     if (decoders != null && (decoders.movable || SHIFTS_MS[which] == 0)) decoders.shiftSubtitles(SHIFTS_MS[which]);
@@ -737,7 +737,7 @@ public final class PlayerActivity extends Activity {
         names[0] = getString(R.string.player_off);
         for (int i = 1; i < SLEEP_MINUTES.length; i++) names[i] = getString(R.string.player_sleep_minutes, SLEEP_MINUTES[i]);
         names[SLEEP_MINUTES.length] = getString(R.string.player_sleep_end);
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_sleep)
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_sleep)
                 .setSingleChoiceItems(names, sleepAfterThis ? SLEEP_MINUTES.length : sleepAt > 0 ? -1 : 0, (d, which) -> {
                     clearSleep();
                     if (which == SLEEP_MINUTES.length) sleepAfterThis = true;
@@ -1025,7 +1025,7 @@ public final class PlayerActivity extends Activity {
     private void noPicture(String format) {
         if (isFinishing()) return;
         if (nextSource()) return; // sound without a picture isn't what "play it for me" meant
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.player_no_picture)
                 .setMessage(getString(R.string.player_no_picture_body, format == null || format.isEmpty() ? "?" : format))
                 .setPositiveButton(plex != null ? R.string.player_open_plex : R.string.player_try_other, (d, w) -> leave(RESULT_OTHER_SOURCE))
@@ -1129,7 +1129,7 @@ public final class PlayerActivity extends Activity {
         String body = getString(R.string.player_failed_body, why);
         if (engineTried) body += "\n\n" + getString(R.string.engine_failed_too);
         else if (engineCouldRead(e) && Plugins.madeFor(Plugins.ENGINE) && !Plugins.has(this, Plugins.ENGINE)) body += "\n\n" + getString(R.string.engine_might);
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.player_failed)
                 .setMessage(body)
                 .setPositiveButton(plex != null ? R.string.player_open_plex : R.string.player_try_other, (d, w) -> leave(RESULT_OTHER_SOURCE))
@@ -1367,7 +1367,7 @@ public final class PlayerActivity extends Activity {
             main.postDelayed(() -> status.setText(""), 2500);
             return;
         }
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(trackType == C.TRACK_TYPE_TEXT ? R.string.player_subtitles : R.string.player_audio)
                 .setSingleChoiceItems(labels.toArray(new String[0]), Math.max(0, chosen), (d, which) -> { picks.get(which).run(); d.dismiss(); })
                 .show();
@@ -1480,6 +1480,7 @@ public final class PlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        e = Pad.asRemote(e);
         int code = e.getKeyCode();
         if (isFinishing()) {
             // Closing already, on the first Back: a second one that lands here still means For you.
@@ -1614,7 +1615,7 @@ public final class PlayerActivity extends Activity {
             names[i] = (c.number > 0 ? c.number + "  " : "") + c.name;
             if (c.key.equals(liveKey)) at = i;
         }
-        AlertDialog box = new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        AlertDialog box = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(LiveTv.groupName(this, liveGroup))
                 .setItems(names, (d, which) -> tune(line.get(which)))
                 .create();
@@ -1709,7 +1710,7 @@ public final class PlayerActivity extends Activity {
             return;
         }
         String why = LiveTv.whyNot(this, e);
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(getString(R.string.live_channel_failed, title))
                 .setMessage(why)
                 .setPositiveButton(R.string.live_next_channel, (d, w) -> stepChannel(1))
@@ -1735,7 +1736,7 @@ public final class PlayerActivity extends Activity {
     private void pickLights() {
         final int[] modes = {Lights.DIM, Lights.OFF, Lights.FILM, Lights.LEAVE};
         String[] names = {getString(R.string.lights_dim), getString(R.string.lights_off), getString(R.string.lights_film), getString(R.string.lights_up)};
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(getString(R.string.player_lights_title, Lights.of(this).roomName()))
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(getString(R.string.player_lights_title, Lights.of(this).roomName()))
                 .setItems(names, (d, which) -> Lights.of(this).now(modes[which], lightsArt))
                 .show();
     }
@@ -1822,7 +1823,7 @@ public final class PlayerActivity extends Activity {
             Scenes.Scene s = here.get(i);
             names[i] = s.name.isEmpty() ? Scenes.clock(s.atMs) : Scenes.clock(s.atMs) + "  ·  " + s.name;
         }
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_scenes)
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_scenes)
                 .setItems(names, (d, which) -> { if (player != null) { player.seekTo(here.get(which).atMs); updateTimes(); } })
                 .show();
     }
@@ -1906,7 +1907,7 @@ public final class PlayerActivity extends Activity {
             lines[i] = labels[i] + (parts.length > 2 && !parts[2].isEmpty() ? "  ·  " + parts[2] : "");
             if (ids[i].equals(episodeId)) current = i;
         }
-        new AlertDialog.Builder(this, R.style.PhoneTvDialog)
+        new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(title)
                 .setSingleChoiceItems(lines, current, (d, which) -> {
                     d.dismiss();

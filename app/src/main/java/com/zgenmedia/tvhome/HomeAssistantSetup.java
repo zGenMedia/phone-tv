@@ -17,7 +17,7 @@ final class HomeAssistantSetup {
 
     /** The three steps, and the two ways to hand over the token. */
     static void start(final HomeActivity a) {
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(R.string.ha_setup_title)
                 .setView(a.dialogForm(a.dialogText(a.getString(R.string.ha_setup_steps))))
                 .setPositiveButton(R.string.ha_setup_phone, (d, w) -> a.setupFromBrowser())
@@ -36,7 +36,7 @@ final class HomeAssistantSetup {
         token.setHint(R.string.ha_token_hint);
         a.keyboardOnSelect(where);
         a.keyboardOnSelect(token);
-        new AlertDialog.Builder(a, R.style.PhoneTvDialog)
+        new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(R.string.ha_setup_title)
                 .setView(a.dialogForm(a.dialogText(a.getString(R.string.ha_type_help)), where, token))
                 .setPositiveButton(R.string.lights_connect, (d, w) -> connect(a, where.getText().toString(), token.getText().toString()))
@@ -79,7 +79,7 @@ final class HomeAssistantSetup {
                 String[] names = new String[found.size() + 1];
                 for (int i = 0; i < found.size(); i++) names[i] = found.get(i).name;
                 names[found.size()] = a.getString(R.string.ha_no_room);
-                new AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_which_room)
+                new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_which_room)
                         .setItems(names, (d, which) -> {
                             if (which < found.size()) {
                                 HomeAssistant.of(a).setArea(found.get(which));
@@ -106,7 +106,7 @@ final class HomeAssistantSetup {
                 String[] names = new String[found.size() + 1];
                 names[0] = a.getString(R.string.ha_scene_none);
                 for (int i = 0; i < found.size(); i++) names[i + 1] = found.get(i).name;
-                new AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.ha_scene_pick)
+                new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.ha_scene_pick)
                         .setItems(names, (d, which) -> {
                             HomeAssistant.of(a).setRuns(when, which == 0 ? null : found.get(which - 1));
                             a.settingsChanged();

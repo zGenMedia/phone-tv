@@ -519,7 +519,7 @@ final class SettingsScreen implements Overlay {
                     box.setText(TopLists.shownName(a));
                     box.setHint(R.string.scenes_post_name_hint);
                     a.keyboardOnSelect(box);
-                    new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.set_scenes_name)
+                    new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.set_scenes_name)
                             .setView(a.dialogForm(box))
                             .setPositiveButton(R.string.save, (d, w) -> { TopLists.setShownName(a, box.getText().toString()); apply(PANE); })
                             .setNegativeButton(R.string.cancel, null)
@@ -682,7 +682,7 @@ final class SettingsScreen implements Overlay {
     private void showGuide() {
         String[] titles = new String[GUIDE.length];
         for (int i = 0; i < GUIDE.length; i++) titles[i] = a.getString(GUIDE[i][0]);
-        new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.guide_title)
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.guide_title)
                 .setItems(titles, (d, which) -> {
                     int[] topic = GUIDE[which];
                     boolean elsewhere = topic[2] >= 0;
@@ -758,7 +758,7 @@ final class SettingsScreen implements Overlay {
             action(device, "tvInputs", a.getString(R.string.set_inputs), a.getString(R.string.set_inputs_hint), String.valueOf(inputs.size()), () -> {
                 String[] names = new String[inputs.size()];
                 for (int i = 0; i < names.length; i++) names[i] = inputs.get(i).name;
-                new android.app.AlertDialog.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.set_inputs)
+                new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.set_inputs)
                         .setItems(names, (d, which) -> a.startSafely(inputs.get(which).open)).show();
             });
         }
