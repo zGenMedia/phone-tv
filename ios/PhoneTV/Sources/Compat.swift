@@ -35,6 +35,15 @@ extension View {
 }
 
 extension DynamicViewContent {
+    /// Swipe to remove and drag to reorder on iPhone; on Apple TV a long press offers Remove.
+    @ViewBuilder func editable(remove: @escaping (IndexSet) -> Void, move: @escaping (IndexSet, Int) -> Void) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        self.onDelete(perform: remove).onMove(perform: move)
+        #endif
+    }
+
     /// Swipe to remove on iPhone; on Apple TV a long press offers it instead.
     @ViewBuilder func removable(_ perform: @escaping (IndexSet) -> Void) -> some View {
         #if os(tvOS)

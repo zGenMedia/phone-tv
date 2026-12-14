@@ -91,6 +91,7 @@ struct ProfilesView: View {
                         }
                     }
                     .foregroundStyle(Theme.text)
+                    .contextMenu { if p.id != "main" { Button("Remove", role: .destructive) { profiles.remove(p) } } }
                 }
                 .removable { idx in idx.map { profiles.all[$0] }.forEach(profiles.remove) }
             } footer: { Text("Each profile has its own Continue watching, My list and scenes.") }
