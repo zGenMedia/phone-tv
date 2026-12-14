@@ -43,6 +43,23 @@ final class PlayerDecoders extends DefaultRenderersFactory {
 
     void shiftSubtitles(long ms) { subtitleShiftMs = ms; }
 
+    /**
+     * Sound decoded here and sent as plain PCM, never passed through as Dolby or DTS. Set after
+     * the TV or receiver refused passed-through sound, which it can do even after saying it
+     * takes it; the film then plays with its sound instead of failing.
+     */
+    boolean plainSound;
+
+    @Override
+    protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context context, boolean floatOutput, boolean playbackParams) {
+        if (!plainSound) return super.buildAudioSink(context, floatOutput, playbackParams);
+        return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                .setAudioCapabilities(androidx.media3.exoplayer.audio.AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
+                .setEnableFloatOutput(floatOutput)
+                .setEnableAudioTrackPlaybackParams(playbackParams)
+                .build();
+    }
+
     /** Whether the software picture decoder came with this build and loads on this device. */
     static boolean softwarePicture() {
         try { return FfmpegLibrary.isAvailable(); } catch (Throwable missing) { return false; }

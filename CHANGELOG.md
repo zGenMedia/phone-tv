@@ -3,6 +3,44 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.39.0 — 2026-12-13
+
+Streams play more often. Nothing on screen changes; this is all in how a
+stream is fetched and what happens when it trips.
+
+### Fixed
+- **A subtitle that can't be fetched no longer stops the film.** A subtitle
+  add-on's dead link (a 404, a slow server) used to fail the whole stream,
+  then the next source the same way. Subtitles are now fetched on their own,
+  without the film's headers, and one that can't be had is simply empty.
+- **The film no longer waits on slow subtitle add-ons.** All subtitle
+  add-ons are asked at once, for at most five seconds; whatever answers later
+  is there the next time. Before, they were asked one after another, up to
+  twenty seconds each, before the film could begin.
+- **Hosts that only answer browsers now play.** Films and shows ask as a
+  browser, as other players do; a host that refuses a browser is asked again
+  as Phone TV and remembered. Live channels ask as before.
+- **Playlists whose address doesn't end in .m3u8 or .mpd now play.** The
+  address and its query are read for a hint, and if the stream still won't
+  open, the server is asked what it is and the stream starts again knowing.
+
+### Added
+- **The same source is tried again before moving on.** A dropped connection
+  or busy server mid-film restarts the same link from the same moment (up to
+  three times; once before a film has started). Permanent answers (gone,
+  forbidden) move on at once, as before.
+- **Sound refused by a TV or receiver** (passed-through Dolby or DTS) is
+  decoded here instead, and the film carries on.
+- **A decoder that won't start with tunnelling on** gets a second go without it.
+- **A stale download-service link** (they expire) is asked for afresh once.
+- **Several connections refused by a host** drop back to one, from the same moment.
+- **A live stream that falls behind** jumps back to now.
+- **Logins written into an address** (http://name:password@server/…) are
+  sent properly, so home media servers and shares given that way play.
+- Headers an add-on gives that can't be sent are left out instead of
+  failing the request; pieces of a stream are retried a little more, and not
+  at all for answers that won't change.
+
 ## 0.38.2 — 2026-12-11
 
 ### Changed

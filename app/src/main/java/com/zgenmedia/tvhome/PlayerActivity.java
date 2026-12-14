@@ -36,6 +36,7 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
+import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -173,6 +174,7 @@ public final class PlayerActivity extends Activity {
         episodes = i.getStringArrayListExtra(X_EPISODES);
         Bundle h = i.getBundleExtra(X_HEADERS);
         if (h != null) for (String k : h.keySet()) headers.put(k, h.getString(k));
+        url = Streaming.withoutLogin(url, headers); // a login in the address travels as a header instead
         liveKey = i.getStringExtra(X_LIVE);
         liveGroup = nz(i.getStringExtra(X_LIVE_GROUP));
     }
@@ -802,7 +804,7 @@ public final class PlayerActivity extends Activity {
      * connection isn't keeping up. Start again from the same moment on several.
      */
     private void noteStall() {
-        if (severalConnections || prefs.fastBuffering() != Prefs.FAST_AUTO || !plainFile() || TorrentEngine.serves(url) || player == null) return;
+        if (severalConnections || oneConnection || prefs.fastBuffering() != Prefs.FAST_AUTO || !plainFile() || TorrentEngine.serves(url) || player == null) return;
         if (android.os.SystemClock.uptimeMillis() - quietSince < SETTLE_MS) return;
         if (++stalls < 2) return;
         severalConnections = true;
@@ -827,22 +829,28 @@ public final class PlayerActivity extends Activity {
         // A torrent has to find its peers before the first byte; it gets longer before the next source is tried.
         boolean torrent = TorrentEngine.serves(url);
         if (!spares.isEmpty()) main.postDelayed(slowStart, torrent ? 3 * START_PATIENCE_MS : START_PATIENCE_MS);
-        if (prefs.fastBuffering() == Prefs.FAST_ALWAYS
-                || (prefs.fastBuffering() == Prefs.FAST_AUTO && SLOW_HOSTS.contains(Uri.parse(url).getHost()))) severalConnections = true;
+        if (!oneConnection && (prefs.fastBuffering() == Prefs.FAST_ALWAYS
+                || (prefs.fastBuffering() == Prefs.FAST_AUTO && SLOW_HOSTS.contains(Uri.parse(url).getHost())))) severalConnections = true;
         if (torrent) severalConnections = false; // it is served from this device; more connections to it gain nothing
+        // Films and shows ask as a browser (or as whatever the add-on said to), since many file hosts
+        // turn anything else away; a host that refuses a browser gets the player's own name next time.
+        // A channel keeps asking as before: some TV providers refuse browsers instead.
+        String agent = liveKey != null ? agentGiven(Http.USER_AGENT) : Streaming.agentFor(url, headers);
+        askedAsBrowser = Streaming.BROWSER.equals(agent);
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setUserAgent(Http.USER_AGENT)
+                .setUserAgent(agent)
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(20_000).setReadTimeoutMs(torrent ? 100_000 : 30_000)
-                .setDefaultRequestProperties(headers);
+                .setDefaultRequestProperties(Streaming.cleanHeaders(headers));
         // Sound: the device's own decoders first; for formats it lacks (Dolby and DTS on most phones
         // and PC emulators) the bundled software decoder takes over, so a film is never silent.
         // Picture: the same order. Formats the device has no chip for are decoded in software.
         decoders = new PlayerDecoders(this, subtitleShift() != 0);
         decoders.shiftSubtitles(subtitleShift());
+        decoders.plainSound = plainSound;
+        filmData = severalConnections && plainFile() ? new ParallelSource.Factory(http, Uri.parse(url), prefs.bufferConnections()) : http;
         player = new ExoPlayer.Builder(this, decoders)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(
-                        severalConnections && plainFile() ? new ParallelSource.Factory(http, Uri.parse(url), prefs.bufferConnections()) : http))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(filmData))
                 .build();
         // Tell Android this is a film: it takes audio focus and gets the movie sound profile.
         player.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
@@ -865,7 +873,7 @@ public final class PlayerActivity extends Activity {
                     .setExceedRendererCapabilitiesIfNecessary(true)
                     .setExceedVideoConstraintsIfNecessary(true)
                     // Tunnelling hands sound and picture to the TV's own pipeline. It needs a plain surface.
-                    .setTunnelingEnabled(prefs.tunneling() && !bending)
+                    .setTunnelingEnabled(prefs.tunneling() && !bending && !noTunnel)
                     .clearViewportSizeConstraints());
         }
         player.addListener(new Player.Listener() {
@@ -951,19 +959,35 @@ public final class PlayerActivity extends Activity {
         // Only the latest start may set things going; an earlier one's subtitles arriving late are dropped.
         final int thisStart = ++starts;
         new Thread(() -> {
-            List<Addons.Subtitle> subs = id == null ? new ArrayList<>()
-                    : Addons.of(this).subtitles(type, episodeId != null ? episodeId : id);
+            // Asked once per film: a retry or the next source uses the same list.
+            List<Addons.Subtitle> subs = knownSubtitles;
+            if (subs == null) {
+                // The film waits a few seconds for subtitle add-ons, not for the slowest of them.
+                subs = id == null ? new ArrayList<>() : Addons.of(this).subtitles(type, episodeId != null ? episodeId : id, SUBTITLE_WAIT_MS);
+                if (!subs.isEmpty()) knownSubtitles = subs; // empty may only mean late: ask again on the next start
+            }
+            final List<Addons.Subtitle> found = subs;
             main.post(() -> {
                 if (isFinishing() || player == null || thisStart != starts) return;
+                List<Addons.Subtitle> subsHere = found;
                 androidx.media3.common.MediaItem.Builder item = new androidx.media3.common.MediaItem.Builder().setUri(Uri.parse(url));
+                // A playlist whose address doesn't say so (no ".m3u8") is named here, or the player reads it as a file and fails.
+                String kind = streamKind != null ? streamKind : Streaming.kindOf(url, null);
+                if (kind != null) item.setMimeType(kind);
                 List<SubtitleConfiguration> configs = new ArrayList<>();
-                for (Addons.Subtitle s : subs.subList(0, Math.min(subs.size(), 40))) {
+                List<String> subtitleAddresses = new ArrayList<>();
+                for (Addons.Subtitle s : subsHere.subList(0, Math.min(subsHere.size(), 40))) {
+                    subtitleAddresses.add(Uri.parse(s.url).toString());
                     configs.add(new SubtitleConfiguration.Builder(Uri.parse(s.url))
                             .setMimeType(subtitleMime(s.url)).setLanguage(s.lang).setLabel(language(s.lang) + " · " + s.addon)
                             .setId(s.id).build());
                 }
                 item.setSubtitleConfigurations(configs);
-                player.setMediaItem(item.build(), Math.max(0, resumeMs));
+                // Subtitles go through their own door: fetched with nothing of the film's headers, and a
+                // missing one becomes an empty subtitle rather than a film that won't play.
+                DataSource.Factory data = subtitleAddresses.isEmpty() ? filmData : new Streaming.Subtitles(filmData, subtitleAddresses);
+                player.setMediaSource(new DefaultMediaSourceFactory(this).setDataSourceFactory(data)
+                        .setLoadErrorHandlingPolicy(new Streaming.Patience()).createMediaSource(item.build()), Math.max(0, resumeMs));
                 player.prepare();
                 player.play();
                 // One clock and one saver, however many times the player has been started over.
@@ -1054,8 +1078,15 @@ public final class PlayerActivity extends Activity {
         headers.clear();
         Bundle h = next.getBundle(X_HEADERS);
         if (h != null) for (String k : h.keySet()) headers.put(k, h.getString(k));
+        url = Streaming.withoutLogin(url, headers);
         sourceNumber++;
         // A new source starts with a clean slate: what was learned about the last one doesn't carry over.
+        // (What was learned about this device, its sound and its tunnelling, does.)
+        streamKind = null;
+        askedKind = false;
+        freshLinkAsked = false;
+        oneConnection = false;
+        againForThisSource = 0;
         severalConnections = false;
         stalls = 0;
         toldNoPicture = false;
@@ -1081,6 +1112,7 @@ public final class PlayerActivity extends Activity {
             startPlayer(at);
             return;
         }
+        if (recover(e)) return;
         if (nextSource()) return;
         main.removeCallbacks(slowStart);
         saveProgress();
@@ -1095,6 +1127,119 @@ public final class PlayerActivity extends Activity {
                 .setNegativeButton(R.string.player_close, (d, w) -> finish())
                 .setOnCancelListener(d -> finish())
                 .show();
+    }
+
+    // ------------------------------------------------------------ getting a failed stream going again
+
+    /** The part of the film's data that comes from its own server (one connection or several). */
+    private DataSource.Factory filmData;
+    /** Subtitles the add-ons offered for this film, asked once. */
+    private volatile List<Addons.Subtitle> knownSubtitles;
+    /** What the stream turned out to be when its address didn't say (a playlist), once asked. */
+    private String streamKind;
+    private boolean askedAsBrowser, askedKind, plainSound, noTunnel, freshLinkAsked, oneConnection;
+    /** Times this same source has been started again after a passing failure. */
+    private int againForThisSource;
+    private static final long AGAIN_AFTER_MS = 1_500;
+    /** How long a film's start waits for the subtitle add-ons. What comes later is there the next time. */
+    private static final long SUBTITLE_WAIT_MS = 5_000;
+
+    /** The User-Agent the add-on or playlist gave, else this. */
+    private String agentGiven(String otherwise) {
+        for (Map.Entry<String, String> h : headers.entrySet()) {
+            if ("user-agent".equalsIgnoreCase(h.getKey()) && h.getValue() != null && !h.getValue().trim().isEmpty()) return h.getValue().trim();
+        }
+        return otherwise;
+    }
+
+    /**
+     * Before giving up on a source, the things that fix it without another source: as a TV box
+     * would, rather than as a web page would.
+     *
+     * - The server turned away a browser: ask again as the player.
+     * - The player couldn't tell what the stream was: ask the server, and start again knowing.
+     * - The TV or receiver refused sound passed through to it: decode it here instead.
+     * - A decoder wouldn't start with tunnelling on: start again without it.
+     * - A live stream fell behind its window: jump to now.
+     * - The network or a busy server: the same link again, from the same moment, a few times.
+     *
+     * @return true when something is being tried
+     */
+    private boolean recover(PlaybackException e) {
+        if (isFinishing()) return false;
+        long at = player == null ? 0 : Math.max(0, player.getCurrentPosition());
+        if (at == 0 && !hasPlayed) at = getIntent().getLongExtra(X_RESUME, 0);
+        final long from = liveKey != null ? 0 : at;
+        int status = Streaming.httpStatus(e);
+        if (liveKey == null && askedAsBrowser && Streaming.REFUSES_BROWSER.contains(status) && Streaming.preferPlayerName(url)) {
+            again(from);
+            return true;
+        }
+        // The download service's link for this torrent has gone stale (they expire): ask the service for a fresh one.
+        if (Debrid.gated(url) && (status == 401 || status == 403 || status == 404 || status == 410) && !freshLinkAsked) {
+            freshLinkAsked = true;
+            Debrid.forget();
+            again(from);
+            return true;
+        }
+        // Several connections at once and the host objected: back to one, from the same moment.
+        if (severalConnections && e.errorCode / 1000 == 2) {
+            severalConnections = false;
+            oneConnection = true;
+            String host = Uri.parse(url).getHost();
+            if (host != null) SLOW_HOSTS.remove(host);
+            again(from);
+            return true;
+        }
+        if (Streaming.unreadable(e) && !askedKind) {
+            askedKind = true;
+            final String link = url;
+            final Map<String, String> asked = new HashMap<>(headers);
+            new Thread(() -> {
+                String kind = Streaming.ask(link, asked);
+                main.post(() -> {
+                    if (isFinishing() || !link.equals(url)) return;
+                    if (kind != null && !kind.equals(streamKind)) { streamKind = kind; again(from); }
+                    else failed(e); // the rest of the ladder, then the next source, then the message
+                });
+            }, "phonetv-stream-kind").start();
+            return true;
+        }
+        if (Streaming.soundOutput(e) && !plainSound) {
+            plainSound = true;
+            again(from);
+            return true;
+        }
+        if (Streaming.decoderStart(e) && prefs.tunneling() && !noTunnel) {
+            noTunnel = true;
+            again(from);
+            return true;
+        }
+        if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && player != null) {
+            player.seekToDefaultPosition();
+            player.prepare();
+            return true;
+        }
+        // A film that was playing gets more patience than one that never started (the next source is waiting for that one).
+        if (Streaming.worthAnotherGo(e) && againForThisSource < (hasPlayed ? 3 : 1)) {
+            againForThisSource++;
+            buffering.setVisibility(View.VISIBLE);
+            main.postDelayed(() -> { if (!isFinishing()) again(from); }, AGAIN_AFTER_MS);
+            return true;
+        }
+        return false;
+    }
+
+    /** This same source started over from a moment, keeping the sound and subtitles chosen. */
+    private void again(long fromMs) {
+        main.removeCallbacks(saver);
+        main.removeCallbacks(slowStart);
+        if (player != null) {
+            keptChoices = player.getTrackSelectionParameters();
+            player.release();
+            player = null;
+        }
+        startPlayer(fromMs);
     }
 
     /** Hands the same stream to another installed player (VLC, MX Player, Just Player…). */
