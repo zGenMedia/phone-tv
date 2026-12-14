@@ -13,8 +13,9 @@ struct PlayRequest: Identifiable {
 }
 
 /// The player: the system's own (AVKit), so it has the controls, picture in picture and AirPlay
-/// viewers expect on an iPhone. Picks up where the title was left, saves the spot as it plays,
-/// adds the add-ons' subtitles, and moves to the next source when one won't play.
+/// viewers expect on an iPhone, and the second engine (VLC) for files it can't read. Picks up
+/// where the title was left, saves the spot as it plays, and moves to the next source when
+/// neither can play one.
 struct PlayerScreen: View {
     let request: PlayRequest
     @Environment(\.dismiss) private var dismiss
@@ -23,7 +24,11 @@ struct PlayerScreen: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            PlayerController(player: model.player).ignoresSafeArea()
+            if let engine = model.second {
+                SecondEngineView(engine: engine) { dismiss() }
+            } else {
+                PlayerController(player: model.player).ignoresSafeArea()
+            }
             if let note = model.note {
                 VStack {
                     Text(note).font(.footnote).padding(10).background(.ultraThinMaterial, in: Capsule()).padding(.top, 40)
@@ -44,7 +49,7 @@ struct PlayerScreen: View {
                 Image(systemName: "xmark").font(.headline).padding(12).background(.ultraThinMaterial, in: Circle())
             }
             .padding(.leading, 16).padding(.top, 8)
-            .opacity(model.failed ? 0 : 1)
+            .opacity(model.failed || model.second != nil ? 0 : 1)
         }
         .task { model.start(request) }
         .onDisappear { model.stop() }
@@ -69,6 +74,10 @@ final class PlayerModel: ObservableObject {
     @Published var note: String?
     @Published var failed = false
     @Published var why = ""
+    /// The second engine, while it has the film.
+    @Published var second: SecondEngine?
+    private var subtitles: [Subtitle] = []
+    private var subtitlesAsked: Task<[Subtitle], Never>?
 
     private var request: PlayRequest?
     private var statusWatch: NSKeyValueObservation?
@@ -81,12 +90,14 @@ final class PlayerModel: ObservableObject {
         timeWatch = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 15, preferredTimescale: 1), queue: .main) { [weak self] _ in
             Task { @MainActor in self?.save() }
         }
+        subtitlesAsked = Task { await AddonStore.shared.subtitles(type: r.type, id: r.streamId, addons: AddonStore.shared.installed) }
         load(r.stream, from: Library.shared.position(r.item, episode: r.episode?.id ?? ""))
-        Task { await addSubtitles() }
     }
 
     private func load(_ s: Stream, from ms: Int64) {
         guard let address = s.url, let url = URL(string: address) else { return next("no address") }
+        // A kind of file the system player can't open goes straight to the second engine.
+        if SecondEngine.wanted(for: s) { return toSecond(s, from: ms) }
         started = false
         var headers = s.headers
         if headers["User-Agent"] == nil && headers["user-agent"] == nil { headers["User-Agent"] = Net.userAgent }
@@ -103,7 +114,9 @@ final class PlayerModel: ObservableObject {
                         self.player.play()
                     }
                 case .failed:
-                    self.next(item.error?.localizedDescription ?? "the file couldn't be read")
+                    // The second engine reads what the system player can't, before another source is tried.
+                    self.toSecond(s, from: self.started ? Int64(self.player.currentTime().seconds * 1000) : ms,
+                                  why: item.error?.localizedDescription ?? "the file couldn't be read")
                 default: break
                 }
             }
@@ -113,6 +126,24 @@ final class PlayerModel: ObservableObject {
             Task { @MainActor in self?.save(ended: true) }
         }
         player.replaceCurrentItem(with: item)
+    }
+
+    private func toSecond(_ s: Stream, from ms: Int64, why: String = "the file couldn't be read") {
+        player.replaceCurrentItem(with: nil)
+        let engine = SecondEngine()
+        engine.onStart = { [weak self, weak engine] ok in
+            guard let self, !ok else { return }
+            engine?.stop()
+            self.second = nil
+            self.next(why)
+        }
+        engine.onEnd = { [weak self] in self?.save(ended: true) }
+        second = engine
+        Task {
+            let subs = await subtitlesAsked?.value ?? []
+            subtitles = subs
+            engine.play(s, from: ms, subtitles: subs)
+        }
     }
 
     /// One source won't play: the next one the add-ons offered, from the same moment.
@@ -131,19 +162,16 @@ final class PlayerModel: ObservableObject {
         failed = true
     }
 
-    private func addSubtitles() async {
-        guard let r = request else { return }
-        let subs = await AddonStore.shared.subtitles(type: r.type, id: r.streamId, addons: AddonStore.shared.installed)
-        guard !subs.isEmpty else { return }
-        // The system player shows subtitles carried in the stream; side files come with the second engine.
-        note = "\(subs.count) subtitles found"
-        try? await Task.sleep(nanoseconds: 2_000_000_000)
-        note = nil
-    }
-
     private func save(ended: Bool = false) {
-        guard let r = request, let item = player.currentItem else { return }
-        let duration = item.duration.seconds, position = player.currentTime().seconds
+        guard let r = request else { return }
+        let duration: Double, position: Double
+        if let engine = second {
+            duration = Double(engine.durationMs) / 1000
+            position = Double(engine.positionMs) / 1000
+        } else if let item = player.currentItem {
+            duration = item.duration.seconds
+            position = player.currentTime().seconds
+        } else { return }
         guard duration.isFinite, duration > 0, position.isFinite, ended || position >= 30 else { return }
         Library.shared.update(ProgressEntry(item: r.item, episodeId: r.episode?.id ?? "", episodeLabel: r.episode?.label ?? "",
                                             positionMs: Int64((ended ? duration : position) * 1000), durationMs: Int64(duration * 1000)))
@@ -151,6 +179,7 @@ final class PlayerModel: ObservableObject {
 
     func stop() {
         save()
+        second?.stop()
         player.pause()
         if let timeWatch { player.removeTimeObserver(timeWatch) }
         timeWatch = nil
