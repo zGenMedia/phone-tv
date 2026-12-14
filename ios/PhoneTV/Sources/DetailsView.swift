@@ -60,7 +60,7 @@ struct DetailsView: View {
             .padding(.bottom, 30)
         }
         .background(prefs.background.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .navigationDestination(item: $watching) { SourcesView(watch: $0) }
         .task { await load() }
     }

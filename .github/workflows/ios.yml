@@ -1,4 +1,4 @@
-# Builds the iPhone and iPad edition on GitHub's Mac runners whenever it changes.
+# Builds the iPhone, iPad and Apple TV editions on GitHub's Mac runners whenever it changes.
 # Unsigned (simulator) builds only: signing for the App Store needs the developer account's
 # certificates, which are added as repository secrets when the account exists.
 name: iOS
@@ -29,5 +29,12 @@ jobs:
           cd ios
           xcodebuild -project PhoneTV.xcodeproj -scheme PhoneTV -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -80
+          exit ${PIPESTATUS[0]}
+      - name: Build for the Apple TV simulator
+        run: |
+          cd ios
+          xcodebuild -project PhoneTV.xcodeproj -scheme PhoneTV-TV -configuration Debug \
+            -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -80
           exit ${PIPESTATUS[0]}

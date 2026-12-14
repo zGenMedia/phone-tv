@@ -34,9 +34,17 @@ struct LivePlayer: View {
         .animation(.easeOut(duration: 0.18), value: showList)
         .contentShape(Rectangle())
         .onTapGesture { if showList { showList = false } else { banner.toggle(); keepBanner() } }
+        #if os(tvOS)
+        // The remote: up and down change channel, as on a TV box.
+        .onMoveCommand { d in
+            if showList { return }
+            if d == .up { zap(-1) } else if d == .down { zap(1) } else { banner = true; keepBanner() }
+        }
+        #else
         .gesture(DragGesture(minimumDistance: 40).onEnded { g in
             if abs(g.translation.height) > abs(g.translation.width) { zap(g.translation.height < 0 ? 1 : -1) }
         })
+        #endif
         .overlay(alignment: .topLeading) {
             HStack {
                 Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).padding(12).background(.ultraThinMaterial, in: Circle()) }

@@ -137,7 +137,7 @@ struct PinSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .halfSheet()
     }
 }
 
