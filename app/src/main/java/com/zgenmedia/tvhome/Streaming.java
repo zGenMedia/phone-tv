@@ -196,7 +196,7 @@ final class Streaming {
     /** The first bytes of a response say it's a playlist even when nothing else does. */
     static String kindOfStart(String start) {
         if (start == null) return null;
-        String s = start.replace("﻿", "").trim().toLowerCase(Locale.ROOT);
+        String s = start.replace("\uFEFF", "").trim().toLowerCase(Locale.ROOT);
         if (s.startsWith("#extm3u")) return MimeTypes.APPLICATION_M3U8;
         if (s.startsWith("<mpd") || (s.startsWith("<?xml") && s.contains("<mpd"))) return MimeTypes.APPLICATION_MPD;
         return null;
