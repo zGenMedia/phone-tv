@@ -122,6 +122,7 @@ final class AddonStore: ObservableObject {
         s.url = o["url"] as? String
         s.infoHash = o["infoHash"] as? String
         s.externalUrl = o["externalUrl"] as? String
+        s.sources = o.strings("sources")
         if let hints = o.obj("behaviorHints") {
             s.bingeGroup = hints["bingeGroup"] as? String
             s.filename = hints["filename"] as? String
