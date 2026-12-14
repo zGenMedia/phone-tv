@@ -127,7 +127,9 @@ cd phone-tv
 # → app/build/outputs/apk/site/release/app-site-release.apk
 ```
 
-There are two editions of the same code. **site** is the download from the website: it updates itself and adds plug-ins from Settings. **store** (`./gradlew bundleStoreRelease`, an Android App Bundle) is for the app stores: a separate app (`com.zgenmedia.phonetv`), updated by the store, with every engine built in and without the parts store rules leave to the store (installing packages, the Home-key keeper, payment links). Building it needs `patchelf` for the second engine's libraries, and `upload.properties` (same fields as below) for the store's upload key.
+The iPhone and iPad edition lives in `ios/` (SwiftUI; the Xcode project is made with `xcodegen generate`). It carries the same version number as the Android app and is built on every change by the iOS workflow. Store rules shape it: everything is built in (nothing is downloaded later), and the store does the updating.
+
+There are two editions of the Android code. **site** is the download from the website: it updates itself and adds plug-ins from Settings. **store** (`./gradlew bundleStoreRelease`, an Android App Bundle) is for the app stores: a separate app (`com.zgenmedia.phonetv`), updated by the store, with every engine built in and without the parts store rules leave to the store (installing packages, the Home-key keeper, payment links). Building it needs `patchelf` for the second engine's libraries, and `upload.properties` (same fields as below) for the store's upload key.
 
 Without a `keystore.properties` file the build is signed with the standard debug key, which is fine for sideloading. Release signing reads `keystore.properties` from the project root:
 
