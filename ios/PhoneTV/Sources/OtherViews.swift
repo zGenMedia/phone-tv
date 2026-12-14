@@ -93,6 +93,8 @@ struct SettingsView: View {
                 NavigationLink("Add-ons (\(addons.installed.count))") { AddonsView() }
                 NavigationLink("Download services") { ServicesView() }
                 NavigationLink("Live TV playlists") { PlaylistsView() }
+                NavigationLink("Trakt") { TraktView() }
+                NavigationLink("For you rows") { HomeRowsView() }
             } footer: {
                 Text("Add-ons find sources, subtitles and extra catalogs. Phone TV comes with none; you choose each one and are responsible for what it serves.")
             }
@@ -158,5 +160,72 @@ struct AddonsView: View {
             problem = "Couldn't add it: \(error.localizedDescription)"
         }
         adding = false
+    }
+}
+
+/// Settings › For you rows: each row on or off.
+struct HomeRowsView: View {
+    @EnvironmentObject var prefs: Prefs
+
+    var body: some View {
+        List {
+            row("continue", "Continue watching")
+            ForEach(HomeView.known, id: \.0) { r in row(r.0, r.1) }
+        }
+        .scrollContentBackground(.hidden)
+        .background(prefs.background.ignoresSafeArea())
+        .navigationTitle("For you rows")
+    }
+
+    private func row(_ id: String, _ name: String) -> some View {
+        Toggle(name, isOn: Binding(get: { !prefs.hiddenRows.contains(id) },
+                                   set: { on in if on { prefs.hiddenRows.remove(id) } else { prefs.hiddenRows.insert(id) } }))
+    }
+}
+
+/// Settings › Trakt: sign in with a code, or out.
+struct TraktView: View {
+    @EnvironmentObject var prefs: Prefs
+    @State private var code: Trakt.Code?
+    @State private var problem: String?
+    @State private var refresh = 0
+    @State private var waiting: Task<Void, Never>?
+
+    var body: some View {
+        Form {
+            if Trakt.signedIn {
+                LabeledContent("Signed in", value: Trakt.account)
+                Button("Sign out", role: .destructive) { Trakt.signOut(); refresh += 1 }
+            } else if let code {
+                Text("On any phone or computer, open \(code.page) and enter").foregroundStyle(Theme.textDim)
+                Text(code.user).font(.system(size: 34, weight: .bold, design: .monospaced)).textSelection(.enabled)
+                ProgressView("Waiting for Trakt…")
+            } else {
+                Button("Sign in with a code") { start() }
+                if let problem { Text(problem).foregroundStyle(.red) }
+            }
+        }
+        .id(refresh)
+        .scrollContentBackground(.hidden)
+        .background(prefs.background.ignoresSafeArea())
+        .navigationTitle("Trakt")
+        .onDisappear { waiting?.cancel() }
+    }
+
+    private func start() {
+        waiting = Task {
+            do {
+                let c = try await Trakt.begin()
+                code = c
+                while !Task.isCancelled && Date() < c.until {
+                    try await Task.sleep(nanoseconds: UInt64(c.every * 1_000_000_000))
+                    if try await Trakt.finish(c) { code = nil; refresh += 1; return }
+                }
+                code = nil
+            } catch {
+                code = nil
+                problem = error.localizedDescription
+            }
+        }
     }
 }

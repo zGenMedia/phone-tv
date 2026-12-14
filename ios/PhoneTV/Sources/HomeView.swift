@@ -11,6 +11,9 @@ struct HomeView: View {
     @State private var failed: String?
     @State private var loading = true
 
+    /// The rows last shown, for Settings › Home rows.
+    static var known: [(String, String)] = []
+
     struct Row: Identifiable {
         let id: String
         let name: String
@@ -21,10 +24,10 @@ struct HomeView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 26) {
                 if let hero = rows.first?.items.first { HeroView(item: hero) }
-                if !library.continueWatching.isEmpty {
+                if !library.continueWatching.isEmpty && !prefs.hiddenRows.contains("continue") {
                     ContinueRow(entries: library.continueWatching)
                 }
-                ForEach(rows) { row in PosterRow(title: row.name, items: row.items) }
+                ForEach(rows.filter { !prefs.hiddenRows.contains($0.id) }) { row in PosterRow(title: row.name, items: row.items) }
                 if loading && rows.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(60) }
                 if let failed, rows.isEmpty {
                     VStack(spacing: 12) {
@@ -50,6 +53,11 @@ struct HomeView: View {
         defer { loading = false }
         var found: [Row] = []
         var lastError: String?
+        if Trakt.signedIn {
+            if let paused = try? await Trakt.paused(), !paused.isEmpty { found.append(Row(id: "trakt-paused", name: "Paused on Trakt", items: paused)) }
+            if let list = try? await Trakt.watchlist(), !list.isEmpty { found.append(Row(id: "trakt-watchlist", name: "Trakt watchlist", items: list)) }
+        }
+        let traktRows = found
         await withTaskGroup(of: (Int, Row?, String?).self) { group in
             for (i, r) in Catalogs.rows.enumerated() {
                 group.addTask {
@@ -62,7 +70,7 @@ struct HomeView: View {
                 if let row, !row.items.isEmpty { ordered[i] = row }
                 if let err { lastError = err }
             }
-            found = ordered.keys.sorted().compactMap { ordered[$0] }
+            found = traktRows + ordered.keys.sorted().compactMap { ordered[$0] }
         }
         // The add-ons' own catalogs, after the main rows, in the viewer's order of add-ons.
         for a in addons.installed where a.enabled {
@@ -73,6 +81,7 @@ struct HomeView: View {
             }
         }
         rows = found
+        HomeView.known = found.map { ($0.id, $0.name) }
         failed = found.isEmpty ? (lastError ?? "No connection") : nil
     }
 }

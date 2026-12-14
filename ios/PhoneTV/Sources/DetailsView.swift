@@ -36,6 +36,9 @@ struct DetailsView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .foregroundStyle(prefs.onAccent)
+                        if let t = details?.trailerId, !t.isEmpty, let url = URL(string: "https://www.youtube.com/watch?v=\(t)") {
+                            Link(destination: url) { Image(systemName: "film") }.buttonStyle(.bordered)
+                        }
                         Button { library.toggleSaved(item) } label: {
                             Image(systemName: library.isSaved(item) ? "checkmark" : "plus")
                         }

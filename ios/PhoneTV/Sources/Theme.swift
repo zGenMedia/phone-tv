@@ -45,6 +45,8 @@ final class Prefs: ObservableObject {
     @Published var autoPlayFirst: Bool { didSet { d.set(autoPlayFirst, forKey: "autoPlayFirst") } }
     @Published var preferredSubtitles: String { didSet { d.set(preferredSubtitles, forKey: "subtitleLang") } }
     @Published var tmdbKey: String { didSet { d.set(tmdbKey, forKey: "tmdbKey") } }
+    /// Rows the viewer turned off on For you.
+    @Published var hiddenRows: Set<String> { didSet { d.set(Array(hiddenRows), forKey: "hiddenRows") } }
 
     private init() {
         accentIndex = d.integer(forKey: "accent")
@@ -52,6 +54,7 @@ final class Prefs: ObservableObject {
         autoPlayFirst = d.bool(forKey: "autoPlayFirst")
         preferredSubtitles = d.string(forKey: "subtitleLang") ?? (Locale.current.language.languageCode?.identifier ?? "en")
         tmdbKey = d.string(forKey: "tmdbKey") ?? ""
+        hiddenRows = Set(d.stringArray(forKey: "hiddenRows") ?? [])
     }
 
     var palette: Palette { Theme.palettes[max(0, min(Theme.palettes.count - 1, accentIndex))] }
