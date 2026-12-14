@@ -10,10 +10,18 @@ settings:
     MARKETING_VERSION: "0.40.1"
     CURRENT_PROJECT_VERSION: "82"
     SWIFT_VERSION: "5.0"
+packages:
+  # The second engine (VLC, LGPL-2.1), prebuilt for Apple devices.
+  VLCKit:
+    url: https://github.com/tylerjonesio/vlckit-spm
+    exactVersion: 3.6.0
 targets:
   PhoneTV:
     type: application
     platform: iOS
+    dependencies:
+      - package: VLCKit
+        product: VLCKitSPM
     sources:
       - path: PhoneTV/Sources
       - path: PhoneTV/Resources
