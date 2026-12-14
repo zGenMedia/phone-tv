@@ -1620,6 +1620,7 @@ public class HomeActivity extends Activity {
      * the background so the "Update ready" card installs with a single tap.
      */
     void checkForUpdate(boolean manual) {
+        if (BuildConfig.STORE) return; // the store keeps its edition up to date
         Runnable work = () -> {
             try {
                 Updater.Release r = updater.check();
@@ -4049,7 +4050,8 @@ public class HomeActivity extends Activity {
         donate.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         donate.setBackground(ui.ripple(null));
         donate.setOnClickListener(v -> openUrl(KOFI_URL, null));
-        f.addView(donate);
+        if (!BuildConfig.STORE) f.addView(donate); // payment links are for the website edition
+
         return f;
     }
 

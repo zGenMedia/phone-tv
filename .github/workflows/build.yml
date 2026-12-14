@@ -21,8 +21,8 @@ jobs:
           cache: gradle
           java-version: 17
       - name: Build and lint
-        run: ./gradlew --no-daemon assembleRelease lintRelease
+        run: ./gradlew --no-daemon assembleSiteRelease lintSiteRelease
       - uses: actions/upload-artifact@v5
         with:
           name: phone-tv-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/site/release/*.apk

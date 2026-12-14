@@ -5,6 +5,9 @@ plugins { id 'com.android.application' }
 def keystoreProps = new Properties()
 def keystorePropsFile = rootProject.file('keystore.properties')
 if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProps.load(it) }
+def uploadProps = new Properties()
+def uploadPropsFile = rootProject.file('upload.properties')
+if (uploadPropsFile.exists()) uploadPropsFile.withInputStream { uploadProps.load(it) }
 
 android {
     // The torrent engine is large, and stored as-is it would make a 70 MB download.
@@ -25,7 +28,36 @@ android {
         versionName '0.40.1'
     }
 
+    // Two editions from the same code:
+    //   site  - the download from the website: updates itself, plug-ins added from Settings.
+    //   store - for the app stores: a separate app (its own id), updated by the store, with
+    //           every engine built in, and nothing the store's rules leave to the store
+    //           (installing packages, the Home-key keeper, payment links).
+    flavorDimensions 'edition'
+    productFlavors {
+        site {
+            dimension 'edition'
+            buildConfigField 'boolean', 'STORE', 'false'
+        }
+        store {
+            dimension 'edition'
+            applicationId 'com.zgenmedia.phonetv'
+            // Google Play asks for the newest Android target; the site edition moves when it's been tried.
+            targetSdk 36
+            buildConfigField 'boolean', 'STORE', 'true'
+        }
+    }
+
     signingConfigs {
+        if (uploadPropsFile.exists()) {
+            // The store's upload key: the store signs what people install with a key of its own.
+            upload {
+                storeFile rootProject.file(uploadProps['storeFile'])
+                storePassword uploadProps['storePassword']
+                keyAlias uploadProps['keyAlias']
+                keyPassword uploadProps['keyPassword']
+            }
+        }
         if (keystorePropsFile.exists()) {
             zgen {
                 storeFile rootProject.file(keystoreProps['storeFile'])
@@ -49,6 +81,11 @@ android {
         }
     }
 
+    sourceSets {
+        // The second engine's libraries, built in for the store (see tools/plugins/engine.sh).
+        store { jniLibs.srcDirs += ["$buildDir/engine-libs"] }
+    }
+
     buildFeatures { buildConfig true }
 
     compileOptions {
@@ -60,6 +97,24 @@ android {
         // UI strings live in res/values/strings.xml; remaining hits are format-only labels.
         // Language packs are filled in bit by bit; what a pack lacks shows in English.
         disable 'SetTextI18n', 'OldTargetApi', 'ObsoleteSdkInt', 'MissingTranslation', 'MissingQuantity'
+    }
+}
+
+// The store edition carries the second engine inside it; the libraries are fetched and checked once.
+def engineLibs = tasks.register('engineLibs', Exec) {
+    def out = file("$buildDir/engine-libs")
+    outputs.dir out
+    inputs.file rootProject.file('tools/plugins/engine.sha256')
+    commandLine 'bash', rootProject.file('tools/plugins/engine.sh').path, out.path
+}
+afterEvaluate {
+    tasks.matching { it.name ==~ /merge(Store)(Debug|Release)JniLibFolders/ }.configureEach { dependsOn engineLibs }
+}
+
+androidComponents {
+    // A store build is always signed with the upload key, whatever the build type says.
+    onVariants(selector().withFlavor(new kotlin.Pair('edition', 'store'))) { v ->
+        if (uploadPropsFile.exists()) v.signingConfig.setConfig(android.signingConfigs.upload)
     }
 }
 
