@@ -166,7 +166,7 @@ struct PlexView: View {
             }
         }
         .id(refresh)
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Plex")
         .onDisappear { waiting?.cancel() }

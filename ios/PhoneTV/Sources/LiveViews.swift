@@ -47,7 +47,7 @@ struct LiveView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Live TV")
         .searchable(text: $typed, prompt: "Channels")
@@ -80,7 +80,7 @@ struct GroupView: View {
         List(live.channels(in: group)) { c in
             ChannelRow(channel: c).contentShape(Rectangle()).onTapGesture { tune(c) }
         }
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle(group.isEmpty ? "Other" : group)
         .toolbar {
@@ -190,7 +190,7 @@ struct PlaylistsView: View {
                 Button("Forget the PIN", role: .destructive) { live.setPin("") }.disabled(live.pin.isEmpty)
             } footer: { Text("Adult groups stay locked behind the PIN.") }
         }
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Playlists")
     }

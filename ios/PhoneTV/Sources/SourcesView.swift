@@ -36,7 +36,7 @@ struct SourcesView: View {
                 Section { Text("None of your add-ons has a source for this.").foregroundStyle(Theme.textDim) }
             }
         }
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle(watch.episode?.label ?? watch.item.title)
         .inlineTitle()
