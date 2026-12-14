@@ -101,7 +101,7 @@ struct ProfilesView: View {
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Profiles")
     }
@@ -239,7 +239,7 @@ struct LightsView: View {
             if let problem { Text(problem).foregroundStyle(.red) }
         }
         .id(refresh)
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Lights")
         .task { if Lights.kind == .hue { rooms = await Lights.hueRooms() } }

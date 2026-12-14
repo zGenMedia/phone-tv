@@ -31,7 +31,7 @@ struct ServicesView: View {
             }
         }
         .id(refresh)
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Download services")
         .sheet(item: $signingIn) { s in CodeSignIn(service: s) { refresh += 1; Task { await check() } } }
@@ -114,7 +114,7 @@ private struct PasteKey: View {
                 } footer: { Text("Find it at \(service.keyPage)") }
                 if let problem { Text(problem).foregroundStyle(.red) }
             }
-            .scrollContentBackground(.hidden)
+            .plainBackground()
             .background(prefs.background.ignoresSafeArea())
             .navigationTitle(service.name)
             .toolbar {

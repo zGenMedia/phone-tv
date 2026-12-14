@@ -108,7 +108,7 @@ struct SettingsView: View {
                 Link("Source code (GPL-3.0)", destination: URL(string: "https://github.com/zGenMedia/phone-tv")!)
             }
         }
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Settings")
     }
@@ -138,7 +138,7 @@ struct AddonsView: View {
                               move: { addons.move(from: $0, to: $1) })
             }
         }
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Add-ons")
         #if os(iOS)
@@ -168,7 +168,7 @@ struct HomeRowsView: View {
             row("continue", "Continue watching")
             ForEach(HomeView.known, id: \.0) { r in row(r.0, r.1) }
         }
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("For you rows")
     }
@@ -202,7 +202,7 @@ struct TraktView: View {
             }
         }
         .id(refresh)
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("Trakt")
         .onDisappear { waiting?.cancel() }

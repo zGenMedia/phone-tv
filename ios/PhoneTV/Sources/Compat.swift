@@ -21,6 +21,15 @@ extension View {
         #endif
     }
 
+    /// Lists and forms over Phone TV's own background colour (Apple TV draws its own).
+    @ViewBuilder func plainBackground() -> some View {
+        #if os(tvOS)
+        self
+        #else
+        self.scrollContentBackground(.hidden)
+        #endif
+    }
+
     @ViewBuilder func halfSheet() -> some View {
         #if os(tvOS)
         self

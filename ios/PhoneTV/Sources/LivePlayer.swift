@@ -121,7 +121,7 @@ struct LivePlayer: View {
                         .listRowBackground(ch == c ? prefs.accent.opacity(0.25) : Color.clear)
                         .id(ch.key)
                 }
-                .scrollContentBackground(.hidden)
+                .plainBackground()
                 .onAppear { proxy.scrollTo(c.key, anchor: .center) }
             }
             .frame(maxWidth: 360)
@@ -161,7 +161,7 @@ struct GuideView: View {
             .contentShape(Rectangle())
             .onTapGesture { tune(c) }
         }
-        .scrollContentBackground(.hidden)
+        .plainBackground()
         .background(prefs.background.ignoresSafeArea())
         .navigationTitle("TV guide")
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
