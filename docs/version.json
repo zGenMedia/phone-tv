@@ -1,22 +1,22 @@
 {
-  "versionCode": 79,
-  "versionName": "0.39.0",
+  "versionCode": 80,
+  "versionName": "0.39.1",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "4d1cfe9e6c3bc5c29817df8c828a27d446c174b58de4aa7e0d7249762b497423",
-  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "a7de5c0e29563643bb9559962edb27f7639d71ec58c0f1d2d9f86b8f4b7fc52b"},
+  "sha256": "effa486d89642b0eca1aca710fa6c25c20250d7b5d4d22488487e3a61f282861",
+  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "2730225b17a0ead7eb84775257e811057421e1198792934758f6ba6f2406528d"},
   "plugIns": {
     "formats": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "cf2e99f2afe8e354fa5a9d2bc8c2823754dfc61a335cb8635f09c0cda3b29eae"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "e79d81d6abc32407924a2d328f84b1998f9db2e0c14c0abb30056c6994c0257e"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "5d8b700c6678be555f1bbe2d121c9860039e591c67df9a6c5050c853ac63d36a"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "9b1c88d0e34b94ff5435ce27a6bbfc48138b286114c50e1d1e4c8259514614f2"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "fe840e694d4935626a1cba6bda4a3a64301f607864d1cd60a3abb7df20302aa7"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "e4417ceba3918faaf4fd3681a173d4342a6ee89fc231b297f3ab02f5e435bc8a"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "47d131c11b5667cba79570d26167aac9499a1064b1e50eb7223e2761dcf6b01c"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "b1e7dce21521a9bd30dff010868191fd24f8655d2ab130d0917a93e0890540a4"}
     },
     "torrents": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "56181f84ca6e300f5bdd6ae6be54743bdaef5e03d5826b49ee3c0bc6899a2e26"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "d94562efe9ef850e9cf8cd3e7f7add267641d895beff5fc94751a818e88067ef"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "b2abe1f74b9dd71450790c80535d437160c21497c4fb8c91805506efb4d7f7db"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "6b8e73e6a6243a6e1d94e1d905d7e8c4f4df6ad8075cfdf5fb629e3875c4d6dd"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "eddd52cfaec97725e7b751ae26a10218bf6c9675b9c5589668b2da71a170441d"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "2198742d5e4e288cfdb1128f28b8337dab9cc69f8e9eced761ae5f7b50f81c62"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "b4ca15cca984dc230d0f811b46ac73ff91e9dee311c14f199bd9c641aad347dd"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "7595f184f603c9c431015e91c9f4661266d2b8ce091876cbd825943979567d82"}
     }
   },
-  "notes": "Streams play more often: a dead subtitle link no longer stops a film, slow subtitle add-ons no longer hold up the start, hosts that only answer browsers now play, playlists without .m3u8 in the address play, and a dropped connection retries the same source before moving on."
+  "notes": "A on a game controller works in the TV guide and the channel row, and the channel row no longer loses the remote."
 }
