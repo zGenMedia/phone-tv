@@ -1,22 +1,22 @@
 {
-  "versionCode": 78,
-  "versionName": "0.38.2",
+  "versionCode": 79,
+  "versionName": "0.39.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "32957134771bad06d8c2b28ab707b68ae4f0ef32ea510c118274f176b12ba4c8",
-  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "bc2983431f197906dc3268bc909ecf67f0d304c8eb889b250ff7c109bc6578bd"},
+  "sha256": "4d1cfe9e6c3bc5c29817df8c828a27d446c174b58de4aa7e0d7249762b497423",
+  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "a7de5c0e29563643bb9559962edb27f7639d71ec58c0f1d2d9f86b8f4b7fc52b"},
   "plugIns": {
     "formats": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "c2ecde7b0728fd8ed51a70e7088d5c4f163e67739761147c482aab72f48649cd"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "f66fe3ad9a978b82f48c22170d33e56e3dbaaab22c4e9857ebfeebe147dd7887"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "206b77e3699caf2e2f9ba84ddc8011aa7d65140e3a06a16607d5f28a0ef7cc77"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "bfd4c1fbb413bb833dd2fd86db152eb85f0e0425df707c24301de1a314fe83b5"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "cf2e99f2afe8e354fa5a9d2bc8c2823754dfc61a335cb8635f09c0cda3b29eae"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "e79d81d6abc32407924a2d328f84b1998f9db2e0c14c0abb30056c6994c0257e"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "5d8b700c6678be555f1bbe2d121c9860039e591c67df9a6c5050c853ac63d36a"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "9b1c88d0e34b94ff5435ce27a6bbfc48138b286114c50e1d1e4c8259514614f2"}
     },
     "torrents": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "65a55316cf73ac60c298b3b4d67df6ff529ad336dc0ed782bfe20c0c00448ad5"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "a366b0b07c02cf661864e89fa7de2be12924ee638d17ca03d9b55de40b5154c3"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "c08545c69dfa7ad1c393a31de180885800cc5effbc65a82fedeb1733ff1244cf"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "f1e7b8a9e95fde2cd1b4720c591da8f83a7c35af94eafdb0df94d18482d2c6c8"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "56181f84ca6e300f5bdd6ae6be54743bdaef5e03d5826b49ee3c0bc6899a2e26"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "d94562efe9ef850e9cf8cd3e7f7add267641d895beff5fc94751a818e88067ef"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "b2abe1f74b9dd71450790c80535d437160c21497c4fb8c91805506efb4d7f7db"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "6b8e73e6a6243a6e1d94e1d905d7e8c4f4df6ad8075cfdf5fb629e3875c4d6dd"}
     }
   },
-  "notes": "Watching a film or show, right always goes forward and left always goes back, even with the controls showing. With large text, the player's buttons wrap onto a second line instead of running off the screen."
+  "notes": "Streams play more often: a dead subtitle link no longer stops a film, slow subtitle add-ons no longer hold up the start, hosts that only answer browsers now play, playlists without .m3u8 in the address play, and a dropped connection retries the same source before moving on."
 }
