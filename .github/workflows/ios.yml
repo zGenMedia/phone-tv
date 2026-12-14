@@ -1,0 +1,28 @@
+# Builds the iPhone and iPad edition on GitHub's Mac runners whenever it changes.
+# Unsigned (simulator) builds only: signing for the App Store needs the developer account's
+# certificates, which are added as repository secrets when the account exists.
+name: iOS
+
+on:
+  push:
+    paths: [ "ios/**", ".github/workflows/ios.yml" ]
+  pull_request:
+    paths: [ "ios/**" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Build for the simulator
+        run: |
+          cd ios
+          xcodebuild -project PhoneTV.xcodeproj -scheme PhoneTV -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -80
+          exit ${PIPESTATUS[0]}
