@@ -146,7 +146,11 @@ struct PlaylistsView: View {
     @EnvironmentObject var prefs: Prefs
     @EnvironmentObject var live: LiveTV
     @State private var kind = LiveTV.Source.Kind.m3u
-    @State private var name = "", link = "", server = "", user = "", pass = ""
+    @State private var name = ""
+    @State private var link = ""
+    @State private var server = ""
+    @State private var user = ""
+    @State private var pass = ""
 
     var body: some View {
         Form {
