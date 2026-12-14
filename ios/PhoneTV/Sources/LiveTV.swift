@@ -58,7 +58,6 @@ final class LiveTV: ObservableObject {
     @Published private(set) var guide: [String: [Programme]] = [:]  // channel key → programmes
 
     private let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("live")
-    private static let adult = try! NSRegularExpression(pattern: "(?i)\\b(xxx|adult|adults|18\\+|for adults|porn|erotic)\\b")
 
     private init() {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -95,8 +94,8 @@ final class LiveTV: ObservableObject {
     var favoriteChannels: [Channel] { channels.filter { favorites.contains($0.key) } }
     var recentChannels: [Channel] { recent.compactMap { k in channels.first { $0.key == k } } }
 
-    static func isAdult(_ group: String) -> Bool {
-        adult.firstMatch(in: group, range: NSRange(group.startIndex..., in: group)) != nil
+    nonisolated static func isAdult(_ group: String) -> Bool {
+        group.range(of: "\\b(xxx|adult|adults|18\\+|for adults|porn|erotic)\\b", options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     func watched(_ c: Channel) {
@@ -126,12 +125,12 @@ final class LiveTV: ObservableObject {
         .sorted { $0.1 < $1.1 }.prefix(200).map(\.0)
     }
 
-    static func fold(_ s: String) -> String {
+    nonisolated static func fold(_ s: String) -> String {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
             .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
-    static func distance(_ a: String, _ b: String) -> Int {
+    nonisolated static func distance(_ a: String, _ b: String) -> Int {
         let a = Array(a), b = Array(b)
         if a.isEmpty { return b.count }
         if b.isEmpty { return a.count }
@@ -156,7 +155,7 @@ final class LiveTV: ObservableObject {
 
     /// An M3U link that is really an Xtream login (".../get.php?username=…&password=…") is
     /// read as the login it is: the channels then come with their groups.
-    static func source(fromLink link: String, name: String) -> Source {
+    nonisolated static func source(fromLink link: String, name: String) -> Source {
         let l = link.trimmingCharacters(in: .whitespacesAndNewlines)
         if let c = URLComponents(string: l), c.path.lowercased().hasSuffix("/get.php"),
            let user = c.queryItems?.first(where: { $0.name == "username" })?.value,
@@ -168,7 +167,7 @@ final class LiveTV: ObservableObject {
     }
 
     /// Cleans what was typed for an Xtream server: "example.com:8080/" becomes "http://example.com:8080".
-    static func server(_ typed: String) -> String {
+    nonisolated static func server(_ typed: String) -> String {
         var a = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !a.isEmpty else { return "" }
         if !a.lowercased().hasPrefix("http://") && !a.lowercased().hasPrefix("https://") { a = "http://" + a }
@@ -279,7 +278,7 @@ final class LiveTV: ObservableObject {
         return Int(truncatingIfNeeded: h)
     }
 
-    static func onDemand(_ url: String) -> Bool {
+    nonisolated static func onDemand(_ url: String) -> Bool {
         let u = url.lowercased().components(separatedBy: "?")[0]
         return u.contains("/movie/") || u.contains("/series/") || u.hasSuffix(".mp4") || u.hasSuffix(".mkv") || u.hasSuffix(".avi")
     }
@@ -311,7 +310,7 @@ final class LiveTV: ObservableObject {
         }
     }
 
-    static func enc(_ s: String) -> String {
+    nonisolated static func enc(_ s: String) -> String {
         s.addingPercentEncoding(withAllowedCharacters: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? s
     }
 
@@ -335,7 +334,7 @@ final class LiveTV: ObservableObject {
         store(mine, "\(s.id).guide.json")
     }
 
-    static func plain(_ name: String) -> String {
+    nonisolated static func plain(_ name: String) -> String {
         var n = fold(name)
         if let r = n.range(of: "^[a-z]{2,3} ", options: .regularExpression) { n.removeSubrange(r) }
         return n.replacingOccurrences(of: " hd", with: "").replacingOccurrences(of: " fhd", with: "")
