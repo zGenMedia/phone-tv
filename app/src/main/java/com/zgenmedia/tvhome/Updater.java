@@ -44,6 +44,11 @@ final class Updater {
         final java.util.List<String[]> plugins = new java.util.ArrayList<>();
         /** The base app (with whatever plug-ins are listed), as opposed to the complete download. */
         boolean base;
+
+        boolean has(String plugin) {
+            for (String[] p : plugins) if (p[0].equals(plugin)) return true;
+            return false;
+        }
     }
 
     private final Context ctx;
@@ -81,9 +86,10 @@ final class Updater {
         r.notes = o.optString("notes", "");
         JSONObject base = o.optJSONObject("baseApp"), published = o.optJSONObject("plugIns");
         if (complete || base == null || published == null || !ours(base.optString("url"))) return r;
-        // A device with every plug-in is running the complete Phone TV, and is updated with the
-        // complete download, exactly as it always was. Only a device that chose fewer gets pieces.
-        if (Plugins.wanted(ctx).size() == Plugins.ALL.length) return r;
+        // A device with what the complete download carries is running the complete Phone TV, and is
+        // updated with that download, exactly as it always was. Only a device that chose fewer
+        // plug-ins, or added the second engine (which the complete download never carries), gets pieces.
+        if (Plugins.wantsComplete(ctx)) return r;
         java.util.List<String[]> with = new java.util.ArrayList<>();
         for (String plugin : Plugins.wanted(ctx)) {
             JSONObject made = published.optJSONObject(plugin);
@@ -94,6 +100,7 @@ final class Updater {
                 found = new String[]{plugin, one.optString("url"), one.optString("sha256", "").toLowerCase(java.util.Locale.ROOT)};
                 break;
             }
+            if (found == null && Plugins.ENGINE.equals(plugin)) continue; // not made for this processor: left out, as the complete download leaves it out
             if (found == null) return r; // no such plug-in for this processor: the complete download has it
             with.add(found);
         }

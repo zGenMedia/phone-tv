@@ -267,6 +267,9 @@ final class Prefs {
 
     /** Hand sound and picture to the TV's own pipeline. Smoother on some sets, broken on others, so off until asked for. */
     boolean tunneling() { return sp.getBoolean("tunneling", false); }
+    /** Hand a file the usual player can't read to the second engine, when it's installed. */
+    boolean secondEngine() { return sp.getBoolean("secondEngine", true); }
+    void setSecondEngine(boolean on) { sp.edit().putBoolean("secondEngine", on).apply(); }
     void setTunneling(boolean on) { sp.edit().putBoolean("tunneling", on).apply(); }
 
     int fastBuffering() { return sp.getInt("fastBuffering", FAST_AUTO); }

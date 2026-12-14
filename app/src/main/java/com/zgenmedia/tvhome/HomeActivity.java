@@ -1673,6 +1673,8 @@ public class HomeActivity extends Activity {
 
     /** Set while a plug-in is being added or removed, so a failure is explained as that and not as an update. */
     private boolean changingPlugins;
+    /** The plug-in being added or removed, while {@link #changingPlugins}. */
+    private String pluginChanging;
 
     /** Something needs a plug-in this device doesn't have: says what it is and how big, and offers to add it. */
     void offerPlugin(final String plugin) {
@@ -1693,24 +1695,29 @@ public class HomeActivity extends Activity {
             return;
         }
         Plugins.ask(this, plugin, add);
+        pluginChanging = plugin;
         toast(getString(add ? R.string.plugin_getting : R.string.plugin_removing, getString(Plugins.name(plugin))));
         new Thread(() -> {
             try {
                 Updater.Release r = updater.latest();
                 // Taking a plug-in away needs the base app; a release with only the complete download can't.
                 if (!add && !r.base) throw new IOException(getString(R.string.plugin_cant_remove));
+                if (add && Plugins.ENGINE.equals(plugin) && !r.has(plugin)) throw new IOException(getString(R.string.plugin_engine_none));
                 changingPlugins = true;
                 updater.download(r);
                 updater.install(this, r);
             } catch (IOException | JSONException | RuntimeException e) {
                 Plugins.settled(this);
                 final String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-                main.post(() -> pluginFailed(reason, add));
+                main.post(() -> pluginFailed(reason, add && !Plugins.ENGINE.equals(plugin)));
             }
         }, "phonetv-plugin").start();
     }
 
-    /** Says why, and for a plug-in that couldn't be added offers the complete Phone TV, which has them all. */
+    /**
+     * Says why, and for a plug-in that couldn't be added offers the complete Phone TV, which has
+     * them all (all but the second engine, so that one is only explained).
+     */
     private void pluginFailed(String reason, boolean adding) {
         changingPlugins = false;
         if (!adding) { showNotice(getString(R.string.plugin_failed_title), reason, new String[]{getString(R.string.close)}, new Runnable[]{null}); return; }
@@ -1738,7 +1745,7 @@ public class HomeActivity extends Activity {
             String msg = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE);
             boolean plugins = changingPlugins;
             Plugins.settled(this);
-            if (plugins && status != android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED) pluginFailed(msg != null ? msg : "status " + status, true);
+            if (plugins && status != android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED) pluginFailed(msg != null ? msg : "status " + status, !Plugins.ENGINE.equals(pluginChanging));
             else if (!plugins) toast(getString(R.string.update_failed, msg != null ? msg : "status " + status));
             changingPlugins = false;
         }

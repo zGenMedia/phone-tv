@@ -193,7 +193,7 @@ Phone TV is free and always will be. If it gave an old phone a second life, you 
 
 Actor photos come from [Wikimedia Commons](https://commons.wikimedia.org) and biographies from [Wikipedia](https://www.wikipedia.org), each under its own free license (mostly CC BY-SA). Filmographies and casts come from [Wikidata](https://www.wikidata.org) and [TVmaze](https://www.tvmaze.com). Titles and artwork come from the catalogs and add-ons you set up. With a TMDB key, where a title is streaming comes from TMDB, which takes it from [JustWatch](https://www.justwatch.com).
 
-Video formats the device cannot decode itself are decoded with [NextLib](https://github.com/anilbeesetti/nextlib) (GPL-3.0, built on FFmpeg). Torrent sources are played with [libtorrent4j](https://github.com/aldenml/libtorrent4j) (MIT), and QR codes are drawn with [ZXing](https://github.com/zxing/zxing) (Apache 2.0).
+Video formats the device cannot decode itself are decoded with [NextLib](https://github.com/anilbeesetti/nextlib) (GPL-3.0, built on FFmpeg). The optional second player engine plug-in is [mpv](https://mpv.io) (GPL-2.0-or-later builds, with FFmpeg), from the [libmpv](https://github.com/jarnedemeulemeester/libmpv-android) build published by the Findroid project (GPL-3.0). Torrent sources are played with [libtorrent4j](https://github.com/aldenml/libtorrent4j) (MIT), and QR codes are drawn with [ZXing](https://github.com/zxing/zxing) (Apache 2.0).
 
 ## License
 
