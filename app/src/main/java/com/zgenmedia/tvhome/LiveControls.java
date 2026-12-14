@@ -280,6 +280,8 @@ final class LiveControls {
         if (!always && wanted.equals(tilesFor) && now - tilesAt < 60_000 && tiles.getChildCount() > 0) return;
         tilesFor = wanted;
         tilesAt = now;
+        View had = tiles.findFocus();
+        rowFocusAt = had == null ? -1 : tiles.indexOfChild(had);
         tiles.removeAllViews();
         playTile = actionTile(host.paused() ? "▶" : "❚❚", a.getString(host.paused() ? R.string.live_resume : R.string.live_pause), () -> { host.togglePlay(); fill(); });
         guideTile = actionTile("▦", a.getString(R.string.live_tv_guide), () -> show(GUIDE));
@@ -297,6 +299,22 @@ final class LiveControls {
         tilesMade = 0;
         moreTiles();
         tileStrip.scrollTo(0, 0);
+        // Rebuilt under the remote: it stays where it was (the same place along the row), not nowhere.
+        if (rowFocusAt >= 0 && state == ROW) {
+            View back = tiles.getChildAt(Math.min(rowFocusAt, tiles.getChildCount() - 1));
+            if (back != null) back.requestFocus();
+        }
+    }
+
+    /** Where along the row the remote was before the row was rebuilt; -1 when it wasn't on the row. */
+    private int rowFocusAt = -1;
+
+    /** Puts the remote back on the row: where it was, else the guide tile. */
+    private void focusRow() {
+        View to = rowFocusAt >= 0 && rowFocusAt < tiles.getChildCount() ? tiles.getChildAt(rowFocusAt) : guideTile;
+        if (to == null) to = timeline;
+        to.requestFocus();
+        stillThere();
     }
 
     /** A few more channels on the end of the row; called again as the remote nears the last one. */
@@ -460,7 +478,9 @@ final class LiveControls {
      */
     int onKey(KeyEvent e) {
         int code = e.getKeyCode();
-        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        // A game controller's A is OK too, everywhere here.
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+                || code == KeyEvent.KEYCODE_BUTTON_A;
         boolean back = code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE || code == KeyEvent.KEYCODE_BUTTON_B;
         // A remote with a guide button opens the guide from anywhere.
         if (code == KeyEvent.KEYCODE_GUIDE) { show(state == GUIDE ? HIDDEN : GUIDE); return USED; }
@@ -489,8 +509,15 @@ final class LiveControls {
                 if (code == KeyEvent.KEYCODE_DPAD_UP && timeline.isFocused()) { show(BANNER); return USED; }
                 if (timeline.isFocused() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) return USED;
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN && !timeline.isFocused()) return USED; // nothing below the row
-                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT
-                        || code == KeyEvent.KEYCODE_DPAD_RIGHT || ok) return FOR_VIEWS;
+                boolean moving = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                        || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
+                // The remote is never left with nothing under it (the row may have been rebuilt beneath it):
+                // the first press puts it back on the row.
+                View held = banner.findFocus();
+                if ((moving || ok) && held == null) { focusRow(); return USED; }
+                // A controller's A presses what is under the remote, as OK does.
+                if (code == KeyEvent.KEYCODE_BUTTON_A) { held.performClick(); return USED; }
+                if (moving || ok) return FOR_VIEWS;
                 return NOT_MINE;
             case GUIDE:
                 if (back) { show(HIDDEN); return USED; }
@@ -766,7 +793,7 @@ final class LiveControls {
                     glide();
                     return true;
                 }
-                case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: case KeyEvent.KEYCODE_BUTTON_A:
                     choose();
                     return true;
                 default: return false;
