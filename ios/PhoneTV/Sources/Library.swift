@@ -9,21 +9,49 @@ final class Library: ObservableObject {
 
     @Published private(set) var progress: [ProgressEntry] = []
     @Published private(set) var saved: [MediaItem] = []
+    @Published private(set) var scenes: [SavedScene] = []
     private let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
 
-    private init() {
+    private init() { reload() }
+
+    /// Reads the current profile's files.
+    func reload() {
         progress = load("progress.json") ?? []
         saved = load("mylist.json") ?? []
+        scenes = load("scenes.json") ?? []
+    }
+
+    /// Makes a scene the place the title resumes from, so Play on its page starts there.
+    func jumpTo(_ s: SavedScene) {
+        let old = progress.first { $0.item.id == s.item.id }
+        update(ProgressEntry(item: s.item, episodeId: s.episodeId, episodeLabel: s.episodeLabel, positionMs: s.atMs,
+                             durationMs: max(old?.durationMs ?? 0, s.atMs + 60_000)))
+    }
+
+    func addScene(_ s: SavedScene) {
+        scenes.insert(s, at: 0)
+        store(scenes, "scenes.json")
+    }
+
+    func removeScene(_ s: SavedScene) {
+        scenes.removeAll { $0.id == s.id }
+        store(scenes, "scenes.json")
+    }
+
+    func renameScene(_ s: SavedScene, _ name: String) {
+        guard let i = scenes.firstIndex(where: { $0.id == s.id }) else { return }
+        scenes[i].name = name
+        store(scenes, "scenes.json")
     }
 
     private func load<T: Decodable>(_ name: String) -> T? {
-        guard let d = try? Data(contentsOf: dir.appendingPathComponent(name)) else { return nil }
+        guard let d = try? Data(contentsOf: dir.appendingPathComponent(Profiles.shared.prefix + name)) else { return nil }
         return try? JSONDecoder().decode(T.self, from: d)
     }
 
     private func store<T: Encodable>(_ value: T, _ name: String) {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        if let d = try? JSONEncoder().encode(value) { try? d.write(to: dir.appendingPathComponent(name), options: .atomic) }
+        if let d = try? JSONEncoder().encode(value) { try? d.write(to: dir.appendingPathComponent(Profiles.shared.prefix + name), options: .atomic) }
     }
 
     var continueWatching: [ProgressEntry] {

@@ -47,6 +47,29 @@ struct LibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if !library.continueWatching.isEmpty { ContinueRow(entries: library.continueWatching) }
+                if !library.scenes.isEmpty {
+                    Text("Scenes").font(.headline).padding(.horizontal, 16)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: 12) {
+                            ForEach(library.scenes) { sc in
+                                NavigationLink(value: sc.item) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Art(url: sc.item.background.isEmpty ? sc.item.poster : sc.item.background)
+                                            .frame(width: 200, height: 112).clipShape(RoundedRectangle(cornerRadius: 10))
+                                        Text(sc.label).font(.caption.bold()).lineLimit(1)
+                                        Text(sc.item.title + (sc.episodeLabel.isEmpty ? "" : " · " + sc.episodeLabel)).font(.caption2)
+                                            .foregroundStyle(Theme.textDim).lineLimit(1)
+                                    }
+                                    .frame(width: 200, alignment: .leading)
+                                }
+                                .buttonStyle(.plain)
+                                .simultaneousGesture(TapGesture().onEnded { library.jumpTo(sc) })
+                                .contextMenu { Button("Remove scene", role: .destructive) { library.removeScene(sc) } }
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                }
                 Text("My list").font(.headline).padding(.horizontal, 16)
                 if library.saved.isEmpty {
                     Text("Add films and shows with + on their page.").foregroundStyle(Theme.textDim).padding(.horizontal, 16)
@@ -94,6 +117,9 @@ struct SettingsView: View {
                 NavigationLink("Download services") { ServicesView() }
                 NavigationLink("Live TV playlists") { PlaylistsView() }
                 NavigationLink("Trakt") { TraktView() }
+                NavigationLink("Plex") { PlexView() }
+                NavigationLink("Profiles") { ProfilesView() }
+                NavigationLink("Lights") { LightsView() }
                 NavigationLink("For you rows") { HomeRowsView() }
             } footer: {
                 Text("Add-ons find sources, subtitles and extra catalogs. Phone TV comes with none; you choose each one and are responsible for what it serves.")

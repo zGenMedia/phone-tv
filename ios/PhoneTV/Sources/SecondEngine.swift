@@ -166,8 +166,10 @@ final class SecondEngine: NSObject, ObservableObject, VLCMediaPlayerDelegate {
         Task { @MainActor in
             switch player.state {
             case .playing:
+                Lights.playing(true)
                 playing = true; buffering = false; readTracks(); finishStart(true)
             case .paused:
+                Lights.playing(false)
                 playing = false
             case .buffering, .opening:
                 buffering = !player.isPlaying

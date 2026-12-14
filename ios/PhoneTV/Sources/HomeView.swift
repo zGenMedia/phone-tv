@@ -8,6 +8,8 @@ struct HomeView: View {
     @EnvironmentObject var library: Library
 
     @State private var rows: [Row] = []
+    @State private var plexContinue: [Plex.Item] = []
+    @State private var plexRecent: [Plex.Item] = []
     @State private var failed: String?
     @State private var loading = true
 
@@ -26,6 +28,12 @@ struct HomeView: View {
                 if let hero = rows.first?.items.first { HeroView(item: hero) }
                 if !library.continueWatching.isEmpty && !prefs.hiddenRows.contains("continue") {
                     ContinueRow(entries: library.continueWatching)
+                }
+                if !plexContinue.isEmpty && !prefs.hiddenRows.contains("plex-continue") {
+                    PlexRow(title: "Continue on \(Plex.serverName)", items: plexContinue)
+                }
+                if !plexRecent.isEmpty && !prefs.hiddenRows.contains("plex-recent") {
+                    PlexRow(title: "Recently added on \(Plex.serverName)", items: plexRecent)
                 }
                 ForEach(rows.filter { !prefs.hiddenRows.contains($0.id) }) { row in PosterRow(title: row.name, items: row.items) }
                 if loading && rows.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(60) }
@@ -58,6 +66,10 @@ struct HomeView: View {
             if let list = try? await Trakt.watchlist(), !list.isEmpty { found.append(Row(id: "trakt-watchlist", name: "Trakt watchlist", items: list)) }
         }
         let traktRows = found
+        if Plex.linked {
+            plexContinue = (try? await Plex.continueWatching()) ?? []
+            plexRecent = (try? await Plex.recentlyAdded()) ?? []
+        }
         await withTaskGroup(of: (Int, Row?, String?).self) { group in
             for (i, r) in Catalogs.rows.enumerated() {
                 group.addTask {
@@ -81,7 +93,8 @@ struct HomeView: View {
             }
         }
         rows = found
-        HomeView.known = found.map { ($0.id, $0.name) }
+        HomeView.known = (Plex.linked ? [("plex-continue", "Plex: Continue watching"), ("plex-recent", "Plex: Recently added")] : [])
+            + found.map { ($0.id, $0.name) }
         failed = found.isEmpty ? (lastError ?? "No connection") : nil
     }
 }
