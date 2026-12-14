@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The store edition: the store installs and updates it, so the app never installs packages
+     itself, and the Home-key keeper (an accessibility service, which stores keep for
+     accessibility tools) isn't part of it. On a TV the store edition is still chosen as Home
+     from the TV's own settings where the TV offers that. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <application android:enableOnBackInvokedCallback="false">
+        <service android:name=".HomeKeeperService" tools:node="remove" />
+    </application>
+</manifest>

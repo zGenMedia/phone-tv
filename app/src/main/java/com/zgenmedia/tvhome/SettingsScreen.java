@@ -711,8 +711,9 @@ final class SettingsScreen implements Overlay {
         }
         action(parts, "setupGuide", a.getString(R.string.first_run), a.getString(R.string.first_run_hint), null, () -> a.showPage(new SetupGuide(a, false)));
         // The heavy pieces, added only where they're wanted.
-        LinearLayout plugins = group(R.string.set_group_plugins);
-        for (final String plugin : Plugins.ALL) {
+        // The store edition has every engine built in, and the store does the installing.
+        LinearLayout plugins = BuildConfig.STORE ? null : group(R.string.set_group_plugins);
+        if (plugins != null) for (final String plugin : Plugins.ALL) {
             if (!Plugins.madeFor(plugin)) continue;
             final boolean here = Plugins.has(a, plugin);
             action(plugins, "plugin:" + plugin, a.getString(Plugins.name(plugin)), a.getString(Plugins.about(plugin)),
@@ -732,7 +733,7 @@ final class SettingsScreen implements Overlay {
                 () -> { prefs.setSpeedReadout(!prefs.speedReadout()); a.showSpeed(prefs.speedReadout()); apply(PANE); });
 
         LinearLayout homeGroup = group(R.string.set_group_home_app);
-        if (a.tvDevice) {
+        if (a.tvDevice && !BuildConfig.STORE) {
             // TVs have no "choose Home app" setting; the opt-in HomeKeeperService stands in for it.
             boolean on = a.homeKeeperEnabled();
             action(homeGroup, "keeper", a.getString(on ? R.string.settings_keeper_on : R.string.settings_keeper_off),
@@ -810,16 +811,18 @@ final class SettingsScreen implements Overlay {
         action(storage, "pictureClear", a.getString(R.string.set_picture_clear), a.getString(R.string.set_picture_clear_hint),
                 a.getString(R.string.size_mb, ImageLoader.usedMb(a)), () -> { ImageLoader.clear(a); apply(PANE); });
 
-        LinearLayout updates = group(R.string.set_group_updates);
+        // The store edition is kept up to date by the store.
+        LinearLayout updates = BuildConfig.STORE ? null : group(R.string.set_group_updates);
         boolean ready = a.readyUpdate != null;
-        action(updates, "update", ready ? a.getString(R.string.update_ready, a.readyUpdate.versionName) : a.getString(R.string.settings_check_update),
+        if (updates != null) action(updates, "update", ready ? a.getString(R.string.update_ready, a.readyUpdate.versionName) : a.getString(R.string.settings_check_update),
                 a.getString(R.string.set_update_hint, BuildConfig.VERSION_NAME), ready ? a.getString(R.string.update_install) : null,
                 () -> { if (a.readyUpdate != null) a.installUpdate(); else { a.toast(a.getString(R.string.update_checking)); a.checkForUpdate(true); } });
 
         LinearLayout about = group(R.string.set_group_about);
         action(about, "site", a.getString(R.string.set_about, BuildConfig.VERSION_NAME), a.getString(R.string.set_about_hint), "zgenmedia.com",
                 () -> a.openUrl(SITE_URL, null));
-        action(about, "kofi", a.getString(R.string.settings_donate), a.getString(R.string.set_donate_hint), null,
+        // Support links are for the website edition; stores have their own rules for payments.
+        if (!BuildConfig.STORE) action(about, "kofi", a.getString(R.string.settings_donate), a.getString(R.string.set_donate_hint), null,
                 () -> a.openUrl(HomeActivity.KOFI_URL, null));
         action(about, "source", a.getString(R.string.set_source), a.getString(R.string.set_source_hint), "GitHub",
                 () -> a.openUrl(SOURCE_URL, null));
