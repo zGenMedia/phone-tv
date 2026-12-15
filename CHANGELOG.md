@@ -3,6 +3,18 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.43.0 — 2026-12-15
+
+### Added
+- **Settings › System › Check this device.** Measures the delay to the servers,
+  download speed, free space and memory, and says what suits the device:
+  preferred picture, how films start (connections), room for posters and photos,
+  and picture colour. "After a check" chooses whether it only shows results or
+  also adjusts the settings; from the results, "Use these settings" applies them
+  once.
+- **Picture colour**: Lighter (half the memory, the default) or Full colour for
+  posters and photos.
+
 ## 0.42.0 — 2026-12-15
 
 ### Added

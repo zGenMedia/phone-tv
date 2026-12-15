@@ -273,6 +273,7 @@ public class HomeActivity extends Activity {
         Plugins.settled(this); // a fresh start: the device has the plug-ins it has
         prefs = new Prefs(this);
         ui = new Ui(this, prefs.scale());
+        ImageLoader.fullColour = prefs.fullColourPictures();
         images = new ImageLoader(this);
         ImageLoader.setLimit(this, prefs.pictureStorageMb());
         tvDevice = isTvDevice() || isTvInstance();
@@ -810,6 +811,55 @@ public class HomeActivity extends Activity {
     boolean homeKeeperEnabled() {
         String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         return enabled != null && enabled.contains(getPackageName() + "/" + HomeKeeperService.class.getName());
+    }
+
+    /**
+     * Settings › System › Check this device: measures, then shows what it found and what it
+     * would set. In "adjust" mode it sets it too; otherwise the viewer can apply it from the
+     * report, or just read it.
+     */
+    void checkDevice(Runnable after) {
+        final TextView body = dialogText(getString(R.string.device_checking));
+        final AlertDialog d = new Pad.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(R.string.set_device_check).setView(dialogForm(body))
+                .setNeutralButton(R.string.device_check_use, null)
+                .setPositiveButton(R.string.close, null).create();
+        d.show();
+        final android.widget.Button use = d.getButton(AlertDialog.BUTTON_NEUTRAL);
+        use.setVisibility(View.GONE); // until there's something to use
+        io.execute(() -> {
+            final DeviceCheck.Result r = DeviceCheck.run(this);
+            main.post(() -> {
+                if (!d.isShowing()) return;
+                boolean adjust = prefs.deviceCheckMode() == DeviceCheck.ADJUST;
+                if (adjust) { DeviceCheck.apply(this, prefs, r); if (after != null) after.run(); }
+                body.setText(deviceReport(r, adjust));
+                if (!adjust) {
+                    use.setVisibility(View.VISIBLE);
+                    use.setOnClickListener(v -> {
+                        DeviceCheck.apply(this, prefs, r);
+                        toast(getString(R.string.device_check_applied));
+                        d.dismiss();
+                        if (after != null) after.run();
+                    });
+                }
+            });
+        });
+    }
+
+    private String deviceReport(DeviceCheck.Result r, boolean applied) {
+        StringBuilder b = new StringBuilder();
+        b.append(getString(R.string.device_latency, r.latencyMs < 0 ? getString(R.string.device_unreachable) : r.latencyMs + " ms")).append('\n');
+        b.append(getString(R.string.device_speed, r.mbps < 0 ? getString(R.string.device_unreachable) : String.format(Locale.getDefault(), "%.1f Mbps", r.mbps))).append('\n');
+        b.append(getString(R.string.device_space, r.freeMb >= 1024 ? String.format(Locale.getDefault(), "%.1f GB", r.freeMb / 1024f) : r.freeMb + " MB",
+                r.totalMb >= 1024 ? String.format(Locale.getDefault(), "%.0f GB", r.totalMb / 1024f) : r.totalMb + " MB")).append('\n');
+        b.append(getString(R.string.device_memory, r.memoryClassMb, getString(r.lowRam ? R.string.device_memory_low : R.string.device_memory_ok))).append("\n\n");
+        b.append(getString(applied ? R.string.device_set_to : R.string.device_suggests)).append('\n');
+        b.append("• ").append(getString(R.string.device_quality, r.quality == 0 ? getString(R.string.quality_any) : r.quality + "p")).append('\n');
+        b.append("• ").append(getString(R.string.device_buffering, getString(r.fastBuffering == Prefs.FAST_ALWAYS ? R.string.device_buffering_always : R.string.device_buffering_auto), r.connections)).append('\n');
+        b.append("• ").append(getString(R.string.device_pictures, r.pictureMb >= 1000 ? (r.pictureMb / 1000) + " GB" : r.pictureMb + " MB")).append('\n');
+        b.append("• ").append(getString(r.fullColour ? R.string.picture_colour_full : R.string.picture_colour_light));
+        return b.toString();
     }
 
     @Override

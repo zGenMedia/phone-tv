@@ -188,6 +188,12 @@ final class ImageLoader {
     }
 
     /** Starts any deferred loads whose anchor is within about two screens of the viewport. */
+    /**
+     * Pictures without see-through parts are decoded in the lighter format (RGB 565, half the
+     * memory, a little banding in smooth skies) unless the viewer asks for full colour.
+     */
+    static volatile boolean fullColour;
+
     private final Runnable flushNow = this::flush;
     private boolean flushWaiting;
 
@@ -349,7 +355,7 @@ final class ImageLoader {
     private static BitmapFactory.Options options(boolean keepAlpha, int sample) {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inSampleSize = sample;
-        o.inPreferredConfig = keepAlpha ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
+        o.inPreferredConfig = keepAlpha || fullColour ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
         return o;
     }
 }

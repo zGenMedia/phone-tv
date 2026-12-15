@@ -210,6 +210,13 @@ final class Prefs {
     void setServicesFirst(boolean on) { sp.edit().putBoolean("servicesFirst", on).apply(); }
 
     /** Megabytes of posters and actor photos kept on the device (see ImageLoader). */
+    /** Pictures decoded in full colour (twice the memory) rather than the lighter format. */
+    boolean fullColourPictures() { return sp.getBoolean("fullColourPictures", false); }
+    void setFullColourPictures(boolean on) { sp.edit().putBoolean("fullColourPictures", on).apply(); }
+    /** What Check this device does: only report, or also apply what it suggests (DeviceCheck.REPORT / ADJUST). */
+    int deviceCheckMode() { return sp.getInt("deviceCheckMode", 0); }
+    void setDeviceCheckMode(int m) { sp.edit().putInt("deviceCheckMode", m).apply(); }
+
     int pictureStorageMb() { return sp.getInt("pictureStorageMb", 250); }
     void setPictureStorageMb(int megabytes) { sp.edit().putInt("pictureStorageMb", megabytes).apply(); }
 
