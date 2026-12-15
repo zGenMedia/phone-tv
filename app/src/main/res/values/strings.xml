@@ -792,6 +792,10 @@
     <string name="household_started_title">Household started</string>
     <string name="household_started_body">Now add your other devices, one at a time:\n\n1. Here, choose Add a device. A code appears.\n2. On the other device open Settings › System › Household › Join a household and enter the code.\n\nDon\'t choose Start on the other devices: that would make a second, separate household.</string>
     <string name="household_joined">Joined the household. %1$d new in your library.</string>
+    <plurals name="set_services_chosen">
+        <item quantity="one">%1$d chosen</item>
+        <item quantity="other">%1$d chosen</item>
+    </plurals>
     <plurals name="taste_count">
         <item quantity="one">%1$d answered</item>
         <item quantity="other">%1$d answered</item>
@@ -990,6 +994,10 @@
     <string name="taste_offer_title">What do you like?</string>
     <string name="taste_offer_body">Swipe through a few posters, right for yes and left for no. Phone TV uses it to pick what goes on For you. You can do it again any time from Tune.</string>
     <string name="taste_later">Maybe later</string>
+    <string name="set_services_open">Choose your apps &amp; services</string>
+    <string name="set_services_close">Hide the list</string>
+    <string name="set_services_fold_hint">Rows of what\'s on each, and their app on a title\'s page</string>
+    <string name="keeper_find_it">Open Device Preferences, then Accessibility, then Phone TV home</string>
     <string name="set_keep">Keep my setup if Phone TV is removed</string>
     <string name="set_keep_hint">Settings, add-ons, playlists, history and sign-ins come back when it\'s installed again on this device. Kept encrypted. Delete everything removes it too.</string>
     <string name="keep_came_back">Welcome back. Your setup, add-ons, playlists and history are here again.</string>

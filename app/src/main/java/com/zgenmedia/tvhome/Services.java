@@ -59,7 +59,7 @@ final class Services {
             new Service("Disney+", new String[]{"com.disney.disneyplus"}, new int[]{337},
                     "P7595", "P7596", "https://www.disneyplus.com/movies/-/%s", "https://www.disneyplus.com/series/-/%s", true),
             new Service("Prime Video", new String[]{"com.amazon.amazonvideo.livingroom", "com.amazon.avod.thirdpartyclient", "com.amazon.avod"}, new int[]{9, 119, 2100},
-                    "P8055", "P8055", "https://watch.amazon.com/detail?asin=%s", "https://watch.amazon.com/detail?asin=%s", false),
+                    "P8055", "P8055", "https://app.primevideo.com/detail?asin=%s", "https://app.primevideo.com/detail?asin=%s", false),
             new Service("Hulu", new String[]{"com.hulu.livingroomplus", "com.hulu.plus"}, new int[]{15},
                     "P6466", "P6467", "https://www.hulu.com/movie/%s", "https://www.hulu.com/series/%s", true),
             new Service("Apple TV", new String[]{"com.apple.atve.androidtv.appletv", "com.apple.atve.android.appletv"}, new int[]{350},
@@ -167,7 +167,10 @@ final class Services {
             if (!has) { synchronized (seenOn) { java.util.Set<String> on = seenOn.get(m.id); has = on != null && on.contains(keyOf(s.name)); } }
             if (!has) continue;
             String template = m.isShow() ? s.showLink : s.filmLink;
-            out.add(new Match(s, e.getValue(), number == null || template == null ? null : String.format(Locale.US, template, number)));
+            String link = number == null || template == null ? null : String.format(Locale.US, template, number);
+            // Prime Video's TV app opens app.primevideo.com links; its newer ids go by "gti", the older by "asin".
+            if (link != null && number.startsWith("amzn1.")) link = link.replace("?asin=", "?gti=");
+            out.add(new Match(s, e.getValue(), link));
         }
         synchronized (known) { known.put(m.id, out); }
         return out;

@@ -313,10 +313,18 @@ final class SettingsScreen implements Overlay {
      * For you and which apps a title's page offers to open it in. Until anything is chosen, the
      * streaming apps on this device are taken as the answer.
      */
+    /** Apps & services starts folded: one line with how many are chosen. Opened, it lists every service. */
+    private static boolean servicesOpen;
+
     private void servicesGroup() {
         LinearLayout g = group(R.string.set_group_services);
-        info(g, a.getString(prefs.tmdbKey().isEmpty() ? R.string.set_services_hint_nokey : R.string.set_services_hint));
         final java.util.Set<String> mine = Services.mine(prefs, a::hasApp);
+        action(g, "svcFold", a.getString(servicesOpen ? R.string.set_services_close : R.string.set_services_open),
+                a.getString(R.string.set_services_fold_hint),
+                a.getResources().getQuantityString(R.plurals.set_services_chosen, mine.size(), mine.size()),
+                () -> { servicesOpen = !servicesOpen; lastUsed = "svcFold"; apply(HOME_SCREEN); });
+        if (!servicesOpen) return;
+        info(g, a.getString(prefs.tmdbKey().isEmpty() ? R.string.set_services_hint_nokey : R.string.set_services_hint));
         final java.util.Set<String> here = Services.installed(a::hasApp);
         for (Services.Offer o : Services.offers(a)) {
             final String name = o.name;
@@ -339,14 +347,24 @@ final class SettingsScreen implements Overlay {
     }
 
     /** The service's logo: its app's icon when installed, else TMDB's logo, else its first letter. */
+    /** Each service's app icon, looked up once: asking Android for forty icons on every redraw made the page drag. */
+    private static final Map<String, android.graphics.drawable.Drawable.ConstantState> ICONS = new java.util.HashMap<>();
+    private static final java.util.Set<String> NO_ICON = new java.util.HashSet<>();
+
     private View serviceIcon(Services.Offer o) {
         int size = ui.dp(40);
         android.graphics.drawable.Drawable icon = null;
-        for (Services.Service sv : Services.ALL) {
-            if (!Services.keyOf(sv.name).equals(o.name)) continue;
-            for (String pkg : sv.packages) {
-                try { icon = a.getPackageManager().getApplicationIcon(pkg); break; } catch (android.content.pm.PackageManager.NameNotFoundException absent) { /* next */ }
+        android.graphics.drawable.Drawable.ConstantState kept = ICONS.get(o.name);
+        if (kept != null) icon = kept.newDrawable(a.getResources());
+        else if (!NO_ICON.contains(o.name)) {
+            for (Services.Service sv : Services.ALL) {
+                if (!Services.keyOf(sv.name).equals(o.name)) continue;
+                for (String pkg : sv.packages) {
+                    if (!a.hasApp(pkg)) continue;
+                    try { icon = a.getPackageManager().getApplicationIcon(pkg); break; } catch (android.content.pm.PackageManager.NameNotFoundException absent) { /* next */ }
+                }
             }
+            if (icon != null && icon.getConstantState() != null) ICONS.put(o.name, icon.getConstantState()); else if (icon == null) NO_ICON.add(o.name);
         }
         View v;
         if (icon != null) {
@@ -464,7 +482,26 @@ final class SettingsScreen implements Overlay {
                     () -> { Profiles.setAskOnStart(a, !Profiles.askOnStart(a)); apply(PANE); });
         }
 
-        servicesGroup();
+        // The Home button first on this tab: it's what makes Phone TV the TV's home screen.
+        LinearLayout homeGroup = group(R.string.set_group_home_app);
+        if (a.tvDevice && !BuildConfig.STORE) {
+            // TVs have no "choose Home app" setting; the opt-in HomeKeeperService stands in for it.
+            boolean on = a.homeKeeperEnabled();
+            action(homeGroup, "keeper", a.getString(on ? R.string.settings_keeper_on : R.string.settings_keeper_off),
+                    a.getString(R.string.set_keeper_hint), null, a::explainHomeKeeper);
+            if (on) {
+                action(homeGroup, "keeperPause", a.getString(R.string.settings_keeper_pause), null, null, () -> {
+                    prefs.pauseKeeper(System.currentTimeMillis() + 60_000);
+                    a.toast(a.getString(R.string.keeper_paused));
+                    a.moveTaskToBack(true);
+                });
+            }
+        } else {
+            action(homeGroup, "home", a.getString(R.string.settings_home), a.getString(R.string.set_home_app_hint),
+                    a.isDefaultHome() ? a.getString(R.string.on) : null,
+                    () -> { if (!a.startSafely(new Intent(Settings.ACTION_HOME_SETTINGS))) a.startSafely(new Intent(Settings.ACTION_SETTINGS)); });
+        }
+
 
         LinearLayout banner = group(R.string.set_group_banner);
         toggle(banner, "hero", R.string.set_hero, R.string.set_hero_hint, prefs.showHero(),
@@ -509,6 +546,8 @@ final class SettingsScreen implements Overlay {
                     a.getString(prefs.rowShown(key) ? R.string.row_state_on : R.string.row_state_off),
                     () -> a.arrangeRow(key, () -> apply(HOME_SCREEN)));
         }
+
+        servicesGroup();
 
         int hidden = prefs.hiddenApps().size();
         if (hidden > 0) {
@@ -1002,25 +1041,6 @@ final class SettingsScreen implements Overlay {
         action(help, "guide", a.getString(R.string.guide_title), a.getString(R.string.guide_hint), null, this::showGuide);
         toggle(help, "speedReadout", R.string.set_speed, R.string.set_speed_hint, prefs.speedReadout(),
                 () -> { prefs.setSpeedReadout(!prefs.speedReadout()); a.showSpeed(prefs.speedReadout()); apply(PANE); });
-
-        LinearLayout homeGroup = group(R.string.set_group_home_app);
-        if (a.tvDevice && !BuildConfig.STORE) {
-            // TVs have no "choose Home app" setting; the opt-in HomeKeeperService stands in for it.
-            boolean on = a.homeKeeperEnabled();
-            action(homeGroup, "keeper", a.getString(on ? R.string.settings_keeper_on : R.string.settings_keeper_off),
-                    a.getString(R.string.set_keeper_hint), null, a::explainHomeKeeper);
-            if (on) {
-                action(homeGroup, "keeperPause", a.getString(R.string.settings_keeper_pause), null, null, () -> {
-                    prefs.pauseKeeper(System.currentTimeMillis() + 60_000);
-                    a.toast(a.getString(R.string.keeper_paused));
-                    a.moveTaskToBack(true);
-                });
-            }
-        } else {
-            action(homeGroup, "home", a.getString(R.string.settings_home), a.getString(R.string.set_home_app_hint),
-                    a.isDefaultHome() ? a.getString(R.string.on) : null,
-                    () -> { if (!a.startSafely(new Intent(Settings.ACTION_HOME_SETTINGS))) a.startSafely(new Intent(Settings.ACTION_SETTINGS)); });
-        }
 
         LinearLayout device = group(R.string.set_group_device);
         action(device, "deviceSettings", a.getString(R.string.set_device_settings), a.getString(R.string.set_device_settings_hint), null,
