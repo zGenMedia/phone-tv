@@ -1893,9 +1893,17 @@ public final class PlayerActivity extends Activity {
         if (cards != null) cards.onBarHidden();
     }
 
+    private boolean nextAsked;
+
     private void updateTimes() {
         if (player == null) return;
         long d = player.getDuration(), p = player.getCurrentPosition();
+        // Near the end the next episode's sources are asked for already, so it starts at once.
+        if (!nextAsked && nextEpisode != null && plex == null && prefs.preloadNext()
+                && d > 0 && d != C.TIME_UNSET && p > 60_000 && d - p < 120_000) {
+            nextAsked = true;
+            Addons.of(this).streams("series", nextEpisode, (soFar, done, waiting) -> { });
+        }
         timeNow.setText(clock(p));
         boolean known = d > 0 && d != C.TIME_UNSET;
         timeLeft.setText(known ? "−" + clock(d - p) : "");

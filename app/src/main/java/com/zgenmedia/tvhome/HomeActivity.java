@@ -5125,6 +5125,21 @@ public class HomeActivity extends Activity {
                 .show();
     }
 
+    /** A line of text from the viewer, for a setting. Empty is allowed: it turns the setting off. */
+    void askText(int title, int help, String current, java.util.function.Consumer<String> done) {
+        EditText box = new EditText(this);
+        box.setSingleLine(true);
+        box.setText(current);
+        keyboardOnSelect(box);
+        new Pad.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(title)
+                .setView(dialogForm(dialogText(getString(help)), box))
+                .setPositiveButton(R.string.save, (d, w) -> done.accept(box.getText().toString().trim()))
+                .setNeutralButton(R.string.trakt_turn_off, (d, w) -> done.accept(""))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
     /** Settings › Sources › MDBList key: checked against MDBList before it's kept. */
     void editMdbKey(Runnable done) {
         EditText key = new EditText(this);

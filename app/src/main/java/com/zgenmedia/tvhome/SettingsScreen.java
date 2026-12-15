@@ -557,6 +557,23 @@ final class SettingsScreen implements Overlay {
         toggle(here, "autoPlay", R.string.set_autoplay, R.string.set_autoplay_hint, prefs.autoPlayFirst(),
                 () -> { prefs.setAutoPlayFirst(!prefs.autoPlayFirst()); apply(PANE); });
         firstAddonRow(here);
+        String words = prefs.autoPlayMatch();
+        action(here, "autoPlayMatch", a.getString(R.string.set_autoplay_match), a.getString(R.string.set_autoplay_match_hint),
+                words.isEmpty() ? a.getString(R.string.off) : words,
+                () -> a.askText(R.string.set_autoplay_match, R.string.autoplay_match_help, prefs.autoPlayMatch(), typed -> { prefs.setAutoPlayMatch(typed); apply(PANE); }));
+        LinearLayout filters = group(R.string.set_group_filters);
+        toggle(filters, "hideCam", R.string.set_hide_cam, R.string.set_hide_cam_hint, prefs.hideCam(), () -> { prefs.setHideCam(!prefs.hideCam()); apply(PANE); });
+        toggle(filters, "hide4k", R.string.set_hide_4k, R.string.set_hide_4k_hint, prefs.hide4k(), () -> { prefs.setHide4k(!prefs.hide4k()); apply(PANE); });
+        toggle(filters, "hideHdr", R.string.set_hide_hdr, R.string.set_hide_hdr_hint, prefs.hideHdr(), () -> { prefs.setHideHdr(!prefs.hideHdr()); apply(PANE); });
+        toggle(filters, "hideDv", R.string.set_hide_dv, R.string.set_hide_dv_hint, prefs.hideDv(), () -> { prefs.setHideDv(!prefs.hideDv()); apply(PANE); });
+        String[] most = new String[Prefs.MAX_SOURCES.length];
+        int mostAt = 0;
+        for (int i = 0; i < most.length; i++) {
+            most[i] = Prefs.MAX_SOURCES[i] == 0 ? a.getString(R.string.all) : String.valueOf(Prefs.MAX_SOURCES[i]);
+            if (Prefs.MAX_SOURCES[i] == prefs.maxSources()) mostAt = i;
+        }
+        choice(filters, "maxSources", R.string.set_max_sources, R.string.set_max_sources_hint, most, mostAt,
+                i -> { prefs.setMaxSources(Prefs.MAX_SOURCES[i]); apply(PANE); });
         int wanted = 0;
         for (int i = 0; i < Prefs.QUALITIES.length; i++) if (Prefs.QUALITIES[i] == prefs.preferredQuality()) wanted = i;
         choice(here, "quality", R.string.set_quality, R.string.set_quality_hint,
@@ -672,6 +689,8 @@ final class SettingsScreen implements Overlay {
             stills[i] = n == 0 ? a.getString(R.string.never) : a.getString(R.string.still_after, n);
             if (n == prefs.stillWatchingAfter()) still = i;
         }
+        toggle(next, "preloadNext", R.string.set_preload_next, R.string.set_preload_next_hint, prefs.preloadNext(),
+                () -> { prefs.setPreloadNext(!prefs.preloadNext()); apply(PANE); });
         choice(next, "stillWatching", R.string.set_still_watching, R.string.set_still_watching_hint, stills, still,
                 i -> { prefs.setStillWatchingAfter(Prefs.STILL_WATCHING[i]); apply(PANE); });
 

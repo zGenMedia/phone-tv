@@ -3,6 +3,16 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.45.0 — 2026-12-15
+
+### Added
+- **Source filters** (Settings › Playback): hide CAM and telesync copies, 4K,
+  HDR or Dolby Vision sources, and keep the list to 10, 20 or 50 sources.
+- **Play first**: type a few words ("1080p, cached") and sources that mention
+  any of them go to the top of the list, and are the ones auto-play picks.
+- **Get the next episode ready** (on by default): near the end of an episode
+  its next episode's sources are found already, so Next starts at once.
+
 ## 0.44.0 — 2026-12-15
 
 ### Added
