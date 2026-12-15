@@ -253,6 +253,12 @@ final class WatchExtras {
      * viewer has reached for the remote is a card nobody sees.
      */
     long endCardAt(long durationMs, boolean show) {
+        return endCardAt(durationMs, show, 0);
+    }
+
+    /** @param secondsBefore the viewer's own choice of when the card shows; 0 leaves it to the credits */
+    long endCardAt(long durationMs, boolean show, int secondsBefore) {
+        if (secondsBefore > 0) return Math.max(durationMs / 2, durationMs - secondsBefore * 1000L);
         Span c = credits;
         if (c != null && c.startMs > durationMs / 2 && c.startMs < durationMs) return c.startMs;
         return show ? durationMs - 60_000 : Math.round(durationMs * 0.95);

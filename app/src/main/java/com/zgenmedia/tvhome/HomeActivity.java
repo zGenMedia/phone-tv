@@ -862,6 +862,19 @@ public class HomeActivity extends Activity {
         return b.toString();
     }
 
+    private int episodesInARow;
+
+    /** After the player: another source, or the next episode, on a fresh sources page. */
+    private void afterPlayer(Intent data, int resultCode, MediaItem watched) {
+        // Another source, or another episode: the old sources page gives way to the new one.
+        while (overlay instanceof StreamScreen) closeOverlay();
+        MediaItem m = watched != null && watched.id.equals(data.getStringExtra(PlayerActivity.X_ID)) ? watched
+                : MediaItem.catalog(data.getStringExtra(PlayerActivity.X_ID), data.getStringExtra(PlayerActivity.X_TYPE),
+                data.getStringExtra(PlayerActivity.X_TITLE), "");
+        // Asked for another source: show the list. (Auto-play would only pick the same one again.)
+        showStreams(m, data.getStringExtra(PlayerActivity.X_EPISODE), resultCode != PlayerActivity.RESULT_OTHER_SOURCE);
+    }
+
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
@@ -926,13 +939,21 @@ public class HomeActivity extends Activity {
                 if (watched != null) returnToTitle(watched);
                 return;
             }
-            // Another source, or another episode: the old sources page gives way to the new one.
-            while (overlay instanceof StreamScreen) closeOverlay();
-            MediaItem m = watched != null && watched.id.equals(data.getStringExtra(PlayerActivity.X_ID)) ? watched
-                    : MediaItem.catalog(data.getStringExtra(PlayerActivity.X_ID), data.getStringExtra(PlayerActivity.X_TYPE),
-                    data.getStringExtra(PlayerActivity.X_TITLE), "");
-            // Asked for another source: show the list. (Auto-play would only pick the same one again.)
-            showStreams(m, data.getStringExtra(PlayerActivity.X_EPISODE), resultCode != PlayerActivity.RESULT_OTHER_SOURCE);
+            // Episodes playing one after another by themselves: now and then ask whether anyone's still there.
+            if (resultCode == PlayerActivity.RESULT_NEXT && data.getBooleanExtra(PlayerActivity.X_BY_ITSELF, false)) episodesInARow++;
+            else episodesInARow = 0;
+            int ask = prefs.stillWatchingAfter();
+            if (ask > 0 && episodesInARow >= ask) {
+                final int played = episodesInARow;
+                episodesInARow = 0;
+                final Intent next = data;
+                final MediaItem was = watched;
+                showNotice(getString(R.string.still_title), getString(R.string.still_body, played),
+                        new String[]{getString(R.string.still_yes), getString(R.string.still_no)},
+                        new Runnable[]{() -> afterPlayer(next, resultCode, was), () -> { if (was != null) returnToTitle(was); }});
+                return;
+            }
+            afterPlayer(data, resultCode, watched);
             return;
         }
         if (requestCode == REQUEST_VOICE) {
@@ -2695,6 +2716,7 @@ public class HomeActivity extends Activity {
         heroLogo.setVisibility(View.GONE);
         heroMeta.setText(meta(m));
         heroSummary.setText(m.summary);
+        bannerRatings(m);
 
         int screenW = metrics().widthPixels;
         // Portrait crops a 16:9 backdrop into a tall frame, so it needs ~1.75x screen width.
@@ -2778,6 +2800,27 @@ public class HomeActivity extends Activity {
             back.bringToFront();
             back.animate().alpha(1f).setDuration(Motion.CROSSFADE).setInterpolator(Motion.STANDARD).start();
             heroArtFront = back == layers[0] ? 0 : 1;
+        });
+    }
+
+    /** With an MDBList key and "on the banner" on, the banner's line gains the viewer's ratings once they arrive. */
+    private void bannerRatings(MediaItem m) {
+        if (prefs.mdbKey().isEmpty() || !prefs.mdbOnBanner() || m.id == null || !m.id.startsWith("tt")) return;
+        io.execute(() -> {
+            java.util.Map<String, String> r = MdbList.ratings(this, prefs, m);
+            if (r.isEmpty()) return;
+            StringBuilder sb = new StringBuilder();
+            for (String src : MdbList.shown(prefs)) {
+                String v = r.get(src);
+                if (v != null) sb.append("  ·  ").append(MdbList.shortLabel(src)).append(' ').append(v);
+            }
+            if (sb.length() == 0) return;
+            main.post(() -> {
+                if (heroMeta == null || currentHero() != m) return; // the banner moved on
+                String base = meta(m);
+                if (!m.rating.isEmpty()) base = base.replace("  ·  ★ " + m.rating, "");
+                heroMeta.setText(base + sb);
+            });
         });
     }
 
@@ -5079,6 +5122,51 @@ public class HomeActivity extends Activity {
                 })
                 .setNeutralButton(R.string.trakt_turn_off, (dlg, w) -> { prefs.setTmdbKey(""); if (done != null) done.run(); })
                 .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    /** Settings › Sources › MDBList key: checked against MDBList before it's kept. */
+    void editMdbKey(Runnable done) {
+        EditText key = new EditText(this);
+        key.setHint(R.string.mdb_key_hint);
+        key.setSingleLine(true);
+        key.setText(prefs.mdbKey());
+        keyboardOnSelect(key);
+        new Pad.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(R.string.mdb_title)
+                .setView(dialogForm(dialogText(getString(R.string.mdb_help)), key))
+                .setPositiveButton(R.string.save, (dlg, w) -> {
+                    final String typed = key.getText().toString().trim();
+                    if (typed.isEmpty()) { prefs.setMdbKey(""); if (done != null) done.run(); return; }
+                    toast(getString(R.string.tmdb_checking));
+                    io.execute(() -> {
+                        final boolean good = MdbList.works(typed);
+                        main.post(() -> {
+                            if (good) { prefs.setMdbKey(typed); toast(getString(R.string.mdb_saved)); }
+                            else toast(getString(R.string.mdb_rejected));
+                            if (done != null) done.run();
+                        });
+                    });
+                })
+                .setNeutralButton(R.string.trakt_turn_off, (dlg, w) -> { prefs.setMdbKey(""); if (done != null) done.run(); })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    /** The order ratings are shown in: a tap puts that rating first, so any order is a few taps. */
+    void orderRatings(Runnable done) {
+        java.util.List<String> order = prefs.mdbOrder();
+        String[] names = new String[order.size()];
+        for (int i = 0; i < names.length; i++) names[i] = (i + 1) + ".  " + MdbList.label(order.get(i));
+        new Pad.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(R.string.mdb_order_title)
+                .setItems(names, (dlg, which) -> {
+                    order.add(0, order.remove(which));
+                    prefs.setMdbOrder(order);
+                    if (done != null) done.run();
+                    orderRatings(done);
+                })
+                .setNegativeButton(R.string.close, null)
                 .show();
     }
 

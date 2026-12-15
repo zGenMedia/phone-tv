@@ -48,6 +48,8 @@ final class DetailsScreen implements Overlay {
     private LinearLayout extras, episodeRow;
     private TextView metaLine, summary, credits, saveButton, watchedButton;
     private List<Library.Person> knownCast; // the cast as Wikidata lists it; null until fetched
+    private ImageView artView;
+    private int artRequest;
     private TitleExtras more;               // ratings, More like this, series, comments; null until fetched
     private View castHeading;
     private LinearLayout castShelf;
@@ -119,6 +121,8 @@ final class DetailsScreen implements Overlay {
             TitleExtras found = TitleExtras.load(a, a.prefs, item);
             a.main.post(() -> {
                 more = found;
+                // TMDB's artwork, when that part is on, takes the place of the catalog's.
+                if (!found.tmdbBackdrop.isEmpty() && artView != null) a.images.load(artView, found.tmdbBackdrop, artRequest, false, null);
                 fillHeader();
                 // The extra rows go under the cast; the remote stays wherever it was.
                 if (details != null) addMore();
@@ -154,8 +158,10 @@ final class DetailsScreen implements Overlay {
         int artW = land ? (clear ? screenW : (int) (screenW * 0.78f)) : screenW;
         int artH = land ? screenH : Math.max(ui.dp(300), (int) (screenW * 0.86f));
         ImageView art = new Ui.TopCropImageView(a, land && !clear ? 1f : 0.5f);
+        artView = art;
         root.addView(art, new FrameLayout.LayoutParams(artW, artH, Gravity.TOP | Gravity.END));
         int request = land ? artW : screenW * 7 / 4; // portrait crops 16:9 into a tall frame
+        artRequest = request;
         String backdrop = item.backdrop(request);
         if (backdrop != null) a.images.load(art, backdrop, request, false, null);
         if (land && clear) {
@@ -333,7 +339,8 @@ final class DetailsScreen implements Overlay {
                         : a.getString(R.string.details_watch_episode, Library.episodeLabel(episode.season, episode.number), name);
                 addAction(row, label, first, true, () -> a.openWith(player, item, episode == null ? null : episode.id));
             }
-            addAction(row, a.getString(R.string.details_trailer), false, true, () -> a.openTrailer(item, details == null ? null : details.trailerId));
+            addAction(row, a.getString(R.string.details_trailer), false, true, () -> a.openTrailer(item, details != null && details.trailerId != null && !details.trailerId.isEmpty() ? details.trailerId
+                    : more != null && !more.tmdbTrailer.isEmpty() ? more.tmdbTrailer : null));
             if (item.id != null && item.id.startsWith("tt")) addAction(row, a.getString(R.string.share), false, true, () -> a.share(Share.link(item), item.title, item.backdrop(1280)));
         }
         if (hadFocus && primaryAction != null) primaryAction.requestFocus();
@@ -399,10 +406,18 @@ final class DetailsScreen implements Overlay {
         if (!item.year.isEmpty()) parts.add(item.year);
         String runtime = details == null ? "" : runtime(details.runtime);
         if (!runtime.isEmpty()) parts.add(runtime);
-        String rating = details != null && !details.rating.isEmpty() ? details.rating : item.rating;
-        if (!rating.isEmpty()) parts.add("IMDb " + rating);
-        if (more != null && !more.tmdbRating.isEmpty()) parts.add("TMDB " + more.tmdbRating);
-        if (more != null && !more.traktRating.isEmpty()) parts.add("Trakt " + more.traktRating);
+        if (more != null && !more.ratings.isEmpty()) {
+            // MDBList: the viewer's sources, in their order (Settings › Sources › MDBList).
+            for (String src : MdbList.shown(a.prefs)) {
+                String v = more.ratings.get(src);
+                if (v != null) parts.add(MdbList.shortLabel(src) + " " + v);
+            }
+        } else {
+            String rating = details != null && !details.rating.isEmpty() ? details.rating : item.rating;
+            if (!rating.isEmpty()) parts.add("IMDb " + rating);
+            if (more != null && !more.tmdbRating.isEmpty()) parts.add("TMDB " + more.tmdbRating);
+            if (more != null && !more.traktRating.isEmpty()) parts.add("Trakt " + more.traktRating);
+        }
         String genres = details != null && !details.genres.isEmpty()
                 ? TextUtils.join(", ", details.genres.subList(0, Math.min(3, details.genres.size()))) : item.genres;
         if (!genres.isEmpty()) parts.add(genres);
@@ -410,6 +425,7 @@ final class DetailsScreen implements Overlay {
         metaLine.setText(TextUtils.join("  ·  ", parts));
 
         String text = details != null && details.summary.length() > item.summary.length() ? details.summary : item.summary;
+        if (more != null && !more.tmdbSummary.isEmpty()) text = more.tmdbSummary; // in the language chosen for TMDB
         summary.setText(text);
         summary.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
 

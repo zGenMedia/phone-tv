@@ -107,7 +107,7 @@ final class PlayerCards {
         if (show && nextLabel == null) return a.getString(extras.aboutTried ? R.string.diag_end_no_next : R.string.diag_end_waiting);
         if (!show && extras.related.isEmpty() && extras.starTitles.isEmpty()) return a.getString(extras.relatedTried ? R.string.diag_end_nothing : R.string.diag_end_waiting);
         if (endDone) return a.getString(R.string.diag_end_done);
-        long at = extras.endCardAt(duration, show);
+        long at = extras.endCardAt(duration, show, prefs.endCardSeconds());
         return a.getString(R.string.diag_end_due, PlayerActivity.clock(at), PlayerActivity.clock(Math.max(0, at - position)));
     }
 
@@ -168,7 +168,7 @@ final class PlayerCards {
         if (skipping != null) armSkip(host.usingRemote() && !host.barShowing());
 
         // Only a real film or episode gets an ending card; a two-minute clip doesn't.
-        if (!endDone && prefs.endCard() && duration > 5 * 60_000 && position >= extras.endCardAt(duration, show) && position < duration) showEnd();
+        if (!endDone && prefs.endCard() && duration > 5 * 60_000 && position >= extras.endCardAt(duration, show, prefs.endCardSeconds()) && position < duration) showEnd();
     }
 
     /**

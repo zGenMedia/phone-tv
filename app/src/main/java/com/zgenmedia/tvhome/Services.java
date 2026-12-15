@@ -121,7 +121,7 @@ final class Services {
         try { numbers = numbers(m.id, here); } catch (IOException | JSONException | RuntimeException unknown) { /* names can still be searched for */ }
         List<Integer> carrying = null; // null: TMDB wasn't asked or didn't answer
         String key = prefs.tmdbKey();
-        if (!key.isEmpty()) {
+        if (!key.isEmpty() && prefs.tmdbUses(Prefs.TMDB_WHERE)) {
             try { carrying = carriedBy(key, m); } catch (IOException | JSONException | RuntimeException unknown) { /* fall back to Wikidata */ }
         }
         for (Map.Entry<Service, String> e : here.entrySet()) {

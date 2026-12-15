@@ -195,15 +195,13 @@ public final class PlayerActivity extends Activity {
         root.addView(videoBox, new FrameLayout.LayoutParams(-1, -1));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> fitVideo());
 
-        captions = new TextView(this);
-        captions.setTextColor(Color.WHITE);
+        captions = new Ui.OutlinedText(this);
         captions.setTextSize(prefs.subtitleSize());
         captions.setGravity(Gravity.CENTER);
-        captions.setShadowLayer(ui.dp(3), 0, ui.dp(1), Color.BLACK);
         captions.setPadding(ui.dp(40), 0, ui.dp(40), 0);
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        clp.bottomMargin = ui.dp(36);
         root.addView(captions, clp);
+        styleCaptions();
 
         addCover();
 
@@ -224,6 +222,16 @@ public final class PlayerActivity extends Activity {
         TextView name = nameView = ui.label(title, 22, Color.WHITE, Ui.BOLD);
         name.setMaxLines(1);
         name.setEllipsize(TextUtils.TruncateAt.END);
+        if (prefs.playerClock()) {
+            // The time of day, at the top of the controls, as on a TV box.
+            android.widget.TextClock clockView = new android.widget.TextClock(this);
+            clockView.setTextSize(15);
+            clockView.setTextColor(Ui.TEXT_DIM);
+            clockView.setTypeface(Ui.MEDIUM);
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+            cl.gravity = Gravity.END;
+            bar.addView(clockView, cl);
+        }
         bar.addView(name);
         if (!label.isEmpty() || !addon.isEmpty()) {
             TextView sub = sourceLine = ui.label(TextUtils.join("  ·  ", nonEmpty(label, addon)), 13, Ui.TEXT_DIM, null);
@@ -300,7 +308,7 @@ public final class PlayerActivity extends Activity {
 
         cards = new PlayerCards(this, ui, prefs, root, bar, new PlayerCards.Host() {
             @Override public void seekTo(long positionMs) { if (player != null) { player.seekTo(positionMs); updateTimes(); } }
-            @Override public void playNext() { leave(RESULT_NEXT); }
+            @Override public void playNext() { nextByItself = true; leave(RESULT_NEXT); }
             @Override public void openTitle(MediaItem chosen) { PlayerActivity.this.openTitle(chosen); }
             @Override public boolean barShowing() { return bar.getVisibility() == View.VISIBLE; }
             @Override public void holdBar() { keepBar(); }
@@ -851,16 +859,22 @@ public final class PlayerActivity extends Activity {
         filmData = severalConnections && plainFile() ? new ParallelSource.Factory(http, Uri.parse(url), prefs.bufferConnections()) : http;
         player = new ExoPlayer.Builder(this, decoders)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(filmData))
+                .setLoadControl(loadControl())
                 .build();
+        player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
+            @Override public void onAudioSessionIdChanged(androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime t, int session) { shapeSound(session); }
+        });
         // Tell Android this is a film: it takes audio focus and gets the movie sound profile.
         player.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true);
         player.setVolume(1f);
         attachVideo();
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                .setPreferredTextLanguage(prefs.subtitleLanguage())
-                .setPreferredAudioLanguage(prefs.audioLanguage())
-                .build());
+        androidx.media3.common.TrackSelectionParameters.Builder wanted = player.getTrackSelectionParameters().buildUpon()
+                .setPreferredTextLanguages(languages(prefs.subtitleLanguage(), prefs.subtitleLanguage2()))
+                .setPreferredAudioLanguages(languages(prefs.audioLanguage(), prefs.audioLanguage2()));
+        if (prefs.preferStereo()) wanted.setMaxAudioChannelCount(2);
+        player.setTrackSelectionParameters(wanted.build());
+        player.setSkipSilenceEnabled(prefs.skipSilence());
         // Started over for the same source: the sound and subtitles the viewer had picked stay picked.
         if (keptChoices != null) { player.setTrackSelectionParameters(keptChoices); keptChoices = null; }
         // A device often decodes more than it advertises (4K on a chip that claims 1080p).
@@ -882,8 +896,14 @@ public final class PlayerActivity extends Activity {
             }
             @Override public void onCues(CueGroup cues) {
                 StringBuilder text = new StringBuilder();
-                for (Cue c : cues.cues) if (c.text != null) { if (text.length() > 0) text.append('\n'); text.append(c.text); }
+                for (Cue c : cues.cues) if (c.text != null) {
+                    CharSequence line = prefs.subStripNotes() ? withoutNotes(c.text) : c.text;
+                    if (line.length() == 0) continue;
+                    if (text.length() > 0) text.append('\n');
+                    text.append(line);
+                }
                 captions.setText(text);
+                captions.setVisibility(text.length() == 0 ? View.INVISIBLE : (videoFrame == null ? View.VISIBLE : View.INVISIBLE));
             }
             @Override public void onPositionDiscontinuity(Player.PositionInfo from, Player.PositionInfo to, int reason) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) quietSince = android.os.SystemClock.uptimeMillis();
@@ -908,11 +928,12 @@ public final class PlayerActivity extends Activity {
                     markFinished();
                     boolean bedtime = sleepAfterThis;
                     if (bedtime) clearSleep();
-                    if (nextEpisode != null && !bedtime) leave(RESULT_NEXT); else finish();
+                    if (nextEpisode != null && !bedtime) { nextByItself = true; leave(RESULT_NEXT); } else finish();
                 }
             }
             @Override public void onIsPlayingChanged(boolean playing) {
                 playButton.setText(playing ? "❚❚" : "▶");
+                pauseCard(!playing && player != null && !player.getPlayWhenReady() && player.getPlaybackState() == Player.STATE_READY);
                 if (playing) {
                     Lights.of(PlayerActivity.this).playing(lightsArt);
                     HomeAssistant.of(PlayerActivity.this).playing(nowPlaying());
@@ -1301,7 +1322,7 @@ public final class PlayerActivity extends Activity {
             markFinished();
             boolean bedtime = sleepAfterThis;
             if (bedtime) clearSleep();
-            if (nextEpisode != null && !bedtime) leave(RESULT_NEXT); else finish();
+            if (nextEpisode != null && !bedtime) { nextByItself = true; leave(RESULT_NEXT); } else finish();
         } else if (result == EnginePlayer.RESULT_FAILED) {
             if (nextSource()) return;
             giveUp(beforeEngine);
@@ -1921,13 +1942,134 @@ public final class PlayerActivity extends Activity {
                 .show();
     }
 
+    // ------------------------------------------------------------ the viewer's player choices
+
+    private static String[] languages(String first, String second) {
+        if (second == null || second.isEmpty() || second.equals(first)) return new String[]{first};
+        return new String[]{first, second};
+    }
+
+    /** Subtitles as the viewer set them: colour, weight, backing, edge and height. */
+    private void styleCaptions() {
+        Ui.OutlinedText c = (Ui.OutlinedText) captions;
+        c.setTextColor(Prefs.SUB_COLOURS[Math.max(0, Math.min(Prefs.SUB_COLOURS.length - 1, prefs.subColour()))]);
+        c.setTypeface(prefs.subBold() ? Ui.BOLD : Ui.MEDIUM);
+        int edge = prefs.subEdge();
+        c.outline(edge == Prefs.SUB_EDGE_OUTLINE ? Math.max(2, ui.dp(2.5f)) : 0);
+        if (edge == Prefs.SUB_EDGE_SHADOW) c.setShadowLayer(ui.dp(3), 0, ui.dp(1), Color.BLACK); else c.setShadowLayer(0, 0, 0, 0);
+        int back = prefs.subBacking();
+        if (back == Prefs.SUB_BACK_NONE) c.setBackground(null);
+        else c.setBackground(ui.round(back == Prefs.SUB_BACK_SOLID ? 0xFF000000 : 0x99000000, 6));
+        // A backing hugs the words, not the whole width.
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) c.getLayoutParams();
+        lp.width = back == Prefs.SUB_BACK_NONE ? -1 : -2;
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        lp.bottomMargin = ui.dp(Prefs.SUB_HEIGHTS_DP[Math.max(0, Math.min(Prefs.SUB_HEIGHTS_DP.length - 1, prefs.subHeight()))]);
+        c.setPadding(ui.dp(back == Prefs.SUB_BACK_NONE ? 40 : 10), ui.dp(back == Prefs.SUB_BACK_NONE ? 0 : 3),
+                ui.dp(back == Prefs.SUB_BACK_NONE ? 40 : 10), ui.dp(back == Prefs.SUB_BACK_NONE ? 0 : 3));
+        c.setLayoutParams(lp);
+    }
+
+    private static final java.util.regex.Pattern NOTES = java.util.regex.Pattern.compile(
+            "\\[[^\\]]*\\]|\\([^)]*\\)|[♪♫]+|^\\s*-?\\s*[A-Z][A-Z .'-]{1,24}:\\s*", java.util.regex.Pattern.MULTILINE);
+
+    /** A line without the notes for the hard of hearing; blank lines left by them are dropped. */
+    static String withoutNotes(CharSequence line) {
+        String t = NOTES.matcher(line.toString()).replaceAll("");
+        StringBuilder out = new StringBuilder();
+        for (String part : t.split("\n")) {
+            String p = part.trim();
+            if (p.isEmpty() || p.equals("-")) continue;
+            if (out.length() > 0) out.append('\n');
+            out.append(p);
+        }
+        return out.toString();
+    }
+
+    /** How far ahead a film is loaded. More helps an uneven connection, at the cost of memory. */
+    private androidx.media3.exoplayer.LoadControl loadControl() {
+        int size = prefs.bufferSize();
+        if (size <= 0) return new androidx.media3.exoplayer.DefaultLoadControl();
+        int min = size == 1 ? 60_000 : 90_000, max = size == 1 ? 120_000 : 240_000;
+        return new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(min, max, 2_500, 5_000)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build();
+    }
+
+    private android.media.audiofx.LoudnessEnhancer louder;
+    private android.media.audiofx.DynamicsProcessing evener;
+
+    /** Volume boost and night mode, on the player's own sound. A device without the effect just plays normally. */
+    private void shapeSound(int session) {
+        releaseSound();
+        if (session == C.AUDIO_SESSION_ID_UNSET) return;
+        int boost = Prefs.BOOSTS_DB[Math.max(0, Math.min(Prefs.BOOSTS_DB.length - 1, prefs.soundBoost()))];
+        try {
+            if (boost > 0) {
+                louder = new android.media.audiofx.LoudnessEnhancer(session);
+                louder.setTargetGain(boost * 100); // millibels
+                louder.setEnabled(true);
+            }
+        } catch (RuntimeException unsupported) { louder = null; }
+        if (prefs.nightMode() && android.os.Build.VERSION.SDK_INT >= 28) {
+            try {
+                // Night: loud parts pressed down, quiet speech brought up, so nothing has to be turned up and down.
+                android.media.audiofx.DynamicsProcessing.Config cfg = new android.media.audiofx.DynamicsProcessing.Config.Builder(
+                        android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, false, 0, true, 1, false, 0, true).build();
+                android.media.audiofx.DynamicsProcessing.MbcBand band = new android.media.audiofx.DynamicsProcessing.MbcBand(
+                        true, 20_000f, 3f, 80f, 4f, -32f, 6f, -90f, 1f, 0f, 10f);
+                cfg.setMbcBandAllChannelsTo(0, band);
+                cfg.setLimiterAllChannelsTo(new android.media.audiofx.DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -3f, 0f));
+                evener = new android.media.audiofx.DynamicsProcessing(0, session, cfg);
+                evener.setEnabled(true);
+            } catch (RuntimeException unsupported) { evener = null; }
+        }
+    }
+
+    private void releaseSound() {
+        if (louder != null) { try { louder.release(); } catch (RuntimeException ignored) { } louder = null; }
+        if (evener != null) { try { evener.release(); } catch (RuntimeException ignored) { } evener = null; }
+    }
+
+    private View pauseInfo;
+
+    /** Paused: the title, the episode and where it is, over the picture, until it plays again. */
+    private void pauseCard(boolean show) {
+        if (!prefs.pauseDetails() || liveKey != null) show = false;
+        if (show && pauseInfo == null) {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(ui.dp(48), ui.dp(48), ui.dp(48), ui.dp(48));
+            box.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xCC000000, 0x00000000}));
+            TextView paused = ui.label(getString(R.string.player_paused), 14, Ui.TEXT_DIM, Ui.MEDIUM);
+            box.addView(paused);
+            TextView name = ui.label(title, 30, Color.WHITE, Ui.BOLD);
+            name.setMaxLines(2);
+            box.addView(name);
+            if (!label.isEmpty()) box.addView(ui.label(label, 16, Ui.TEXT_DIM, null));
+            pauseInfo = box;
+            root.addView(box, root.indexOfChild(bar), new FrameLayout.LayoutParams((int) (root.getWidth() * 0.6f), -1, Gravity.START));
+            box.setAlpha(0f);
+            box.animate().alpha(1f).setStartDelay(1_500).setDuration(Motion.MEDIUM).start();
+        } else if (!show && pauseInfo != null) {
+            root.removeView(pauseInfo);
+            pauseInfo = null;
+        }
+    }
+
+    /** The next episode is starting because this one ended (not because the viewer asked): counts toward "Still watching?". */
+    private boolean nextByItself;
+    static final String X_BY_ITSELF = "byItself";
+
     private void leave(int result) {
         saveProgress();
         Intent data = new Intent().putExtra(X_ID, knownId != null ? knownId : id).putExtra(X_TYPE, type).putExtra(X_TITLE, title)
                 .putExtra(X_EPISODE, result == RESULT_NEXT ? nextEpisode : episodeId)
                 .putExtra(X_PLEX_NEXT, result == RESULT_NEXT ? plexNextKey : null)
                 .putExtra(X_LABEL, result == RESULT_NEXT ? nextLabel : label)
-                .putExtra(X_ADDON, addon);
+                .putExtra(X_ADDON, addon)
+                .putExtra(X_BY_ITSELF, result == RESULT_NEXT && nextByItself);
         setResult(result, data);
         finish();
     }
@@ -1964,6 +2106,7 @@ public final class PlayerActivity extends Activity {
     protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
         if (player != null) { player.release(); player = null; }
+        releaseSound();
         Lights.of(this).stopped();
         HomeAssistant.of(this).stopped(nowPlaying());
         if (cards != null) cards.release();

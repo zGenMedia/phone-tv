@@ -3,6 +3,28 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.44.0 — 2026-12-15
+
+### Added
+- **MDBList ratings** (Settings › Sources): with a free mdblist.com key, title
+  pages show IMDb, TMDB, Trakt, Letterboxd, Rotten Tomatoes, audience score,
+  Metacritic and MyAnimeList ratings. Each can be turned on or off, put in your
+  own order, and shown on the For you banner too.
+- **What TMDB adds** (Settings › Sources, with a TMDB key): TMDB rating, More
+  like this, where to watch, summaries in a chosen language, TMDB artwork,
+  trailers when the catalog has none, and film series from TMDB collections,
+  each on its own switch, plus the language TMDB answers in.
+- **Subtitles**: second language, colour, see-through or black box behind the
+  words, shadow or outline, height, bold, and leaving out sound notes
+  ([door slams], music notes, speaker names).
+- **Sound**: second audio language, volume boost, night mode (evens out loud and
+  quiet scenes), prefer stereo, skip silence.
+- **Player screen**: a clock with the controls, and the title shown over a
+  paused film.
+- **Next episode**: when the card shows (at the credits or a set time before
+  the end), and "Still watching?" after a number of episodes in a row.
+- **Loading**: load ahead standard, more (2 min) or most (4 min).
+
 ## 0.43.0 — 2026-12-15
 
 ### Added
