@@ -648,6 +648,12 @@ final class SettingsScreen implements Overlay {
                 prefs.subEdge(), i -> { prefs.setSubEdge(i); apply(PANE); });
         choice(subs, "subHeight", R.string.set_sub_height, 0, names(R.string.sub_height_low, R.string.sub_height_normal, R.string.sub_height_raised, R.string.sub_height_high),
                 prefs.subHeight(), i -> { prefs.setSubHeight(i); apply(PANE); });
+        toggle(subs, "subTop", R.string.set_sub_top, R.string.set_sub_top_hint, prefs.subTop(),
+                () -> { prefs.setSubTop(!prefs.subTop()); apply(PANE); });
+        choice(subs, "subFont", R.string.set_sub_font, 0, names(R.string.sub_font_standard, R.string.sub_font_serif,
+                R.string.sub_font_fixed, R.string.sub_font_narrow, R.string.sub_font_casual), prefs.subFont(), i -> { prefs.setSubFont(i); apply(PANE); });
+        choice(subs, "subPick", R.string.set_sub_pick, R.string.set_sub_pick_hint, names(R.string.sub_pick_film, R.string.sub_pick_mine,
+                R.string.sub_pick_forced), prefs.subPick(), i -> { prefs.setSubPick(i); apply(PANE); });
         toggle(subs, "subBold", R.string.set_sub_bold, 0, prefs.subBold(), () -> { prefs.setSubBold(!prefs.subBold()); apply(PANE); });
         toggle(subs, "subStripNotes", R.string.set_sub_notes, R.string.set_sub_notes_hint, prefs.subStripNotes(),
                 () -> { prefs.setSubStripNotes(!prefs.subStripNotes()); apply(PANE); });

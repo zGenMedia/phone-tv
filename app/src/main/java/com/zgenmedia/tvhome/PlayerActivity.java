@@ -294,6 +294,7 @@ public final class PlayerActivity extends Activity {
         pictureButton = option(buttons, R.string.player_picture, this::pickPicture);
         speedButton = option(buttons, R.string.player_speed, this::pickSpeed);
         timingButton = option(buttons, R.string.player_sub_timing, this::pickSubtitleTiming);
+        soundDelayButton = option(buttons, R.string.player_sound_delay, this::pickSoundDelay);
         sleepButton = option(buttons, R.string.player_sleep, this::pickSleep);
 
         gap(buttons);
@@ -497,7 +498,7 @@ public final class PlayerActivity extends Activity {
         finish();
     }
 
-    private TextView audioButton, subtitleButton, pictureButton, speedButton, timingButton, sleepButton, scenesButton;
+    private TextView audioButton, subtitleButton, pictureButton, speedButton, timingButton, sleepButton, scenesButton, soundDelayButton;
 
     /** A little air and a hairline between groups of buttons. */
     private void gap(LinearLayout row) {
@@ -536,6 +537,7 @@ public final class PlayerActivity extends Activity {
         setOption(audioButton, chosenTrack(C.TRACK_TYPE_AUDIO));
         setOption(subtitleButton, chosenTrack(C.TRACK_TYPE_TEXT));
         setOption(timingButton, timingName(subtitleShift()));
+        if (soundDelayButton != null) setOption(soundDelayButton, delayName(prefs.soundDelay(soundRoute())));
         if (scenesButton != null) {
             int saved = sceneTitle() == null ? 0 : Scenes.of(this).forPlaying(sceneTitle(), sceneEpisode()).size();
             setOption(scenesButton, String.valueOf(saved));
@@ -716,6 +718,57 @@ public final class PlayerActivity extends Activity {
         startPlayer(at);
     }
 
+    /** Where the sound is going now, so a delay set for headphones doesn't follow onto the TV. */
+    String soundRoute() {
+        if (android.os.Build.VERSION.SDK_INT < 23) return "device";
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+        if (am == null) return "device";
+        String best = "device";
+        int rank = 0;
+        for (android.media.AudioDeviceInfo d : am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)) {
+            int t = d.getType(), r = 0;
+            String name = null;
+            if (t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO) { r = 5; name = "bluetooth"; }
+            else if (android.os.Build.VERSION.SDK_INT >= 31 && (t == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET || t == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER)) { r = 5; name = "bluetooth"; }
+            else if (t == android.media.AudioDeviceInfo.TYPE_USB_DEVICE || t == android.media.AudioDeviceInfo.TYPE_USB_HEADSET) { r = 4; name = "usb"; }
+            else if (t == android.media.AudioDeviceInfo.TYPE_HDMI || t == android.media.AudioDeviceInfo.TYPE_HDMI_ARC
+                    || (android.os.Build.VERSION.SDK_INT >= 31 && t == android.media.AudioDeviceInfo.TYPE_HDMI_EARC)) { r = 3; name = "hdmi"; }
+            else if (t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET) { r = 2; name = "wired"; }
+            if (r > rank) { rank = r; best = name; }
+        }
+        return best;
+    }
+
+    private String delayName(int ms) {
+        if (ms == 0) return getString(R.string.player_sound_in_sync);
+        return getString(ms > 0 ? R.string.player_sound_late : R.string.player_sound_early, Math.abs(ms));
+    }
+
+    private void pickSoundDelay() {
+        final String route = soundRoute();
+        int[] all = Prefs.SOUND_DELAYS_MS;
+        String[] names = new String[all.length];
+        int chosen = 0;
+        for (int i = 0; i < all.length; i++) { names[i] = delayName(all[i]); if (all[i] == prefs.soundDelay(route)) chosen = i; }
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(getString(R.string.player_sound_delay_for, routeName(route)))
+                .setSingleChoiceItems(names, chosen, (d, which) -> {
+                    prefs.setSoundDelay(route, all[which]);
+                    if (decoders != null) decoders.soundDelayUs = all[which] * 1000L;
+                    refreshOptions();
+                    d.dismiss();
+                }).show();
+    }
+
+    private String routeName(String route) {
+        switch (route) {
+            case "bluetooth": return getString(R.string.route_bluetooth);
+            case "usb": return getString(R.string.route_usb);
+            case "hdmi": return getString(R.string.route_hdmi);
+            case "wired": return getString(R.string.route_wired);
+            default: return getString(R.string.route_device);
+        }
+    }
+
     private String timingName(long ms) {
         if (ms == 0) return getString(R.string.player_sub_timing_none);
         String seconds = new java.text.DecimalFormat("0.##").format(Math.abs(ms) / 1000.0);
@@ -855,6 +908,7 @@ public final class PlayerActivity extends Activity {
         // Picture: the same order. Formats the device has no chip for are decoded in software.
         decoders = new PlayerDecoders(this, subtitleShift() != 0);
         decoders.shiftSubtitles(subtitleShift());
+        decoders.soundDelayUs = prefs.soundDelay(soundRoute()) * 1000L;
         decoders.plainSound = plainSound;
         filmData = severalConnections && plainFile() ? new ParallelSource.Factory(http, Uri.parse(url), prefs.bufferConnections()) : http;
         player = new ExoPlayer.Builder(this, decoders)
@@ -870,9 +924,11 @@ public final class PlayerActivity extends Activity {
         player.setVolume(1f);
         attachVideo();
         androidx.media3.common.TrackSelectionParameters.Builder wanted = player.getTrackSelectionParameters().buildUpon()
-                .setPreferredTextLanguages(languages(prefs.subtitleLanguage(), prefs.subtitleLanguage2()))
+                .setPreferredTextLanguages(prefs.subPick() == 2 ? new String[0] : languages(prefs.subtitleLanguage(), prefs.subtitleLanguage2()))
                 .setPreferredAudioLanguages(languages(prefs.audioLanguage(), prefs.audioLanguage2()));
         if (prefs.preferStereo()) wanted.setMaxAudioChannelCount(2);
+        // A track the film marks "default" turns on whatever its language unless the viewer said otherwise.
+        if (prefs.subPick() != 0) wanted.setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT).setSelectUndeterminedTextLanguage(false);
         player.setTrackSelectionParameters(wanted.build());
         player.setSkipSilenceEnabled(prefs.skipSilence());
         // Started over for the same source: the sound and subtitles the viewer had picked stay picked.
@@ -1961,7 +2017,7 @@ public final class PlayerActivity extends Activity {
     private void styleCaptions() {
         Ui.OutlinedText c = (Ui.OutlinedText) captions;
         c.setTextColor(Prefs.SUB_COLOURS[Math.max(0, Math.min(Prefs.SUB_COLOURS.length - 1, prefs.subColour()))]);
-        c.setTypeface(prefs.subBold() ? Ui.BOLD : Ui.MEDIUM);
+        c.setTypeface(subTypeface(prefs.subFont(), prefs.subBold()));
         int edge = prefs.subEdge();
         c.outline(edge == Prefs.SUB_EDGE_OUTLINE ? Math.max(2, ui.dp(2.5f)) : 0);
         if (edge == Prefs.SUB_EDGE_SHADOW) c.setShadowLayer(ui.dp(3), 0, ui.dp(1), Color.BLACK); else c.setShadowLayer(0, 0, 0, 0);
@@ -1971,11 +2027,25 @@ public final class PlayerActivity extends Activity {
         // A backing hugs the words, not the whole width.
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) c.getLayoutParams();
         lp.width = back == Prefs.SUB_BACK_NONE ? -1 : -2;
-        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        lp.bottomMargin = ui.dp(Prefs.SUB_HEIGHTS_DP[Math.max(0, Math.min(Prefs.SUB_HEIGHTS_DP.length - 1, prefs.subHeight()))]);
+        int lift = ui.dp(Prefs.SUB_HEIGHTS_DP[Math.max(0, Math.min(Prefs.SUB_HEIGHTS_DP.length - 1, prefs.subHeight()))]);
+        lp.gravity = (prefs.subTop() ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
+        lp.bottomMargin = prefs.subTop() ? 0 : lift;
+        lp.topMargin = prefs.subTop() ? lift : 0;
         c.setPadding(ui.dp(back == Prefs.SUB_BACK_NONE ? 40 : 10), ui.dp(back == Prefs.SUB_BACK_NONE ? 0 : 3),
                 ui.dp(back == Prefs.SUB_BACK_NONE ? 40 : 10), ui.dp(back == Prefs.SUB_BACK_NONE ? 0 : 3));
         c.setLayoutParams(lp);
+    }
+
+    static android.graphics.Typeface subTypeface(int font, boolean bold) {
+        String family;
+        switch (font) {
+            case 1: family = "serif"; break;
+            case 2: family = "monospace"; break;
+            case 3: family = "sans-serif-condensed"; break;
+            case 4: family = "casual"; break;
+            default: return bold ? Ui.BOLD : Ui.MEDIUM;
+        }
+        return android.graphics.Typeface.create(family, bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
     }
 
     private static final java.util.regex.Pattern NOTES = java.util.regex.Pattern.compile(
