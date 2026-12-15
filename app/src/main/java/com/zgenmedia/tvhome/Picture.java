@@ -3,7 +3,7 @@ package com.zgenmedia.tvhome;
 /**
  * How the picture is fitted to the screen.
  *
- * Nine of these are plain sizing: the ones Nuvio offers (fit, crop, stretch, two zooms,
+ * Nine of these are plain sizing: the usual ones (fit, crop, stretch, two zooms,
  * fit to height, fit to width) and the two every TV remote has, 16:9 and 4:3, which draw
  * the picture in that shape whatever shape it came in. The tenth is the one Windows Media
  * Center called "Zoom 4" and TV makers call Panorama, Wide Zoom or Just: for an old 4:3

@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The page for one actor, laid out the way Nuvio lays out its own: portrait on
+ * The page for one actor, laid out like this: portrait on
  * the left with the name, a line about when and where they were born and a
  * short biography beside it, then "Filmography" as one shelf of posters.
  *

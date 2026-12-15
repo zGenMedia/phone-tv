@@ -35,7 +35,7 @@
     <string name="status_error_title">Couldn\'t load movies &amp; shows</string>
     <string name="status_error_body">Check your connection, then tap Retry.\nDetails: %1$s</string>
     <string name="retry">Retry</string>
-    <string name="offline_cached">Offline — showing saved titles</string>
+    <string name="offline_cached">Offline, showing saved titles</string>
     <string name="refreshing">Refreshing…</string>
 
     <!-- Apps -->
@@ -66,7 +66,7 @@
     <string name="toast_fav_added">%1$s added to Favorites</string>
     <string name="toast_fav_removed">%1$s removed from Favorites</string>
     <string name="open_failed">Couldn\'t open %1$s</string>
-    <string name="opening_search">Opening %1$s — search for \"%2$s\"</string>
+    <string name="opening_search">Opening %1$s: search for \"%2$s\"</string>
 
     <!-- Details -->
     <string name="details_trailer">Trailer</string>
@@ -925,7 +925,7 @@
     <string name="set_addons_hint">Stremio add-ons for sources, subtitles and extra rows.</string>
     <string name="set_group_add_addons">Add</string>
     <string name="set_addon_add">Add add-ons by link</string>
-    <string name="set_addon_add_hint">Paste one link, or a whole list (from Nuvio, for example).</string>
+    <string name="set_addon_add_hint">Paste one link, or a whole list (from another app, for example).</string>
     <string name="set_addon_stremio">Import from Stremio</string>
     <string name="set_addon_stremio_hint">Sign in with a code and copy every add-on on your Stremio account.</string>
     <string name="set_addon_note">Phone TV comes with no add-ons. What an add-on offers is up to the add-on and you.</string>

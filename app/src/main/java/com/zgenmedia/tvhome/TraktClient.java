@@ -22,8 +22,7 @@ import java.util.regex.Pattern;
  * their own home screen (e.g. Black cinema, Bollywood, anime, festival picks).
  *
  * Also the user's Trakt account, when they sign in: their watch history and
- * watchlist for the Library. Sign-in is Trakt's device flow, the same one
- * Nuvio uses: the TV shows a short code, the user enters it at
+ * watchlist for the Library. Sign-in is Trakt's device flow, the TV shows a short code, the user enters it at
  * trakt.tv/activate on any phone or computer, and the app is let in. Phone TV
  * is registered with Trakt as a public (PKCE) app, so its Client ID below is
  * meant to be public and there is no secret to protect. Users who prefer can
@@ -211,7 +210,7 @@ final class TraktClient {
     boolean hasHistory() { return signedIn() || !prefs.traktUser().isEmpty(); }
 
     /**
-     * The latest plays on the user's Trakt profile, which other apps (Stremio, Nuvio, Plex
+     * The latest plays on the user's Trakt profile, which other apps (Stremio, Plex
      * scrobblers) write to. The profile must be public: Phone TV holds no Trakt login.
      */
     List<Library.Watch> history() throws IOException, JSONException {
@@ -220,7 +219,7 @@ final class TraktClient {
     }
 
     /**
-     * Things paused part-way in any app that reports to Trakt (Stremio, Nuvio, Kodi…), newest
+     * Things paused part-way in any app that reports to Trakt (Stremio, Kodi…), newest
      * first, with how far along they are. Reading only: Phone TV doesn't write progress back.
      */
     List<MediaItem> paused() throws IOException, JSONException {

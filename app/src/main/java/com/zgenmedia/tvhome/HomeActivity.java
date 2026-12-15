@@ -79,7 +79,7 @@ import java.util.concurrent.Executors;
  * few dozen cards) and artwork is lazy-loaded, so we skip RecyclerView and the
  * androidx dependency chain it brings; the APK stays around 150 KB.
  *
- * Copyright (c) 2026 zGenMedia — https://zgenmedia.com
+ * Copyright (c) 2026 zGenMedia, https://zgenmedia.com
  */
 public class HomeActivity extends Activity {
 
@@ -2902,7 +2902,7 @@ public class HomeActivity extends Activity {
     private boolean discoverEnd;
 
     /**
-     * Search and browse, Nuvio-style: a search box for titles and actors on top; under it,
+     * Search and browse: a search box for titles and actors on top; under it,
      * chips to pick movies or shows, how to sort, and a genre, year or streaming service,
      * and a grid of what matches that keeps going as far as the catalog does.
      */
@@ -5237,7 +5237,7 @@ public class HomeActivity extends Activity {
     }
 
     /**
-     * Trakt sign-in, Nuvio's way: a short code to enter at trakt.tv/activate on any phone or
+     * Trakt sign-in: a short code to enter at trakt.tv/activate on any phone or
      * computer. The app checks back by itself and closes the box once the user says yes.
      * Pressing Back keeps the code alive until it expires; opening this again shows the same one.
      */
@@ -5676,7 +5676,7 @@ public class HomeActivity extends Activity {
                 opened = startSafely(new Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(SearchManager.QUERY, m.title));
                 break;
             case Prefs.PLAY_NUVIO:
-                // Nuvio's links only reach a title's page. For one episode, Nuvio TV takes the same
+                // That app's links only reach a title's page. For one episode its TV edition takes the same
                 // extras its own Continue watching row uses, which open that episode's sources.
                 opened = (episodeId != null && "com.nuvio.tv".equals(pkg) && openNuvioEpisode(pkg, m, episodeId))
                         || openUrl("nuvio://meta?type=" + type + "&id=" + Uri.encode(m.id), pkg);
@@ -5702,7 +5702,7 @@ public class HomeActivity extends Activity {
         try {
             season = Integer.parseInt(parts[parts.length - 2]);
             episode = Integer.parseInt(parts[parts.length - 1]);
-        } catch (NumberFormatException | ArrayIndexOutOfBoundsException ignored) { /* Nuvio reads them from the id too */ }
+        } catch (NumberFormatException | ArrayIndexOutOfBoundsException ignored) { /* the app reads them from the id too */ }
         start.putExtra("contentId", m.id).putExtra("contentType", "series").putExtra("launchMode", "stream")
                 .putExtra("videoId", episodeId).putExtra("name", m.title)
                 .putExtra("season", season).putExtra("episode", episode);
@@ -6021,7 +6021,7 @@ public class HomeActivity extends Activity {
 
     // ===================================================================== add-ons
 
-    /** One link, or many at once (one per line, or separated by spaces): handy for a list copied from Nuvio. */
+    /** One link, or many at once (one per line, or separated by spaces): handy for a list copied from another app. */
     void askAddonLinks() {
         EditText box = new EditText(this);
         box.setHint(R.string.addon_link_hint);
