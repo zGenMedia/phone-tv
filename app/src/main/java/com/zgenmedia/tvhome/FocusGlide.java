@@ -26,7 +26,7 @@ import android.view.ViewTreeObserver;
  * costs nothing.
  */
 final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocusChangeListener, ViewTreeObserver.OnPreDrawListener,
-        ViewTreeObserver.OnScrollChangedListener {
+        ViewTreeObserver.OnScrollChangedListener, ViewTreeObserver.OnWindowFocusChangeListener {
     private static final long TRAVEL_MS = 200, FADE_MS = 120;
     /** A scroll settling slowly can sit on one pixel for many frames before its last few; this outlasts that. */
     private static final int STILL_FRAMES = 90;
@@ -53,6 +53,12 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
         host.getViewTreeObserver().addOnGlobalFocusChangeListener(this);
         host.getViewTreeObserver().addOnPreDrawListener(this);
         host.getViewTreeObserver().addOnScrollChangedListener(this);
+        host.getViewTreeObserver().addOnWindowFocusChangeListener(this);
+    }
+
+    /** A notice opened over the page (or closed): the outline steps aside for it, and comes back after. */
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        if (enabled) { still = 0; nextFrame(); }
     }
 
     /** Off: cards draw their own outline, as they did before. */
@@ -109,10 +115,23 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
      */
     private boolean place() {
         long t = SystemClock.uptimeMillis();
-        if (aim != null && (!aim.isAttachedToWindow() || !aim.isFocused())) {
+        if (aim != null && (!aim.isAttachedToWindow() || !aim.isFocused() || host.isInTouchMode() || !host.hasWindowFocus() || covered(aim))) {
             aim = null;
             fadedAt = t;
             fadeFrom = opacity;
+        }
+        if (aim == null && !host.isInTouchMode() && host.hasWindowFocus()) {
+            // Back from a page that covered it (or from touch): the card still has focus, so no
+            // focus change will say so. The outline comes back in place.
+            View f = host.findFocus();
+            Object r = f == null ? null : f.getTag(R.id.ring_radius);
+            if (r instanceof Float && !covered(f)) {
+                aim = f;
+                radius = (Float) r;
+                movedAt = t - TRAVEL_MS;
+                fadedAt = t;
+                fadeFrom = opacity;
+            }
         }
         float fade = Math.min(1f, (t - fadedAt) / (float) FADE_MS);
         float before = opacity;
@@ -134,6 +153,23 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
         }
         if (changed) invalidateSelf();
         return busy;
+    }
+
+    /**
+     * Whether a page opened over the card (Settings, a title's details). The card keeps its focus
+     * underneath, but the outline belongs to the page on top; left showing, it floated over
+     * Settings. A finger on the screen hides it too: it's for the remote.
+     */
+    private boolean covered(View card) {
+        View branch = card;
+        while (branch.getParent() instanceof View && branch.getParent() != host) branch = (View) branch.getParent();
+        if (branch.getParent() != host) return false;
+        for (int i = host.indexOfChild(branch) + 1; i < host.getChildCount(); i++) {
+            View above = host.getChildAt(i);
+            if (above.getVisibility() == View.VISIBLE && above.getWidth() >= host.getWidth() / 2 && above.getHeight() >= host.getHeight() / 2
+                    && above.getTag(R.id.page_cover) != null) return true;
+        }
+        return false;
     }
 
     /**

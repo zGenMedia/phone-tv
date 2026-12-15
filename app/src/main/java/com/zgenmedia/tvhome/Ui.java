@@ -329,7 +329,7 @@ final class Ui {
     }
 
     /** An ImageView that places its picture by a rule the stock scale types don't offer. */
-    abstract static class PlacedImageView extends android.widget.ImageView {
+    abstract static class PlacedImageView extends Art {
         PlacedImageView(Context c) { super(c); setScaleType(ScaleType.MATRIX); }
 
         @Override protected boolean setFrame(int l, int t, int r, int b) {

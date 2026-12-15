@@ -49,7 +49,7 @@ final class SettingsScreen implements Overlay {
     private final Ui ui;
     private final Prefs prefs;
     private final FrameLayout root;
-    private final Map<String, View> controls = new HashMap<>();
+    private final Map<String, View> controls = new java.util.LinkedHashMap<>(); // in the order they're on the page
     private final List<View> tabs = new ArrayList<>();
 
     private int section;
@@ -275,6 +275,11 @@ final class SettingsScreen implements Overlay {
         final int back = keepAt;
         keepAt = -1;
         paneScroll.post(() -> paneScroll.scrollTo(0, back));
+        // Where each control sat, so if the one just used goes away (an add-on removed), the remote
+        // stays in that list, on its neighbour, instead of jumping back to the section's tab.
+        List<String> wasOrder = new ArrayList<>(controls.keySet());
+        Map<String, Integer> wasGroup = new HashMap<>();
+        for (Map.Entry<String, View> c : controls.entrySet()) wasGroup.put(c.getKey(), groupOf(c.getValue()));
         pane.removeAllViews();
         controls.clear();
 
@@ -296,8 +301,36 @@ final class SettingsScreen implements Overlay {
         if (!a.usingRemote() || inTabs) return;
         // Views were swapped under the remote: put it back where it was, or on the section.
         View target = lastUsed == null ? null : controls.get(lastUsed);
+        if (target == null && lastUsed != null) target = neighbour(wasOrder, wasGroup);
         if (target == null && !tabs.isEmpty()) target = tabs.get(section);
         if (target != null) target.requestFocus();
+    }
+
+    /** Which card on the page a control sits in (counted from the top), or -1. */
+    private int groupOf(View v) {
+        View at = v;
+        while (at != null && at.getParent() != pane) at = at.getParent() instanceof View ? (View) at.getParent() : null;
+        return at == null ? -1 : pane.indexOfChild(at);
+    }
+
+    /**
+     * The control that took the place of one that's gone: the next one that was in the same card,
+     * else the one before it, so a list can be worked through to its end. Only when the card is
+     * empty does it fall back to the section.
+     */
+    private View neighbour(List<String> wasOrder, Map<String, Integer> wasGroup) {
+        int at = wasOrder.indexOf(lastUsed);
+        Integer group = wasGroup.get(lastUsed);
+        if (at < 0 || group == null) return null;
+        for (int step : new int[]{1, -1}) {
+            for (int i = at + step; i >= 0 && i < wasOrder.size(); i += step) {
+                String k = wasOrder.get(i);
+                if (!group.equals(wasGroup.get(k))) break;
+                View v = controls.get(k);
+                if (v != null && v.isFocusable()) { lastUsed = k; return v; }
+            }
+        }
+        return null;
     }
 
     private void look() {

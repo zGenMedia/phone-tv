@@ -956,6 +956,16 @@
     <string name="addon_progress">Adding add-on %1$d of %2$d…</string>
     <string name="addon_added_list">Added %1$d: %2$s</string>
     <string name="addon_failed_list">Couldn\'t add %1$d:\n%2$s</string>
+    <string name="addon_failed_note">These are problems with the add-ons\' own servers, not with Phone TV: Stremio can\'t reach them either. You can remove them from your Stremio account, or add a working link for the same add-on.</string>
+    <string name="addon_why_gone">the server no longer exists (its address leads nowhere)</string>
+    <string name="addon_why_not_answering">the server isn\'t answering</string>
+    <string name="addon_why_slow">the server took too long to answer</string>
+    <string name="addon_why_certificate">the server\'s security certificate isn\'t valid</string>
+    <string name="addon_why_not_addon">the server answered, but not with an add-on (it may need setting up again on its own page)</string>
+    <string name="addon_why_moved">the add-on isn\'t at this address any more (%1$d)</string>
+    <string name="addon_why_refused">the server refused (%1$d); the add-on may need setting up again</string>
+    <string name="addon_why_down">the server is down or suspended (%1$d)</string>
+    <string name="addon_why_status">the server answered %1$d</string>
     <string name="stremio_open_link">Open link.stremio.com</string>
     <string name="stremio_no_browser">No browser here. Open link.stremio.com on your phone or computer.</string>
     <string name="stremio_link_expired">The Stremio code ran out. Try again.</string>

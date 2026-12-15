@@ -124,7 +124,8 @@ final class Updater {
         return dir;
     }
 
-    private File fileFor(Release r) { return new File(folder(), "update-" + r.versionCode + ".apk"); }
+    /** The base app and the complete download are different files of one version, so they're kept apart. */
+    private File fileFor(Release r) { return new File(folder(), "update-" + r.versionCode + (r.base ? "-base" : "") + ".apk"); }
 
     private File fileFor(Release r, String plugin) { return new File(folder(), "update-" + r.versionCode + "-" + plugin + ".apk"); }
 
@@ -152,11 +153,18 @@ final class Updater {
 
     /** Downloads the APK straight to storage and verifies it. Blocking. */
     File download(Release r) throws IOException {
-        tidy(null);
-        File apk = fetch(r.apkUrl, r.sha256, fileFor(r));
-        for (String[] p : r.plugins) fetch(p[1], p[2], fileFor(r, p[0]));
-        return apk;
+        // One download at a time. An update found in the background and a plug-in being added
+        // could otherwise fetch into the same folder at once, each clearing out the other's
+        // files ("couldn't keep the download").
+        synchronized (DOWNLOADING) {
+            tidy(null);
+            File apk = fetch(r.apkUrl, r.sha256, fileFor(r));
+            for (String[] p : r.plugins) fetch(p[1], p[2], fileFor(r, p[0]));
+            return apk;
+        }
     }
+
+    private static final Object DOWNLOADING = new Object();
 
     private File fetch(String url, String sha256, File apk) throws IOException {
         File part = new File(folder(), apk.getName() + ".part");
@@ -179,7 +187,7 @@ final class Updater {
             if (!sha256.isEmpty() && !sha256.equals(hex(digest.digest()))) {
                 throw new IOException("download didn't match the published checksum");
             }
-            if (!part.renameTo(apk)) throw new IOException("couldn't keep the download");
+            if (apk.exists() && !apk.delete() || !part.renameTo(apk)) throw new IOException("couldn't keep the download");
             return apk;
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
