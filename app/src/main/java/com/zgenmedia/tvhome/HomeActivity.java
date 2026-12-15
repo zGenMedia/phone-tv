@@ -5844,11 +5844,22 @@ public class HomeActivity extends Activity {
         if (launcher == null) launcher = getPackageManager().getLaunchIntentForPackage(match.pkg);
         List<Intent> ways = Services.intents(match, m.title, launcher);
         for (int i = 0; i < ways.size(); i++) {
-            if (!startSafely(ways.get(i))) continue;
+            Intent way = ways.get(i);
+            if (way == launcher) {
+                // Nothing reaches the title itself: say so here, where it can be read, then open the app.
+                final Intent open = way;
+                showNotice(match.service.name, getString(R.string.service_only_app, match.service.name, m.title),
+                        new String[]{getString(R.string.service_open_app, match.service.name), getString(R.string.cancel)},
+                        new Runnable[]{() -> {
+                            if (!startSafely(open)) { toast(getString(R.string.service_wont_open, match.service.name)); return; }
+                            if (m.id != null && m.id.startsWith("tt")) { library.watched(m, "", match.service.name); libraryChanged(false); }
+                        }, null});
+                return;
+            }
+            // Only what the app says it answers to: a request it doesn't know can open nothing and say nothing.
+            if (way.resolveActivity(getPackageManager()) == null || !startSafely(way)) continue;
             // Handed to a streaming app: it goes in the history, as a title handed to any other app does.
             if (m.id != null && m.id.startsWith("tt")) { library.watched(m, "", match.service.name); libraryChanged(false); }
-            // Only the app itself opened: say what to look for, since it wasn't told.
-            if (ways.get(i) == launcher) toast(getString(R.string.service_search_for, m.title, match.service.name));
             return;
         }
         toast(getString(R.string.service_wont_open, match.service.name));

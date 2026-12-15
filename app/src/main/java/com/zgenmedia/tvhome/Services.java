@@ -223,6 +223,9 @@ final class Services {
      * The intents to try, best first: the title's own page, the app's search for its name,
      * then simply the app. The caller starts the first one the device accepts.
      */
+    static final java.util.Set<String> NO_SEARCH = new java.util.HashSet<>(java.util.Arrays.asList(
+            "com.amazon.amazonvideo.livingroom", "com.amazon.avod.thirdpartyclient"));
+
     static List<Intent> intents(Match match, String title, Intent launcher) {
         List<Intent> out = new ArrayList<>();
         if (match.link != null) {
@@ -231,7 +234,8 @@ final class Services {
             if ("com.netflix.ninja".equals(match.pkg)) page.putExtra("source", "30");
             out.add(page);
         }
-        out.add(new Intent(Intent.ACTION_SEARCH).setPackage(match.pkg).putExtra(android.app.SearchManager.QUERY, title));
+        // Prime Video's TV app takes a search and shows nothing at all, so it isn't asked.
+        if (!NO_SEARCH.contains(match.pkg)) out.add(new Intent(Intent.ACTION_SEARCH).setPackage(match.pkg).putExtra(android.app.SearchManager.QUERY, title));
         if (launcher != null) out.add(launcher);
         return out;
     }
