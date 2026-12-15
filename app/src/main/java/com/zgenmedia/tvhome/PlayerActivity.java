@@ -1556,6 +1556,17 @@ public final class PlayerActivity extends Activity {
     // ==================================================================== remote
 
     @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        // A stick pushed while "Skip intro" waits: that's an answer too, and the button goes.
+        if (cards != null && (e.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK
+                && (Math.abs(e.getAxisValue(android.view.MotionEvent.AXIS_X)) > 0.5f || Math.abs(e.getAxisValue(android.view.MotionEvent.AXIS_Y)) > 0.5f
+                || Math.abs(e.getAxisValue(android.view.MotionEvent.AXIS_HAT_X)) > 0.5f || Math.abs(e.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y)) > 0.5f)) {
+            cards.waveSkipAway();
+        }
+        return super.dispatchGenericMotionEvent(e);
+    }
+
+    @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         e = Pad.asRemote(e);
         int code = e.getKeyCode();
