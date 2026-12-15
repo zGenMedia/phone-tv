@@ -103,7 +103,7 @@ struct HomeView: View {
             if !items.isEmpty { services.append(Row(id: "svc:" + name, name: "On " + name, items: items)) }
         }
         let leading = found.prefix { $0.id.hasPrefix("trakt") }
-        found = Array(leading) + services + found.dropFirst(leading.count)
+        found = Array(leading) + services + Array(found.dropFirst(leading.count))
         rows = found
         HomeView.known = (Plex.linked ? [("plex-continue", "Plex: Continue watching"), ("plex-recent", "Plex: Recently added")] : [])
             + found.map { ($0.id, $0.name) }
