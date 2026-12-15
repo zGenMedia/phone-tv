@@ -71,6 +71,7 @@ final class DetailsScreen implements Overlay {
         root.setClickable(true);
         if (item.source == MediaItem.Source.CATALOG) {
             details = a.catalog.cachedDetails(item);
+            unify();
             if (details == null) fetch();
             knownCast = a.people.cachedCast(item.id);
             if (knownCast == null || a.people.castStale(item.id)) fetchCast();
@@ -111,9 +112,23 @@ final class DetailsScreen implements Overlay {
                 loading = false;
                 details = got;
                 loadError = err;
+                String before = item.backdropRef;
+                unify();
+                if (artView != null && item.backdropRef != null && !item.backdropRef.equals(before)) a.images.load(artView, item.backdrop(artRequest), artRequest, false, null);
                 if (extras != null) { fillHeader(); fillExtras(); }
             });
         }, "phonetv-details").start();
+    }
+
+    /**
+     * The catalog's own words and pictures for the title, whichever row it was opened from,
+     * so a film found by search and the same film from a streaming row show the same page.
+     */
+    private void unify() {
+        if (details == null) return;
+        if (!details.backdropRef.isEmpty()) item.backdropRef = details.backdropRef;
+        if (!details.logoRef.isEmpty()) item.logoRef = details.logoRef;
+        if (!details.summary.isEmpty()) item.summary = details.summary;
     }
 
     private void fetchMore() {
@@ -324,7 +339,7 @@ final class DetailsScreen implements Overlay {
         if (item.source == MediaItem.Source.PLEX) {
             addAction(row, a.getString(item.progressPercent > 0 ? R.string.details_resume_plex : R.string.details_play_plex), true, true, () -> a.openPlexItem(item));
         } else {
-            if (a.prefs.servicesFirst()) {
+            if (!services.isEmpty()) {
                 for (Services.Match match : services) {
                     boolean first = row.getChildCount() == 0;
                     addAction(row, first ? a.getString(R.string.details_watch_on, match.service.name) : match.service.name, first, true, () -> a.openService(match, item));
@@ -348,12 +363,15 @@ final class DetailsScreen implements Overlay {
 
     /** Asks, off the main thread, which of the viewer's streaming apps has this title; the buttons follow. */
     private void findServices() {
-        if (item.source == MediaItem.Source.PLEX || !a.prefs.servicesFirst()) return;
+        if (item.source == MediaItem.Source.PLEX) return;
+        // A title opened from an "On Netflix" row always offers Netflix, whatever the lookups say.
+        services = Services.withNoted(new ArrayList<>(), item, a::hasApp);
+        if (!a.prefs.servicesFirst()) return;
         List<Services.Match> before = Services.remembered(item);
-        if (before != null) { services = before; return; }
+        if (before != null) { services = Services.withNoted(before, item, a::hasApp); return; }
         if (Services.onDevice(a::hasApp).isEmpty()) return; // no streaming app here: nothing to ask
         new Thread(() -> {
-            final List<Services.Match> found = Services.find(a.prefs, item, a::hasApp);
+            final List<Services.Match> found = Services.withNoted(Services.find(a.prefs, item, a::hasApp), item, a::hasApp);
             a.main.post(() -> {
                 services = found;
                 if (actionRow != null && !found.isEmpty()) fillActions();

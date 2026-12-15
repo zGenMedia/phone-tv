@@ -2437,6 +2437,7 @@ public class HomeActivity extends Activity {
                 if (fromTmdb != null) items.addAll(fromTmdb);
                 else if (o.tmdb > 0 && !prefs.tmdbKey().isEmpty()) loadServiceRow(o);
             }
+            for (MediaItem m : items) Services.noteOn(m.id, o.name);
             if (!items.isEmpty()) posterRow(column, getString(R.string.row_on_service, o.name), items);
         }
     }
@@ -5806,6 +5807,8 @@ public class HomeActivity extends Activity {
         List<Intent> ways = Services.intents(match, m.title, launcher);
         for (int i = 0; i < ways.size(); i++) {
             if (!startSafely(ways.get(i))) continue;
+            // Handed to a streaming app: it goes in the history, as a title handed to any other app does.
+            if (m.id != null && m.id.startsWith("tt")) { library.watched(m, "", match.service.name); libraryChanged(false); }
             // Only the app itself opened: say what to look for, since it wasn't told.
             if (ways.get(i) == launcher) toast(getString(R.string.service_search_for, m.title, match.service.name));
             return;
