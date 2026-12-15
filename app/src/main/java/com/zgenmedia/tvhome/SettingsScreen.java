@@ -561,6 +561,19 @@ final class SettingsScreen implements Overlay {
         action(here, "autoPlayMatch", a.getString(R.string.set_autoplay_match), a.getString(R.string.set_autoplay_match_hint),
                 words.isEmpty() ? a.getString(R.string.off) : words,
                 () -> a.askText(R.string.set_autoplay_match, R.string.autoplay_match_help, prefs.autoPlayMatch(), typed -> { prefs.setAutoPlayMatch(typed); apply(PANE); }));
+        String[] waits = new String[Prefs.AUTOPLAY_WAITS_MS.length];
+        for (int i = 0; i < waits.length; i++) waits[i] = a.getString(R.string.seconds_n, new java.text.DecimalFormat("0.#").format(Prefs.AUTOPLAY_WAITS_MS[i] / 1000.0));
+        choice(here, "autoPlayWait", R.string.set_autoplay_wait, R.string.set_autoplay_wait_hint, waits, prefs.autoPlayWait(),
+                i -> { prefs.setAutoPlayWait(i); apply(PANE); });
+        String[] reuse = new String[Prefs.REUSE_HOURS.length];
+        int reuseAt = 0;
+        for (int i = 0; i < reuse.length; i++) {
+            int h = Prefs.REUSE_HOURS[i];
+            reuse[i] = h == 0 ? a.getString(R.string.off) : h < 48 ? a.getString(R.string.hours_n, h) : a.getString(R.string.days_n, h / 24);
+            if (h == prefs.reuseHours()) reuseAt = i;
+        }
+        choice(here, "reuseHours", R.string.set_reuse_link, R.string.set_reuse_link_hint, reuse, reuseAt,
+                i -> { prefs.setReuseHours(Prefs.REUSE_HOURS[i]); apply(PANE); });
         LinearLayout filters = group(R.string.set_group_filters);
         toggle(filters, "hideCam", R.string.set_hide_cam, R.string.set_hide_cam_hint, prefs.hideCam(), () -> { prefs.setHideCam(!prefs.hideCam()); apply(PANE); });
         toggle(filters, "hide4k", R.string.set_hide_4k, R.string.set_hide_4k_hint, prefs.hide4k(), () -> { prefs.setHide4k(!prefs.hide4k()); apply(PANE); });

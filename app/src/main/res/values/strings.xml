@@ -961,6 +961,13 @@
     <string name="set_autoplay_match">Sources with these words first</string>
     <string name="set_autoplay_match_hint">Played and listed first, e.g. 1080p, cached</string>
     <string name="autoplay_match_help">Words separated by commas. A source whose name or description has any of them goes to the top, and auto-play starts with it.</string>
+    <string name="seconds_n">%1$s s</string>
+    <string name="hours_n">%1$d h</string>
+    <string name="days_n">%1$d days</string>
+    <string name="set_autoplay_wait">Wait for a direct link</string>
+    <string name="set_autoplay_wait_hint">Before auto-play settles for a torrent</string>
+    <string name="set_reuse_link">Play the same source again</string>
+    <string name="set_reuse_link_hint">When the one you played last time is still offered</string>
     <string name="set_sub_top">Subtitles at the top</string>
     <string name="set_sub_top_hint">For films with words burned in at the bottom</string>
     <string name="set_sub_font">Subtitle font</string>
