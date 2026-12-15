@@ -186,7 +186,13 @@ final class SetupGuide implements Overlay {
         markDone(a);
         a.closeOverlay();
         a.partsChanged();
-        if (firstRun) a.toast(a.getString(R.string.first_again));
+        if (firstRun) {
+            a.toast(a.getString(R.string.first_again));
+            // A first start ends with the swipe tune offered once, so the home screen learns what they like.
+            a.showNotice(a.getString(R.string.taste_offer_title), a.getString(R.string.taste_offer_body),
+                    new String[]{a.getString(R.string.tune_swipe), a.getString(R.string.taste_later)},
+                    new Runnable[]{() -> a.showPage(new TasteScreen(a)), null});
+        }
     }
 
     // ------------------------------------------------------------ what each page says and offers

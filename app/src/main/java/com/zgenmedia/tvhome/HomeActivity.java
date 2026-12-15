@@ -1977,6 +1977,16 @@ public class HomeActivity extends Activity {
     }
 
     /** Loads titles for the user's typed hero words. No-op when the hero is on trending. */
+    /** The kinds the viewer swiped yes to go first; the rest keep their order. */
+    private List<MediaItem> byTaste(List<MediaItem> items) {
+        final Taste t = new Taste(this);
+        List<MediaItem> out = new ArrayList<>(items);
+        java.util.Map<String, Integer> score = new java.util.HashMap<>();
+        for (MediaItem m : out) score.put(m.id, t.score(m));
+        java.util.Collections.sort(out, (x, y) -> Integer.compare(score.get(y.id), score.get(x.id))); // stable: ties stay put
+        return out;
+    }
+
     void refreshMood() {
         String words = prefs.heroMood();
         if (words.isEmpty()) {
@@ -2214,7 +2224,7 @@ public class HomeActivity extends Activity {
                     case ROW_LIBRARY: posterRow(column, getString(R.string.row_library), library.titles(Library.SORT_RECENT, Library.ONLY_ALL)); break;
                     case ROW_SAVED_PEOPLE: savedPeopleRow(column); break;
                     case ROW_SERVICES: servicesRows(column); break;
-                    case ROW_TOP_PICKS: if (!catalog.isEmpty()) backdropRow(column, getString(R.string.row_top_picks), slice(movies, 4, 20)); break;
+                    case ROW_TOP_PICKS: if (!catalog.isEmpty()) backdropRow(column, getString(R.string.row_top_picks), byTaste(slice(movies, 4, 20))); break;
                     case ROW_PLEX_CONTINUE: if (plex.isLinked()) backdropRow(column, getString(R.string.row_plex_continue), plexContinue); break;
                     case ROW_PLEX_RECENT: if (plex.isLinked()) posterRow(column, getString(R.string.row_plex_recent), plexRecent); break;
                     case ROW_TRAKT: for (TraktClient.TraktRow row : traktRows) posterRow(column, row.title, row.items); break;
@@ -5114,8 +5124,15 @@ public class HomeActivity extends Activity {
                 .show();
     }
 
-    /** "Tune the hero": two or three words, e.g. "asian romance" or "latest spanish". */
+    /** Tune: swipe through posters, or type a few words. */
     void tuneHero() {
+        showNotice(getString(R.string.mood_title), getString(R.string.tune_how),
+                new String[]{getString(R.string.tune_swipe), getString(R.string.tune_type), getString(R.string.cancel)},
+                new Runnable[]{() -> openOverlay(new TasteScreen(this)), this::tuneByWords, null});
+    }
+
+    /** "Tune the hero": two or three words, e.g. "asian romance" or "latest spanish". */
+    void tuneByWords() {
         float d = getResources().getDisplayMetrics().density;
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
