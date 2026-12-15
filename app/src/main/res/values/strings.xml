@@ -150,6 +150,9 @@
     <string name="update_install">Install update</string>
     <string name="update_allow">Allow Phone TV to install updates, then tap Install again</string>
     <string name="update_failed">Update didn\'t install: %1$s</string>
+    <string name="update_refetching">The saved update was damaged. Downloading it again…</string>
+    <string name="update_damaged_twice">The update arrived damaged twice. This usually means the storage it\'s kept on (a USB drive or card) is failing or full. Free some space or try again later.</string>
+    <string name="update_damaged_storage">The update was saved but read back damaged. The storage may be full or failing.</string>
     <string name="update_failed_title">The update didn\'t install</string>
     <string name="update_current">You\'re up to date (%1$s)</string>
     <string name="update_checking">Checking for updates…</string>
