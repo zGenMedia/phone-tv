@@ -110,9 +110,9 @@ public class HomeActivity extends Activity {
     static final String ROW_PLEX_CONTINUE = "plexContinue", ROW_PLEX_RECENT = "plexRecent",
             ROW_LIBRARY = "library", ROW_CONTINUE = "continue", ROW_TOP_PICKS = "topPicks", ROW_SHOWS = "popularShows", ROW_MOVIES = "popularMovies", ROW_TOP_RATED = "topRated",
             ROW_TRAKT = "trakt", ROW_TV_CHANNELS = "tvChannels", ROW_TV_FILMS = "tvFilms", ROW_UPCOMING = "upcoming",
-            ROW_SAVED_PEOPLE = "savedPeople";
+            ROW_SAVED_PEOPLE = "savedPeople", ROW_SERVICES = "myServices";
     /** The For you rows in their starting order; Settings › Home screen can rearrange and hide them. */
-    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_UPCOMING, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_SAVED_PEOPLE, ROW_TOP_PICKS, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED};
+    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_UPCOMING, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_SAVED_PEOPLE, ROW_TOP_PICKS, ROW_SERVICES, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED};
 
     static int rowLabel(String key) {
         switch (key) {
@@ -127,6 +127,7 @@ public class HomeActivity extends Activity {
             case ROW_TV_CHANNELS: return R.string.row_tv_channels;
             case ROW_TV_FILMS: return R.string.row_tv_films;
             case ROW_UPCOMING: return R.string.row_upcoming;
+            case ROW_SERVICES: return R.string.row_services;
             case ROW_SAVED_PEOPLE: return R.string.row_saved_people;
             default: return R.string.row_top_rated;
         }
@@ -2070,6 +2071,7 @@ public class HomeActivity extends Activity {
                     case ROW_TV_FILMS: guide.filmsRow(column); break;
                     case ROW_LIBRARY: posterRow(column, getString(R.string.row_library), library.titles(Library.SORT_RECENT, Library.ONLY_ALL)); break;
                     case ROW_SAVED_PEOPLE: savedPeopleRow(column); break;
+                    case ROW_SERVICES: servicesRows(column); break;
                     case ROW_TOP_PICKS: if (!catalog.isEmpty()) backdropRow(column, getString(R.string.row_top_picks), slice(movies, 4, 20)); break;
                     case ROW_PLEX_CONTINUE: if (plex.isLinked()) backdropRow(column, getString(R.string.row_plex_continue), plexContinue); break;
                     case ROW_PLEX_RECENT: if (plex.isLinked()) posterRow(column, getString(R.string.row_plex_recent), plexRecent); break;
@@ -2254,6 +2256,63 @@ public class HomeActivity extends Activity {
                 addonRows.clear();
                 addonRows.putAll(found);
                 if (tab == TAB_MOVIES || tab == TAB_SHOWS) renderPreservingScroll();
+                else if (tab == TAB_FOR_YOU && prefs.rowShown(ROW_SERVICES) && !Services.mine(prefs, this::hasApp).isEmpty()) renderPreservingScroll();
+            });
+        });
+    }
+
+    // ================================================================ on your services
+
+    private final Map<String, List<MediaItem>> serviceRows = new HashMap<>();
+    private final java.util.Set<String> serviceRowsAsked = new java.util.HashSet<>();
+
+    /**
+     * A row for each service the viewer has (Settings › Apps & services), like the home screen
+     * of a TV that knows your subscriptions. What's on each comes from the add-ons' catalogs that
+     * are about that service (a "Netflix" catalog), or, failing those, from TMDB when there's a key.
+     */
+    private void servicesRows(LinearLayout column) {
+        java.util.Set<String> mine = Services.mine(prefs, this::hasApp);
+        if (mine.isEmpty()) return;
+        for (Services.Offer o : Services.offers(this)) {
+            if (!mine.contains(o.name)) continue;
+            List<List<MediaItem>> lists = new ArrayList<>();
+            for (Map.Entry<String, List<MediaItem>> e : addonRows.entrySet()) {
+                String named = e.getKey().substring(e.getKey().indexOf('|') + 1);
+                int by = named.lastIndexOf(" · ");
+                if (Services.mentions(by > 0 ? named.substring(0, by) : named, o.name)) lists.add(e.getValue());
+            }
+            List<MediaItem> items = new ArrayList<>();
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            // Films and shows taken in turn, so neither crowds the other out.
+            for (int i = 0, added = 1; added > 0 && items.size() < 60; i++) {
+                added = 0;
+                for (List<MediaItem> l : lists) if (i < l.size()) { added++; if (seen.add(l.get(i).id)) items.add(l.get(i)); }
+            }
+            if (items.isEmpty()) {
+                List<MediaItem> fromTmdb = serviceRows.get(o.name);
+                if (fromTmdb != null) items.addAll(fromTmdb);
+                else if (o.tmdb > 0 && !prefs.tmdbKey().isEmpty()) loadServiceRow(o);
+            }
+            if (!items.isEmpty()) posterRow(column, getString(R.string.row_on_service, o.name), items);
+        }
+    }
+
+    private void loadServiceRow(Services.Offer o) {
+        if (!serviceRowsAsked.add(o.name)) return;
+        final String key = prefs.tmdbKey();
+        io.execute(() -> {
+            List<MediaItem> films = new ArrayList<>(), shows = new ArrayList<>();
+            try { films = tmdbByService(key, false, o.tmdb, 1); } catch (IOException | JSONException | RuntimeException none) { /* shows may still come */ }
+            try { shows = tmdbByService(key, true, o.tmdb, 1); } catch (IOException | JSONException | RuntimeException none) { /* films may have */ }
+            final List<MediaItem> both = new ArrayList<>();
+            for (int i = 0; i < Math.max(films.size(), shows.size()); i++) {
+                if (i < films.size()) both.add(films.get(i));
+                if (i < shows.size()) both.add(shows.get(i));
+            }
+            main.post(() -> {
+                serviceRows.put(o.name, both);
+                if (!both.isEmpty() && tab == TAB_FOR_YOU) renderPreservingScroll();
             });
         });
     }

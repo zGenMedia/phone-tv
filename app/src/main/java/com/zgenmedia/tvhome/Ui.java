@@ -3,6 +3,8 @@ package com.zgenmedia.tvhome;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.os.Build;
+import android.view.ViewParent;
 import android.graphics.LinearGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -259,8 +261,31 @@ final class Ui {
         v.setRevealOnFocusHint(false);
         v.setOnFocusChangeListener((view, has) -> {
             if (focusStyle != FOCUS_OUTLINE) Motion.scale(view, has ? focusScale : 1f);
+            raise(view, has);
             if (has && onFocus != null) onFocus.onFocused(view);
         });
+    }
+
+    /**
+     * Draws the focused card above its neighbours. A row draws its cards left to right, so a
+     * card that grows on focus was overlapped by the one after it. Lifting it (and whatever
+     * holds it in the row) a step in Z puts it on top; its shadow is kept off, the outline
+     * does that job.
+     */
+    static void raise(View card, boolean up) {
+        View at = card;
+        while (at != null) {
+            float z = up ? 8f : 0f;
+            if (at.getTranslationZ() != z) {
+                if (up && Build.VERSION.SDK_INT >= 28) { at.setOutlineAmbientShadowColor(Color.TRANSPARENT); at.setOutlineSpotShadowColor(Color.TRANSPARENT); }
+                at.setTranslationZ(z);
+            }
+            ViewParent p = at.getParent();
+            // Up to the card's place in its row; the row itself doesn't move.
+            if (!(p instanceof View) || p.getParent() instanceof android.widget.HorizontalScrollView
+                    || p.getParent() instanceof android.widget.ScrollView || p instanceof android.widget.ScrollView) break;
+            at = (View) p;
+        }
     }
 
     /**

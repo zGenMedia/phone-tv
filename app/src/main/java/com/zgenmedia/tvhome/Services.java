@@ -110,6 +110,11 @@ final class Services {
         List<Match> out = new ArrayList<>();
         if (m.id == null || !m.id.startsWith("tt")) return out;
         Map<Service, String> here = onDevice(device);
+        // Only the services the viewer said they have, once they've said (Settings › Apps & services).
+        if (prefs.myServicesSet()) {
+            java.util.Set<String> mine = prefs.myServices();
+            here.keySet().removeIf(sv -> !mine.contains(keyOf(sv.name)));
+        }
         if (here.isEmpty()) return out;
 
         Map<String, String> numbers = new HashMap<>();
@@ -196,5 +201,131 @@ final class Services {
         out.add(new Intent(Intent.ACTION_SEARCH).setPackage(match.pkg).putExtra(android.app.SearchManager.QUERY, title));
         if (launcher != null) out.add(launcher);
         return out;
+    }
+
+    // ================================================================ the viewer's services
+
+    /**
+     * The services offered in Settings › Apps & services when TMDB can't be asked for this
+     * country's list, each with the other names it goes by (in add-on catalogs, on TMDB).
+     * The first name is the one kept in the viewer's choices.
+     */
+    static final String[][] KNOWN = {
+            {"Netflix"}, {"Prime Video", "Amazon Prime Video", "Amazon Prime", "Prime"}, {"Disney+", "Disney Plus", "Disney"},
+            {"Max", "HBO Max", "HBO"}, {"Apple TV", "Apple TV+", "Apple TV Plus"}, {"Hulu"}, {"Paramount+", "Paramount Plus", "Paramount"},
+            {"Peacock", "Peacock Premium"}, {"Crunchyroll"}, {"AMC+", "AMC Plus"}, {"BritBox"}, {"Crave"}, {"CBC Gem"},
+            {"Fubo", "fuboTV"}, {"ICI Tou.tv", "Tou.tv", "ICI TOU.TV"}, {"iQIYI"}, {"aha"}, {"Sony LIV", "SonyLIV"}, {"Sun NXT", "Sun Nxt"},
+            {"Viki", "Rakuten Viki"}, {"Zee5"}, {"Starz"}, {"MGM+", "MGM Plus"}, {"Showtime"}, {"MUBI"}, {"Shudder"}, {"Tubi", "Tubi TV"},
+            {"Pluto TV"}, {"Plex"}, {"YouTube Premium", "YouTube"},
+    };
+
+    /** One service the viewer can say they have: its kept name, TMDB's number for it (0: unknown) and its logo. */
+    static final class Offer {
+        final String name;
+        final int tmdb;
+        final String logo;
+        Offer(String name, int tmdb, String logo) { this.name = name; this.tmdb = tmdb; this.logo = logo; }
+    }
+
+    private static String plain(String s) {
+        return s.toLowerCase(Locale.ROOT).replace("+", " plus").replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    /** The name a service is kept under: "Amazon Prime Video" and "Prime Video" are one choice. */
+    static String keyOf(String name) {
+        String p = plain(name);
+        for (String[] names : KNOWN) for (String n : names) if (plain(n).equals(p)) return names[0];
+        // "Netflix basic with Ads", "Amazon Prime Video with Ads": the plan isn't a different service.
+        for (String[] names : KNOWN) for (String n : names) if (p.startsWith(plain(n) + " ")) return names[0];
+        return name;
+    }
+
+    /** Whether some text (an add-on catalog's name) is about this service. */
+    static boolean mentions(String text, String service) {
+        String t = " " + plain(text) + " ";
+        for (String[] names : KNOWN) {
+            if (!names[0].equals(service)) continue;
+            for (String n : names) { String p = plain(n); if (p.length() >= 3 && t.contains(" " + p + " ")) return true; }
+            return false;
+        }
+        return t.contains(" " + plain(service) + " ");
+    }
+
+    /** The streaming apps on this device, by the names their services are kept under. */
+    static java.util.Set<String> installed(Installed device) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (Service s : onDevice(device).keySet()) out.add(keyOf(s.name));
+        return out;
+    }
+
+    /**
+     * What Settings › Apps & services lists: this country's services as TMDB knows them (with
+     * logos) when a TMDB key has fetched them, else the ones Phone TV knows by name.
+     */
+    static List<Offer> offers(android.content.Context c) {
+        List<Offer> out = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        try {
+            java.io.File f = regionalFile(c);
+            if (f.exists()) {
+                JSONArray list = new JSONObject(read(f)).getJSONArray("list");
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject o = list.getJSONObject(i);
+                    String key = keyOf(o.getString("name"));
+                    if (seen.add(key)) out.add(new Offer(key, o.optInt("id"), o.optString("logo", "")));
+                }
+            }
+        } catch (IOException | JSONException | RuntimeException unreadable) { out.clear(); seen.clear(); }
+        for (String[] names : KNOWN) if (seen.add(names[0])) out.add(new Offer(names[0], 0, ""));
+        return out;
+    }
+
+    private static String read(java.io.File f) throws IOException {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { return new String(Http.readAll(in), StandardCharsets.UTF_8); }
+    }
+
+    /** The services that count as the viewer's: what they chose, or until they choose, the apps on this device. */
+    static java.util.Set<String> mine(Prefs prefs, Installed device) {
+        return prefs.myServicesSet() ? prefs.myServices() : installed(device);
+    }
+
+    private static java.io.File regionalFile(android.content.Context c) { return new java.io.File(c.getFilesDir(), "services.json"); }
+
+    /** Asks TMDB for this country's services, at most once a week. Blocking; quiet on failure. */
+    static boolean refreshOffers(android.content.Context c, String key) {
+        if (key == null || key.isEmpty()) return false;
+        java.io.File f = regionalFile(c);
+        String region = Locale.getDefault().getCountry().isEmpty() ? "US" : Locale.getDefault().getCountry();
+        try {
+            if (f.exists() && System.currentTimeMillis() - f.lastModified() < 7L * 24 * 60 * 60 * 1000
+                    && region.equals(new JSONObject(read(f)).optString("region"))) return false;
+            Map<String, JSONObject> byName = new LinkedHashMap<>();
+            for (String kind : new String[]{"movie", "tv"}) {
+                JSONArray results = new JSONObject(text("https://api.themoviedb.org/3/watch/providers/" + kind + "?watch_region=" + region
+                        + "&api_key=" + Uri.encode(key))).optJSONArray("results");
+                if (results == null) continue;
+                for (int i = 0; i < results.length(); i++) {
+                    JSONObject r = results.getJSONObject(i);
+                    String name = r.optString("provider_name");
+                    if (name.isEmpty() || byName.containsKey(keyOf(name))) continue;
+                    JSONObject o = new JSONObject().put("name", name).put("id", r.optInt("provider_id"))
+                            .put("logo", r.optString("logo_path").isEmpty() ? "" : "https://image.tmdb.org/t/p/w154" + r.optString("logo_path"));
+                    JSONObject prio = r.optJSONObject("display_priorities");
+                    o.put("rank", prio != null && prio.has(region) ? prio.optInt(region) : r.optInt("display_priority", 999));
+                    byName.put(keyOf(name), o);
+                }
+            }
+            List<JSONObject> sorted = new ArrayList<>(byName.values());
+            java.util.Collections.sort(sorted, (x, y) -> Integer.compare(x.optInt("rank", 999), y.optInt("rank", 999)));
+            JSONArray list = new JSONArray();
+            for (JSONObject o : sorted.subList(0, Math.min(60, sorted.size()))) list.put(o);
+            java.io.File temp = new java.io.File(f.getPath() + ".part");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(temp)) {
+                out.write(new JSONObject().put("region", region).put("list", list).toString().getBytes(StandardCharsets.UTF_8));
+            }
+            return temp.renameTo(f);
+        } catch (IOException | JSONException | RuntimeException unknown) {
+            return false;
+        }
     }
 }

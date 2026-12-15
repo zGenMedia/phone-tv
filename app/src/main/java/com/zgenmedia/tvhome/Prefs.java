@@ -91,6 +91,12 @@ final class Prefs {
     void setExpandDelay(int seconds) { sp.edit().putInt("expandDelay", seconds).apply(); }
 
     /** Rows the user switched off on the home screen, by row key. */
+    /** Settings › Apps & services: the services the viewer has, by the names Services keeps them under. */
+    java.util.Set<String> myServices() { return new java.util.LinkedHashSet<>(sp.getStringSet("myServices", new java.util.HashSet<>())); }
+    /** Whether the viewer has made any choice yet; until then the streaming apps on the device count. */
+    boolean myServicesSet() { return sp.contains("myServices"); }
+    void setMyServices(java.util.Set<String> names) { sp.edit().putStringSet("myServices", new java.util.HashSet<>(names)).apply(); }
+
     boolean rowShown(String key) { return !sp.getBoolean("rowOff_" + key, false); }
 
     /** The For you rows in the user's order. Rows added in a later version join at their usual place. */
