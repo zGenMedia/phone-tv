@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing is backed up: settings are tiny, and the Plex tokens shouldn't leave the device. -->
+<!-- Only the encrypted setup copy (Keep.java) goes into Android's backup. Everything else,
+     Plex tokens and logins among it, stays on the device as it is. -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="." />
-        <exclude domain="file" path="." />
+        <include domain="file" path="keep/setup.enc" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="." />
-        <exclude domain="file" path="." />
+        <include domain="file" path="keep/setup.enc" />
     </device-transfer>
 </data-extraction-rules>

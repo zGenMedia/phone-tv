@@ -408,6 +408,29 @@ final class Addons {
                 .put("idPrefixes", new JSONArray(a.idPrefixes)).put("catalogs", cats);
     }
 
+    /** Every add-on with its manifest and whether it is on, for the copy kept through a reinstall: nothing to fetch again. */
+    synchronized JSONArray exportKept() {
+        JSONArray arr = new JSONArray();
+        try {
+            for (Addon a : installed) arr.put(new JSONObject().put("base", a.base).put("enabled", a.enabled).put("manifest", manifestJson(a)));
+        } catch (JSONException ignored) { /* what was written stays */ }
+        return arr;
+    }
+
+    /** Puts back kept add-ons, on a device that has none yet. */
+    synchronized void importKept(JSONArray arr) {
+        if (arr == null || !installed.isEmpty()) return;
+        for (int i = 0; i < arr.length(); i++) {
+            try {
+                JSONObject o = arr.getJSONObject(i);
+                Addon a = parseManifest(o.getJSONObject("manifest"), o.getString("base"));
+                a.enabled = o.optBoolean("enabled", true);
+                installed.add(a);
+            } catch (JSONException | RuntimeException skip) { /* one fewer */ }
+        }
+        save();
+    }
+
     /** Settings backups carry the add-on list; sign-ins inside add-on links are the user's choice to share. */
     JSONArray exportList() {
         JSONArray arr = new JSONArray();

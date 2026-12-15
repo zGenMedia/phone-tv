@@ -1042,6 +1042,9 @@ final class SettingsScreen implements Overlay {
         action(setup, "setupSave", a.getString(R.string.set_setup_save), a.getString(R.string.set_setup_save_hint), null, a::saveSetup);
         action(setup, "setupRestore", a.getString(R.string.set_setup_restore), a.getString(R.string.set_setup_restore_hint), null, a::restoreSetup);
 
+        toggle(setup, "keepThroughReinstall", R.string.set_keep, R.string.set_keep_hint, prefs.keepThroughReinstall(),
+                () -> { prefs.setKeepThroughReinstall(!prefs.keepThroughReinstall()); a.keepSetup(true); apply(PANE); });
+
         LinearLayout remove = group(R.string.set_group_remove);
         action(remove, "eraseAll", a.getString(R.string.erase_title), a.getString(R.string.erase_hint), null, a::offerEraseEverything);
         action(remove, "uninstall", a.getString(R.string.uninstall_title), a.getString(R.string.uninstall_hint), null, a::offerUninstall);

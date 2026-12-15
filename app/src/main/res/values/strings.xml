@@ -964,6 +964,9 @@
     <string name="set_autoplay_match">Sources with these words first</string>
     <string name="set_autoplay_match_hint">Played and listed first, e.g. 1080p, cached</string>
     <string name="autoplay_match_help">Words separated by commas. A source whose name or description has any of them goes to the top, and auto-play starts with it.</string>
+    <string name="set_keep">Keep my setup if Phone TV is removed</string>
+    <string name="set_keep_hint">Settings, add-ons, playlists, history and sign-ins come back when it\'s installed again on this device. Kept encrypted. Delete everything removes it too.</string>
+    <string name="keep_came_back">Welcome back. Your setup, add-ons, playlists and history are here again.</string>
     <string name="seconds_n">%1$s s</string>
     <string name="hours_n">%1$d h</string>
     <string name="days_n">%1$d days</string>
