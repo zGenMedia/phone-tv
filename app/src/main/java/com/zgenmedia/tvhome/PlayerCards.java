@@ -157,9 +157,14 @@ final class PlayerCards {
         WatchExtras.Span now = !prefs.skipButton() ? null
                 : extras.intro != null && extras.intro.holds(position) ? extras.intro
                 : extras.recap != null && extras.recap.holds(position) ? extras.recap : null;
+        // Waved away (another key, the stick, the controls, or left alone long enough): gone until the next intro or recap.
+        if (now != null && now == skipWaved) now = null;
+        if (now != null && now == skipping && System.currentTimeMillis() - skipShownAt > SKIP_SHOWN_MS) { skipWaved = now; now = null; }
+        if (now != null && host.barShowing() && host.usingRemote()) { skipWaved = now; now = null; }
         if (now != skipping) {
             skipping = now;
             if (now != null) {
+                skipShownAt = System.currentTimeMillis();
                 skipLabel.setText(now == extras.intro ? R.string.player_skip_intro : R.string.player_skip_recap);
                 Motion.fadeIn(skip, Motion.FAST);
             }
@@ -185,6 +190,8 @@ final class PlayerCards {
         // Up is the way back from the suggestions: they go, and the remote returns to the buttons.
         if (code == KeyEvent.KEYCODE_DPAD_UP && stripOpen()) { closeStrip(); return true; }
         if (!barUp && skipping != null && ok) { host.seekTo(skipping.endMs); return true; }
+        // Anything else while it's up says "not now": it goes, and the key does what it always does.
+        if (skipping != null && !ok) waveSkipAway();
         if (barUp && inButtons && code == KeyEvent.KEYCODE_DPAD_DOWN && !stripOpen()) { openStrip(); return true; }
         return false;
     }
@@ -269,6 +276,19 @@ final class PlayerCards {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
         lp.setMargins(0, 0, ui.dp(40), ui.dp(48));
         root.addView(skip, lp);
+    }
+
+    /** How long the button waits for OK before it goes by itself. */
+    private static final long SKIP_SHOWN_MS = 10_000;
+    private long skipShownAt;
+    private WatchExtras.Span skipWaved;
+
+    /** The stick was moved, a key pressed, or the controls came up: the skip button steps aside for this intro or recap. */
+    void waveSkipAway() {
+        if (skipping == null) return;
+        skipWaved = skipping;
+        skipping = null;
+        skip.animate().alpha(0f).setDuration(Motion.FAST).withEndAction(() -> { skip.setVisibility(View.GONE); skip.setAlpha(1f); }).start();
     }
 
     private void armSkip(boolean chosen) {
