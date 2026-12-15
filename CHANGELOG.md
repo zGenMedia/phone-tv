@@ -3,6 +3,34 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.47.0 (2026-12-15)
+
+### Added
+- **Swipe tune.** Tune now offers "Swipe posters": one poster at a time,
+  right (or the right arrow) for yes, left for no, down for not sure. Films
+  and shows are asked about separately. Done tunes the banner to the kinds
+  you liked, and Top picks puts them first. It's also offered once at the end
+  of the first-start guide. Typing words still works.
+- **Keep my setup if Phone TV is removed** (Settings › System › Setup, on by
+  default). Settings, add-ons, playlists, every profile's library, history
+  and places, and sign-ins are kept in one encrypted file that Android's own
+  backup carries. Installing Phone TV again on the same device brings it all
+  back without the setup guide. Delete everything removes it too. It needs
+  Android's backup switched on, and the copy is refreshed whenever you leave
+  Settings or Phone TV.
+
+### Fixed
+- A title opened from an "On Netflix", "On Hulu" or any other service row had
+  no button for that app when the lookups didn't know it. The row's service is
+  now always offered, and the app opens on the title when it can, or searches
+  for it.
+- The same film opened from a service row and from search showed different
+  pictures and text. The page now uses the catalog's own for both.
+- A title handed to a streaming app from its page now goes in History.
+- Skip intro and Skip recap take the remote straight away. Any other key, the
+  controller's stick, bringing up the controls, or ten seconds untouched puts
+  the button away for that intro or recap.
+
 ## 0.46.1 (2026-12-15)
 
 ### Fixed
