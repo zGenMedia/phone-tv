@@ -210,6 +210,40 @@ final class Prefs {
     void setServicesFirst(boolean on) { sp.edit().putBoolean("servicesFirst", on).apply(); }
 
     /** Megabytes of posters and actor photos kept on the device (see ImageLoader). */
+    // ---------------------------------------------------------------- MDBList
+
+    String mdbKey() { return sp.getString("mdbKey", ""); }
+    void setMdbKey(String k) { sp.edit().putString("mdbKey", k == null ? "" : k.trim()).apply(); }
+    boolean mdbShows(String source) { return sp.getBoolean("mdbShow_" + source, !"mal".equals(source)); }
+    void setMdbShows(String source, boolean on) { sp.edit().putBoolean("mdbShow_" + source, on).apply(); }
+    /** The sources in the viewer's order; sources a later version adds join at the end. */
+    java.util.List<String> mdbOrder() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String s : sp.getString("mdbOrder", "").split(",")) for (String k : MdbList.SOURCES) if (k.equals(s) && !out.contains(s)) out.add(s);
+        for (String k : MdbList.SOURCES) if (!out.contains(k)) out.add(k);
+        return out;
+    }
+    void setMdbOrder(java.util.List<String> order) { sp.edit().putString("mdbOrder", android.text.TextUtils.join(",", order)).apply(); }
+    boolean mdbOnBanner() { return sp.getBoolean("mdbOnBanner", true); }
+    void setMdbOnBanner(boolean on) { sp.edit().putBoolean("mdbOnBanner", on).apply(); }
+
+    // ---------------------------------------------------------------- TMDB, piece by piece
+
+    /** What TMDB (with the viewer's key) adds; each can be turned off. */
+    static final String TMDB_RATING = "rating", TMDB_MORE = "more", TMDB_WHERE = "where", TMDB_ART = "art", TMDB_INFO = "info",
+            TMDB_TRAILERS = "trailers", TMDB_COLLECTIONS = "collections";
+    boolean tmdbUses(String part) { return sp.getBoolean("tmdbUse_" + part, !TMDB_ART.equals(part) && !TMDB_INFO.equals(part)); }
+    void setTmdbUses(String part, boolean on) { sp.edit().putBoolean("tmdbUse_" + part, on).apply(); }
+    /** The language TMDB answers in ("" = the device's). */
+    String tmdbLanguage() { return sp.getString("tmdbLanguage", ""); }
+    void setTmdbLanguage(String tag) { sp.edit().putString("tmdbLanguage", tag).apply(); }
+    String tmdbLanguageTag() {
+        String l = tmdbLanguage();
+        if (!l.isEmpty()) return l;
+        java.util.Locale d = java.util.Locale.getDefault();
+        return d.getCountry().isEmpty() ? d.getLanguage() : d.getLanguage() + "-" + d.getCountry();
+    }
+
     /** Pictures decoded in full colour (twice the memory) rather than the lighter format. */
     boolean fullColourPictures() { return sp.getBoolean("fullColourPictures", false); }
     void setFullColourPictures(boolean on) { sp.edit().putBoolean("fullColourPictures", on).apply(); }
@@ -433,6 +467,64 @@ final class Prefs {
     int subtitleSizeIndex() { return sp.getInt("subSize", 1); }
     void setSubtitleSizeIndex(int i) { sp.edit().putInt("subSize", i).apply(); }
     float subtitleSize() { return SUBTITLE_SIZES[Math.max(0, Math.min(2, subtitleSizeIndex()))]; }
+    // ---------------------------------------------------------------- more player choices
+
+    /** A second language for each, used when a film has nothing in the first ("" = none). */
+    String subtitleLanguage2() { return sp.getString("subLang2", ""); }
+    void setSubtitleLanguage2(String code) { sp.edit().putString("subLang2", code).apply(); }
+    String audioLanguage2() { return sp.getString("audioLang2", ""); }
+    void setAudioLanguage2(String code) { sp.edit().putString("audioLang2", code).apply(); }
+
+    /** Subtitle look: colour, backing, edge, weight, height above the bottom, and hearing-aid notes. */
+    static final int[] SUB_COLOURS = {0xFFFFFFFF, 0xFFFFEB3B, 0xFF80DEEA, 0xFFA5D6A7, 0xFFFFCC80};
+    int subColour() { return sp.getInt("subColour", 0); }
+    void setSubColour(int i) { sp.edit().putInt("subColour", i).apply(); }
+    static final int SUB_BACK_NONE = 0, SUB_BACK_SOFT = 1, SUB_BACK_SOLID = 2;
+    int subBacking() { return sp.getInt("subBacking", SUB_BACK_NONE); }
+    void setSubBacking(int i) { sp.edit().putInt("subBacking", i).apply(); }
+    static final int SUB_EDGE_SHADOW = 0, SUB_EDGE_OUTLINE = 1, SUB_EDGE_NONE = 2;
+    int subEdge() { return sp.getInt("subEdge", SUB_EDGE_SHADOW); }
+    void setSubEdge(int i) { sp.edit().putInt("subEdge", i).apply(); }
+    boolean subBold() { return sp.getBoolean("subBold", false); }
+    void setSubBold(boolean on) { sp.edit().putBoolean("subBold", on).apply(); }
+    static final int[] SUB_HEIGHTS_DP = {12, 36, 72, 120};
+    int subHeight() { return sp.getInt("subHeight", 1); }
+    void setSubHeight(int i) { sp.edit().putInt("subHeight", i).apply(); }
+    /** Leave out [door slams], (laughs), ♪ and "NAME:" notes meant for the hard of hearing. */
+    boolean subStripNotes() { return sp.getBoolean("subStripNotes", false); }
+    void setSubStripNotes(boolean on) { sp.edit().putBoolean("subStripNotes", on).apply(); }
+
+    /** Sound: louder (dB of boost), evened out for night, quiet parts skipped. */
+    static final int[] BOOSTS_DB = {0, 3, 6, 9, 12};
+    int soundBoost() { return sp.getInt("soundBoost", 0); }
+    void setSoundBoost(int i) { sp.edit().putInt("soundBoost", i).apply(); }
+    boolean nightMode() { return sp.getBoolean("nightMode", false); }
+    void setNightMode(boolean on) { sp.edit().putBoolean("nightMode", on).apply(); }
+    boolean skipSilence() { return sp.getBoolean("skipSilence", false); }
+    void setSkipSilence(boolean on) { sp.edit().putBoolean("skipSilence", on).apply(); }
+    /** Choose stereo tracks over surround when a film has both (for headphones and TV speakers). */
+    boolean preferStereo() { return sp.getBoolean("preferStereo", false); }
+    void setPreferStereo(boolean on) { sp.edit().putBoolean("preferStereo", on).apply(); }
+
+    /** On screen: a clock with the controls, and the title and summary over a paused film. */
+    boolean playerClock() { return sp.getBoolean("playerClock", true); }
+    void setPlayerClock(boolean on) { sp.edit().putBoolean("playerClock", on).apply(); }
+    boolean pauseDetails() { return sp.getBoolean("pauseDetails", true); }
+    void setPauseDetails(boolean on) { sp.edit().putBoolean("pauseDetails", on).apply(); }
+
+    /** When the next-episode card shows: 0 at the credits (or near the end), else this many seconds before the end. */
+    static final int[] END_CARD_SECONDS = {0, 30, 60, 120, 180};
+    int endCardSeconds() { return sp.getInt("endCardSeconds", 0); }
+    void setEndCardSeconds(int s) { sp.edit().putInt("endCardSeconds", s).apply(); }
+    /** "Still watching?" after this many episodes in a row that started by themselves (0 = never). */
+    static final int[] STILL_WATCHING = {0, 2, 3, 4, 5};
+    int stillWatchingAfter() { return sp.getInt("stillWatching", 3); }
+    void setStillWatchingAfter(int n) { sp.edit().putInt("stillWatching", n).apply(); }
+
+    /** How much of a film is loaded ahead: 0 standard, 1 more, 2 most (for slow or uneven internet). */
+    int bufferSize() { return sp.getInt("bufferSize", 0); }
+    void setBufferSize(int i) { sp.edit().putInt("bufferSize", i).apply(); }
+
     /** Skip the source list and play the first source, as Nuvio's auto-play does. */
     boolean autoPlayFirst() { return sp.getBoolean("autoPlayFirst", false); }
     void setAutoPlayFirst(boolean on) { sp.edit().putBoolean("autoPlayFirst", on).apply(); }

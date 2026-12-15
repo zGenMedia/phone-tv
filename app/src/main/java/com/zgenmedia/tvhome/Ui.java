@@ -353,6 +353,37 @@ final class Ui {
         return d;
     }
 
+    /**
+     * Text with a true outline around each letter (drawn as a stroke under the fill), for
+     * subtitles that must read on any picture. Zero width: an ordinary TextView.
+     */
+    static final class OutlinedText extends android.widget.TextView {
+        private float outlinePx;
+        private boolean stroking;
+
+        OutlinedText(Context c) { super(c); }
+
+        void outline(float px) { outlinePx = px; invalidate(); }
+
+        @Override public void invalidate() { if (!stroking) super.invalidate(); }
+
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            if (outlinePx <= 0) { super.onDraw(canvas); return; }
+            android.content.res.ColorStateList fill = getTextColors();
+            android.graphics.Paint p = getPaint();
+            stroking = true;
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            p.setStrokeWidth(outlinePx * 2);
+            setTextColor(Color.BLACK);
+            super.onDraw(canvas);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            setTextColor(fill);
+            stroking = false;
+            super.onDraw(canvas);
+        }
+    }
+
     /** An ImageView that places its picture by a rule the stock scale types don't offer. */
     abstract static class PlacedImageView extends Art {
         PlacedImageView(Context c) { super(c); setScaleType(ScaleType.MATRIX); }

@@ -28,6 +28,10 @@ final class TitleExtras {
     }
 
     String traktRating = "", tmdbRating = "";
+    /** MDBList's ratings by source, written for display; empty without a key. */
+    Map<String, String> ratings = new HashMap<>();
+    /** From TMDB when those parts are on: the title and summary in the chosen language, a backdrop, a trailer. */
+    String tmdbTitle = "", tmdbSummary = "", tmdbBackdrop = "", tmdbTrailer = "";
     final List<MediaItem> related = new ArrayList<>(), series = new ArrayList<>();
     String seriesName = "";
     final List<Comment> comments = new ArrayList<>();
@@ -83,9 +87,10 @@ final class TitleExtras {
         } else {
             try { episodeRatings(x, id); } catch (IOException | JSONException ignored) { /* no ratings */ }
         }
+        x.ratings = MdbList.ratings(c, prefs, m);
         String key = prefs.tmdbKey();
         if (!key.isEmpty()) {
-            try { tmdb(x, key, m); } catch (IOException | JSONException ignored) { /* key wrong or TMDB down */ }
+            try { tmdb(x, prefs, key, m); } catch (IOException | JSONException ignored) { /* key wrong or TMDB down */ }
         }
         return x;
     }
@@ -121,15 +126,37 @@ final class TitleExtras {
     }
 
     /** With the user's TMDB key: TMDB's score, and its recommendations when Trakt had none. */
-    private static void tmdb(TitleExtras x, String key, MediaItem m) throws IOException, JSONException {
-        JSONObject found = new JSONObject(get("https://api.themoviedb.org/3/find/" + m.id + "?external_source=imdb_id&api_key=" + key, null));
+    private static void tmdb(TitleExtras x, Prefs prefs, String key, MediaItem m) throws IOException, JSONException {
+        String lang = android.net.Uri.encode(prefs.tmdbLanguageTag());
+        JSONObject found = new JSONObject(get("https://api.themoviedb.org/3/find/" + m.id + "?external_source=imdb_id&api_key=" + key + "&language=" + lang, null));
         JSONArray hits = found.optJSONArray(m.isShow() ? "tv_results" : "movie_results");
         if (hits == null || hits.length() == 0) return;
         JSONObject hit = hits.getJSONObject(0);
-        double v = hit.optDouble("vote_average", 0);
-        if (v > 0 && hit.optInt("vote_count") >= 20) x.tmdbRating = String.format(java.util.Locale.US, "%.1f", v);
-        if (!x.related.isEmpty()) return;
         String kind = m.isShow() ? "tv" : "movie";
+        double v = hit.optDouble("vote_average", 0);
+        if (prefs.tmdbUses(Prefs.TMDB_RATING) && v > 0 && hit.optInt("vote_count") >= 20) x.tmdbRating = String.format(java.util.Locale.US, "%.1f", v);
+        if (prefs.tmdbUses(Prefs.TMDB_INFO)) {
+            x.tmdbTitle = hit.optString(m.isShow() ? "name" : "title", "");
+            x.tmdbSummary = hit.optString("overview", "");
+        }
+        if (prefs.tmdbUses(Prefs.TMDB_ART) && !hit.optString("backdrop_path").isEmpty() && !hit.isNull("backdrop_path")) {
+            x.tmdbBackdrop = "https://image.tmdb.org/t/p/w1280" + hit.optString("backdrop_path");
+        }
+        boolean trailers = prefs.tmdbUses(Prefs.TMDB_TRAILERS), collections = prefs.tmdbUses(Prefs.TMDB_COLLECTIONS) && !m.isShow() && x.series.isEmpty();
+        if (trailers || collections) {
+            try {
+                JSONObject full = new JSONObject(get("https://api.themoviedb.org/3/" + kind + "/" + hit.getInt("id") + "?api_key=" + key
+                        + "&language=" + lang + "&append_to_response=videos&include_video_language=" + lang.split("-")[0] + ",en,null", null));
+                JSONArray videos = full.optJSONObject("videos") == null ? null : full.optJSONObject("videos").optJSONArray("results");
+                for (int i = 0; trailers && videos != null && i < videos.length() && x.tmdbTrailer.isEmpty(); i++) {
+                    JSONObject vid = videos.getJSONObject(i);
+                    if ("YouTube".equals(vid.optString("site")) && "Trailer".equals(vid.optString("type"))) x.tmdbTrailer = vid.optString("key");
+                }
+                JSONObject coll = full.optJSONObject("belongs_to_collection");
+                if (collections && coll != null) collection(x, key, lang, coll.getInt("id"), m.id);
+            } catch (IOException | JSONException partly) { /* the rest still shows */ }
+        }
+        if (!x.related.isEmpty() || !prefs.tmdbUses(Prefs.TMDB_MORE)) return;
         JSONArray recs = new JSONObject(get("https://api.themoviedb.org/3/" + kind + "/" + hit.getInt("id")
                 + "/recommendations?api_key=" + key, null)).optJSONArray("results");
         if (recs == null) return;
@@ -143,6 +170,25 @@ final class TitleExtras {
             x.related.add(MediaItem.catalog(imdb, m.isShow() ? "series" : "movie", r.optString(m.isShow() ? "name" : "title"),
                     date.length() >= 4 ? date.substring(0, 4) : ""));
         }
+    }
+
+    /** A film series from TMDB's collections, when Wikidata didn't know one: the films in release order. */
+    private static void collection(TitleExtras x, String key, String lang, int id, String self) throws IOException, JSONException {
+        JSONObject c = new JSONObject(get("https://api.themoviedb.org/3/collection/" + id + "?api_key=" + key + "&language=" + lang, null));
+        JSONArray parts = c.optJSONArray("parts");
+        if (parts == null || parts.length() < 2) return;
+        List<JSONObject> sorted = new ArrayList<>();
+        for (int i = 0; i < parts.length(); i++) sorted.add(parts.getJSONObject(i));
+        java.util.Collections.sort(sorted, (a, b) -> a.optString("release_date", "9999").compareTo(b.optString("release_date", "9999")));
+        for (JSONObject p : sorted.subList(0, Math.min(12, sorted.size()))) {
+            if (p.optString("release_date", "").isEmpty()) continue; // not out yet
+            JSONObject ext = new JSONObject(get("https://api.themoviedb.org/3/movie/" + p.getInt("id") + "/external_ids?api_key=" + key, null));
+            String imdb = ext.optString("imdb_id", "");
+            if (!imdb.startsWith("tt")) continue;
+            String date = p.optString("release_date", "");
+            x.series.add(MediaItem.catalog(imdb, "movie", p.optString("title"), date.length() >= 4 ? date.substring(0, 4) : ""));
+        }
+        if (x.series.size() >= 2) x.seriesName = c.optString("name", ""); else x.series.clear();
     }
 
     private static String trakt(String path) throws IOException {

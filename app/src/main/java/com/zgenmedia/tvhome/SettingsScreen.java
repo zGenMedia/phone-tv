@@ -602,9 +602,82 @@ final class SettingsScreen implements Overlay {
         choice(here, "audioLang", R.string.set_audio_lang, R.string.set_audio_lang_hint, langNames, audio, i -> { prefs.setAudioLanguage(langs[i]); apply(PANE); });
         choice(here, "subSize", R.string.set_sub_size, R.string.set_sub_size_hint, names(R.string.size_compact, R.string.size_standard, R.string.size_large),
                 prefs.subtitleSizeIndex(), i -> { prefs.setSubtitleSizeIndex(i); apply(PANE); });
+        playerChoices(langs, langNames);
 
         if (Features.on(a, Features.MOVIES)) scenesGroup();
         if (Features.on(a, Features.HOME)) homeGroups();
+    }
+
+    /** The rest of the player's choices: second languages, how subtitles look, sound, the screen, next episodes, loading. */
+    private void playerChoices(String[] langs, String[] langNames) {
+        // Second languages: "none" first, then the same list.
+        String[] seconds = new String[langs.length + 1];
+        seconds[0] = a.getString(R.string.none);
+        System.arraycopy(langNames, 0, seconds, 1, langNames.length);
+        int sub2 = 0, audio2 = 0;
+        for (int i = 0; i < langs.length; i++) {
+            if (langs[i].equals(prefs.subtitleLanguage2())) sub2 = i + 1;
+            if (langs[i].equals(prefs.audioLanguage2())) audio2 = i + 1;
+        }
+
+        LinearLayout subs = group(R.string.set_group_subtitles);
+        choice(subs, "subLang2", R.string.set_sub_lang2, R.string.set_lang2_hint, seconds, sub2,
+                i -> { prefs.setSubtitleLanguage2(i == 0 ? "" : langs[i - 1]); apply(PANE); });
+        choice(subs, "subColour", R.string.set_sub_colour, 0, names(R.string.colour_white, R.string.colour_yellow, R.string.colour_cyan,
+                R.string.colour_green, R.string.colour_amber), prefs.subColour(), i -> { prefs.setSubColour(i); apply(PANE); });
+        choice(subs, "subBacking", R.string.set_sub_backing, 0, names(R.string.sub_back_none, R.string.sub_back_soft, R.string.sub_back_solid),
+                prefs.subBacking(), i -> { prefs.setSubBacking(i); apply(PANE); });
+        choice(subs, "subEdge", R.string.set_sub_edge, 0, names(R.string.sub_edge_shadow, R.string.sub_edge_outline, R.string.sub_edge_none),
+                prefs.subEdge(), i -> { prefs.setSubEdge(i); apply(PANE); });
+        choice(subs, "subHeight", R.string.set_sub_height, 0, names(R.string.sub_height_low, R.string.sub_height_normal, R.string.sub_height_raised, R.string.sub_height_high),
+                prefs.subHeight(), i -> { prefs.setSubHeight(i); apply(PANE); });
+        toggle(subs, "subBold", R.string.set_sub_bold, 0, prefs.subBold(), () -> { prefs.setSubBold(!prefs.subBold()); apply(PANE); });
+        toggle(subs, "subStripNotes", R.string.set_sub_notes, R.string.set_sub_notes_hint, prefs.subStripNotes(),
+                () -> { prefs.setSubStripNotes(!prefs.subStripNotes()); apply(PANE); });
+
+        LinearLayout sound = group(R.string.set_group_sound);
+        choice(sound, "audioLang2", R.string.set_audio_lang2, R.string.set_lang2_hint, seconds, audio2,
+                i -> { prefs.setAudioLanguage2(i == 0 ? "" : langs[i - 1]); apply(PANE); });
+        String[] boosts = new String[Prefs.BOOSTS_DB.length];
+        for (int i = 0; i < boosts.length; i++) boosts[i] = Prefs.BOOSTS_DB[i] == 0 ? a.getString(R.string.off) : "+" + Prefs.BOOSTS_DB[i] + " dB";
+        choice(sound, "soundBoost", R.string.set_sound_boost, R.string.set_sound_boost_hint, boosts, prefs.soundBoost(), i -> { prefs.setSoundBoost(i); apply(PANE); });
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            toggle(sound, "nightMode", R.string.set_night_mode, R.string.set_night_mode_hint, prefs.nightMode(),
+                    () -> { prefs.setNightMode(!prefs.nightMode()); apply(PANE); });
+        }
+        toggle(sound, "preferStereo", R.string.set_prefer_stereo, R.string.set_prefer_stereo_hint, prefs.preferStereo(),
+                () -> { prefs.setPreferStereo(!prefs.preferStereo()); apply(PANE); });
+        toggle(sound, "skipSilence", R.string.set_skip_silence, R.string.set_skip_silence_hint, prefs.skipSilence(),
+                () -> { prefs.setSkipSilence(!prefs.skipSilence()); apply(PANE); });
+
+        LinearLayout screen = group(R.string.set_group_player_screen);
+        toggle(screen, "playerClock", R.string.set_player_clock, 0, prefs.playerClock(), () -> { prefs.setPlayerClock(!prefs.playerClock()); apply(PANE); });
+        toggle(screen, "pauseDetails", R.string.set_pause_details, R.string.set_pause_details_hint, prefs.pauseDetails(),
+                () -> { prefs.setPauseDetails(!prefs.pauseDetails()); apply(PANE); });
+
+        LinearLayout next = group(R.string.set_group_next);
+        String[] whens = new String[Prefs.END_CARD_SECONDS.length];
+        int when = 0;
+        for (int i = 0; i < whens.length; i++) {
+            int sec = Prefs.END_CARD_SECONDS[i];
+            whens[i] = sec == 0 ? a.getString(R.string.end_card_credits) : sec < 60 ? a.getString(R.string.end_card_seconds, sec) : a.getString(R.string.end_card_minutes, sec / 60);
+            if (sec == prefs.endCardSeconds()) when = i;
+        }
+        choice(next, "endCardWhen", R.string.set_end_card_when, R.string.set_end_card_when_hint, whens, when,
+                i -> { prefs.setEndCardSeconds(Prefs.END_CARD_SECONDS[i]); apply(PANE); });
+        String[] stills = new String[Prefs.STILL_WATCHING.length];
+        int still = 0;
+        for (int i = 0; i < stills.length; i++) {
+            int n = Prefs.STILL_WATCHING[i];
+            stills[i] = n == 0 ? a.getString(R.string.never) : a.getString(R.string.still_after, n);
+            if (n == prefs.stillWatchingAfter()) still = i;
+        }
+        choice(next, "stillWatching", R.string.set_still_watching, R.string.set_still_watching_hint, stills, still,
+                i -> { prefs.setStillWatchingAfter(Prefs.STILL_WATCHING[i]); apply(PANE); });
+
+        LinearLayout loading = group(R.string.set_group_loading);
+        choice(loading, "bufferSize", R.string.set_buffer_size, R.string.set_buffer_size_hint,
+                names(R.string.buffer_standard, R.string.buffer_more, R.string.buffer_most), prefs.bufferSize(), i -> { prefs.setBufferSize(i); apply(PANE); });
     }
 
     /** Favorite scenes and top 10s: whether shared ones are posted on the site, under what name, and others' lists. */
@@ -760,6 +833,47 @@ final class SettingsScreen implements Overlay {
                 a.trakt.isConfigured() ? a.getString(R.string.set_trakt_on, a.trakt.refs().size()) : a.getString(R.string.off), a::editTrakt);
         action(lists, "tmdb", a.getString(R.string.set_tmdb), a.getString(R.string.set_tmdb_hint),
                 prefs.tmdbKey().isEmpty() ? a.getString(R.string.off) : a.getString(R.string.on), () -> a.editTmdb(() -> apply(PANE)));
+
+        // TMDB, piece by piece: each thing it adds can be turned off, and its language chosen.
+        if (!prefs.tmdbKey().isEmpty()) {
+            LinearLayout tmdb = group(R.string.set_group_tmdb);
+            String[][] parts = {
+                    {Prefs.TMDB_RATING, a.getString(R.string.tmdb_use_rating)},
+                    {Prefs.TMDB_MORE, a.getString(R.string.tmdb_use_more)},
+                    {Prefs.TMDB_WHERE, a.getString(R.string.tmdb_use_where)},
+                    {Prefs.TMDB_INFO, a.getString(R.string.tmdb_use_info)},
+                    {Prefs.TMDB_ART, a.getString(R.string.tmdb_use_art)},
+                    {Prefs.TMDB_TRAILERS, a.getString(R.string.tmdb_use_trailers)},
+                    {Prefs.TMDB_COLLECTIONS, a.getString(R.string.tmdb_use_collections)},
+            };
+            for (String[] p : parts) {
+                final String part = p[0];
+                toggleRow(tmdb, "tmdbUse:" + part, p[1], null, prefs.tmdbUses(part), () -> { prefs.setTmdbUses(part, !prefs.tmdbUses(part)); apply(PANE); });
+            }
+            final String[] tags = {"", "en-US", "en-GB", "fr-FR", "fr-CA", "es-ES", "es-MX", "pt-BR", "de-DE", "it-IT", "ru-RU", "ja-JP", "ko-KR", "zh-CN", "hi-IN", "ar-SA"};
+            String[] labels = new String[tags.length];
+            int at = 0;
+            for (int i = 0; i < tags.length; i++) {
+                labels[i] = tags[i].isEmpty() ? a.getString(R.string.lang_device) : java.util.Locale.forLanguageTag(tags[i]).getDisplayName();
+                if (tags[i].equals(prefs.tmdbLanguage())) at = i;
+            }
+            choice(tmdb, "tmdbLanguage", R.string.tmdb_language, R.string.tmdb_language_hint, labels, at,
+                    i -> { prefs.setTmdbLanguage(tags[i]); apply(PANE); });
+        }
+
+        // MDBList: every rating in one place, shown in the viewer's order.
+        LinearLayout mdb = group(R.string.set_group_mdb);
+        action(mdb, "mdbKey", a.getString(R.string.mdb_title), a.getString(R.string.mdb_hint),
+                prefs.mdbKey().isEmpty() ? a.getString(R.string.off) : a.getString(R.string.on), () -> a.editMdbKey(() -> apply(PANE)));
+        if (!prefs.mdbKey().isEmpty()) {
+            for (String src : prefs.mdbOrder()) {
+                final String one = src;
+                toggleRow(mdb, "mdbShow:" + src, MdbList.label(src), null, prefs.mdbShows(src), () -> { prefs.setMdbShows(one, !prefs.mdbShows(one)); apply(PANE); });
+            }
+            action(mdb, "mdbOrder", a.getString(R.string.mdb_order_title), a.getString(R.string.mdb_order_hint), null, () -> a.orderRatings(() -> apply(PANE)));
+            toggle(mdb, "mdbOnBanner", R.string.mdb_on_banner, R.string.mdb_on_banner_hint, prefs.mdbOnBanner(),
+                    () -> { prefs.setMdbOnBanner(!prefs.mdbOnBanner()); apply(HOME_SCREEN); });
+        }
         action(lists, "refresh", a.getString(R.string.settings_refresh), a.getString(R.string.set_refresh_hint), null,
                 () -> { a.toast(a.getString(R.string.refreshing)); a.refreshContent(); });
     }
