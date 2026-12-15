@@ -3,6 +3,16 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.47.2 (2026-12-15)
+
+### Fixed
+- **Watch on Prime Video did nothing** for some titles (seen with It's a
+  Wonderful Life on a Shield). With no direct link for the title, Phone TV
+  sent Prime Video a search, which its TV app accepts and then ignores. Prime
+  Video isn't sent searches any more, and every service button now only sends
+  what that app says it answers to. When nothing can reach the title itself, a
+  note says so and offers to open the app, with the title to search for.
+
 ## 0.47.1 (2026-12-15)
 
 ### Fixed
