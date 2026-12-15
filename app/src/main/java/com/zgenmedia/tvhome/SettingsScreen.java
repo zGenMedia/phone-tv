@@ -899,6 +899,16 @@ final class SettingsScreen implements Overlay {
                     () -> { a.household.leave(); apply(PANE); });
         }
 
+        LinearLayout check = group(R.string.set_group_check);
+        action(check, "deviceCheck", a.getString(R.string.set_device_check), a.getString(R.string.set_device_check_hint), null,
+                () -> a.checkDevice(() -> apply(PANE)));
+        choice(check, "deviceCheckMode", R.string.set_device_check_mode, R.string.set_device_check_mode_hint,
+                names(R.string.device_check_report, R.string.device_check_adjust), prefs.deviceCheckMode(),
+                i -> { prefs.setDeviceCheckMode(i); apply(PANE); });
+        choice(check, "pictureColour", R.string.set_picture_colour, R.string.set_picture_colour_hint,
+                names(R.string.picture_colour_light, R.string.picture_colour_full), prefs.fullColourPictures() ? 1 : 0,
+                i -> { prefs.setFullColourPictures(i == 1); ImageLoader.fullColour = i == 1; apply(PANE); });
+
         LinearLayout storage = group(R.string.set_group_storage);
         int size = 2;
         String[] sizes = new String[ImageLoader.SIZES_MB.length];
