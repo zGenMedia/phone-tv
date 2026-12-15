@@ -5112,14 +5112,35 @@ public class HomeActivity extends Activity {
         });
     }
 
+    /**
+     * The system's Accessibility screen. A Shield answers "no app for that" to the usual request,
+     * so the TV settings app is asked for it by name, then its main screen, then any settings at all.
+     */
+    void openAccessibility() {
+        Intent[] ways = {
+                new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                new Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.accessibility.AccessibilityActivity"),
+                new Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.system.AccessibilityActivity"),
+                new Intent(Intent.ACTION_MAIN).setPackage("com.android.tv.settings"),
+                new Intent(Settings.ACTION_SETTINGS),
+        };
+        for (int i = 0; i < ways.length; i++) {
+            Intent w = ways[i];
+            if (w.resolveActivity(getPackageManager()) == null) continue;
+            if (startSafely(w)) {
+                if (i > 0) toast(getString(R.string.keeper_find_it));
+                return;
+            }
+        }
+        toast(getString(R.string.keeper_no_settings));
+    }
+
     /** Explains the experimental home replacement and opens the system screen that turns it on. */
     void explainHomeKeeper() {
         new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.keeper_title)
                 .setMessage(getString(isFireTv() ? R.string.keeper_body_fire : R.string.keeper_body, getPackageName() + "/" + HomeKeeperService.class.getName()))
-                .setPositiveButton(R.string.keeper_open_settings, (d, w) -> {
-                    if (!startSafely(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))) toast(getString(R.string.keeper_no_settings));
-                })
+                .setPositiveButton(R.string.keeper_open_settings, (d, w) -> openAccessibility())
                 .setNegativeButton(R.string.close, null)
                 .show();
     }
