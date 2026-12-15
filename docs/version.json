@@ -1,26 +1,26 @@
 {
-  "versionCode": 87,
-  "versionName": "0.45.0",
+  "versionCode": 88,
+  "versionName": "0.46.0",
   "apkUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
-  "sha256": "b736c749e88ab6db8462cd7a73876ac0f4b8b486eb17b8a5db948b3bdd8fac26",
-  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "0fc2b416c0a8346608066f88a4b47eb4b3ba22d8b419cba63d6fbcd350a5c932"},
+  "sha256": "d7c16b0da4f8913fee3cf3de4e37e0cf5a48983ccd838b573129033e0f96a399",
+  "baseApp": {"url": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV-base.apk", "sha256": "c6939d5716640c4b9a1d8b097d7b5cc602ebcf38382d5cb5f51ccc2b32207f82"},
   "plugIns": {
     "formats": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "ca346588f8eae82c32b0b79ff622687f5f1979a099f922d0878cfa312036bb05"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "4029d20e64f4b366f8f6de349b3e90314ae29ce6c88e1a0bc41fe37cfd91c76f"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "0f9662070b58ee4a718656a97c9afc41a6343d977653060ea455c4c55f1a6b5b"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "431643e9613d7e322d6eb1f4aec2553030fa5b99837c5b1a34304f716dc86611"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-arm64-v8a.apk", "sha256": "59e4fa74582f9c5ce7145cc3b7cc64d53e0209ced64b243528c9d69c4064d905"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-armeabi-v7a.apk", "sha256": "a762bc81daf7d515a3ae0055d36a90de2bf3afcb8a15b5ea3d813d297c8aeac6"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86_64.apk", "sha256": "16144fc12a11580033b53f15f070599aff1e10ea4de6c580345845f5ed7ab17b"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/formats-x86.apk", "sha256": "a5e1bd76004d7ebaef7b18b0f64806810bc72eb9412b9aad9d2d5f825ab994a3"}
     },
     "torrents": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "fe976af58759349fa332fcefe5187218ae31422514b93badb186fc13d77999ed"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "09e1d822dc47a24d288bb9ee446369c2d1ca2e7e2864d3585a824ce9b8c2d19c"},
-      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "faf481cd28f3b7844d55b2c3c580b00a2ea5c9564e7b5029a7beda0964abb95d"},
-      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "9a30fb4fe03bbc51bf1df8d34504d44dcae2d9394ca4037976340025d5d8dc05"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-arm64-v8a.apk", "sha256": "59cd7690e537c1d9bf03f735c5ae34e29784106fdaed1481316d335fcf5a4faa"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-armeabi-v7a.apk", "sha256": "fc0941816267453c6f4c774990ff2a98424d72355bff8b3e982b6d72929f1c5a"},
+      "x86_64": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86_64.apk", "sha256": "ffdbde5f49e3fa9a7554b09dd105569a15ad71add32baa973e3eb4e2993df1d5"},
+      "x86": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/torrents-x86.apk", "sha256": "d585c4abe58affe5b1d55349982ebcf3376aa4092e026bbc9922a0da128f8822"}
     },
     "engine": {
-      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/engine-arm64-v8a.apk", "sha256": "20198a16cae575a1334020149eab452b4201de08075c8af7c1394679ac5ffc41"},
-      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/engine-armeabi-v7a.apk", "sha256": "a644615cf87a5ff44e310ffcacc3748eb54b109a1ab3a556b58fb0f6b5519954"}
+      "arm64-v8a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/engine-arm64-v8a.apk", "sha256": "e8a81944d65f09a7db1626a67deb1830f33a0be6328164db10bc395f1dcd7364"},
+      "armeabi-v7a": {"url": "https://zgenmedia.github.io/phone-tv/downloads/plugins/engine-armeabi-v7a.apk", "sha256": "f0bcc08d3c9409baa455e66ded5b056c632f3a49614aae4c9bf33058e9a53f95"}
     }
   },
-  "notes": "Source filters (hide CAM, 4K, HDR, Dolby Vision; cap the list), play-first words, and the next episode's sources found before this one ends."
+  "notes": "Simkl with your own Client ID, sound delay per speaker, subtitle font and position, which subtitles turn on, auto-play wait and same source again."
 }
