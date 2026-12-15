@@ -144,8 +144,10 @@ final class Updater {
     File ensure(Release r) throws IOException {
         File apk = fileFor(r);
         long all = apk.length();
-        boolean whole = all > 0;
-        for (String[] p : r.plugins) { long n = fileFor(r, p[0]).length(); whole &= n > 0; all += n; }
+        // Checked again, not just looked for: a file that sat on a USB drive or a card can come
+        // back damaged, and Android then refuses it as "not an APK".
+        boolean whole = intact(apk, r.sha256);
+        for (String[] p : r.plugins) { File f = fileFor(r, p[0]); whole &= intact(f, p[2]); all += f.length(); }
         if (!whole) return download(r);
         needRoom(all * 3); // the system's copy, and unpacking it
         return apk;
@@ -188,6 +190,8 @@ final class Updater {
                 throw new IOException("download didn't match the published checksum");
             }
             if (apk.exists() && !apk.delete() || !part.renameTo(apk)) throw new IOException("couldn't keep the download");
+            // Read back from where it was kept: storage that drops writes shows up here, not at install time.
+            if (!intact(apk, sha256)) { apk.delete(); throw new IOException(ctx.getString(R.string.update_damaged_storage)); }
             return apk;
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
@@ -281,6 +285,25 @@ final class Updater {
     boolean canInstall() {
         // Before Android 8 this was one global "Unknown sources" switch the installer checks itself.
         return Build.VERSION.SDK_INT < 26 || ctx.getPackageManager().canRequestPackageInstalls();
+    }
+
+    /** The file is there, matches its published checksum, and opens as an app package. */
+    static boolean intact(File f, String sha256) {
+        if (f == null || f.length() == 0) return false;
+        try {
+            if (sha256 != null && !sha256.isEmpty()) {
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                try (InputStream in = new FileInputStream(f)) {
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) digest.update(buf, 0, n);
+                }
+                if (!sha256.equals(hex(digest.digest()))) return false;
+            }
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(f)) { return z.getEntry("AndroidManifest.xml") != null; }
+        } catch (IOException | NoSuchAlgorithmException e) {
+            return false;
+        }
     }
 
     private static String hex(byte[] hash) {

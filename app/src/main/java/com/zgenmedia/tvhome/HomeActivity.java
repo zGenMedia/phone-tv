@@ -1752,6 +1752,8 @@ public class HomeActivity extends Activity {
         if (manual) new Thread(work, "phonetv-update").start(); else io.execute(work);
     }
 
+    private boolean refetchedOnce;
+
     void installUpdate() {
         if (readyApk == null) return;
         if (!updater.canInstall()) {
@@ -1858,6 +1860,20 @@ public class HomeActivity extends Activity {
         } else if (status != android.content.pm.PackageInstaller.STATUS_SUCCESS) {
             String msg = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE);
             boolean plugins = changingPlugins;
+            // Android couldn't read the file it was given: the saved copy was damaged. It is thrown
+            // away and fetched fresh, once, by itself. Twice in a row is said plainly.
+            boolean damaged = msg != null && (msg.contains("PARSE_FAILED") || msg.contains("asset path"));
+            if (damaged) {
+                updater.tidy(null);
+                if (!plugins && !refetchedOnce && readyUpdate != null) {
+                    refetchedOnce = true;
+                    readyApk = new java.io.File("");
+                    toast(getString(R.string.update_refetching));
+                    installUpdate();
+                    return;
+                }
+                msg = getString(R.string.update_damaged_twice);
+            }
             Plugins.settled(this);
             if (plugins && status != android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED) pluginFailed(msg != null ? msg : "status " + status, !Plugins.ENGINE.equals(pluginChanging));
             else if (!plugins) toast(getString(R.string.update_failed, msg != null ? msg : "status " + status));

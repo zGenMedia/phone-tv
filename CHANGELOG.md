@@ -3,6 +3,17 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.46.1 (2026-12-15)
+
+### Fixed
+- **"Update didn't install: INSTALL_PARSE_FAILED_NOT_APK"** on devices that
+  keep apps on a USB drive or memory card (seen on an NVIDIA Shield with
+  adopted storage). The saved update is now checked against its published
+  checksum every time before it's installed, and read back right after it's
+  downloaded. If Android still can't read it, Phone TV throws the copy away
+  and downloads it again by itself. A second failure says the storage is
+  likely full or failing.
+
 ## 0.46.0 (2026-12-15)
 
 ### Added
