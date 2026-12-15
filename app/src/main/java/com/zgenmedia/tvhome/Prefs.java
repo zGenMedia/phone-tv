@@ -537,6 +537,22 @@ final class Prefs {
     static final int[] MAX_SOURCES = {0, 10, 20, 50};
     int maxSources() { return sp.getInt("maxSources", 0); }
     void setMaxSources(int n) { sp.edit().putInt("maxSources", n).apply(); }
+    /** Simkl: the viewer's own Client ID, their sign-in, and which lists show on the home screen. */
+    String simklClientId() { return sp.getString("simklClientId", ""); }
+    void setSimklClientId(String id) { sp.edit().putString("simklClientId", id == null ? "" : id.trim()).apply(); }
+    String simklToken() { return sp.getString("simklToken", ""); }
+    void setSimklToken(String t) { sp.edit().putString("simklToken", t == null ? "" : t).apply(); }
+    String simklAccount() { return sp.getString("simklAccount", ""); }
+    void setSimklAccount(String n) { sp.edit().putString("simklAccount", n == null ? "" : n).apply(); }
+    boolean simklWatching() { return sp.getBoolean("simklWatching", true); }
+    void setSimklWatching(boolean on) { sp.edit().putBoolean("simklWatching", on).apply(); }
+    boolean simklPlanned() { return sp.getBoolean("simklPlanned", true); }
+    void setSimklPlanned(boolean on) { sp.edit().putBoolean("simklPlanned", on).apply(); }
+    boolean simklOnHold() { return sp.getBoolean("simklOnHold", false); }
+    void setSimklOnHold(boolean on) { sp.edit().putBoolean("simklOnHold", on).apply(); }
+    boolean simklPaused() { return sp.getBoolean("simklPaused", true); }
+    void setSimklPaused(boolean on) { sp.edit().putBoolean("simklPaused", on).apply(); }
+
     /** Ask for the next episode's sources near the end of this one, so it starts at once. */
     boolean preloadNext() { return sp.getBoolean("preloadNext", true); }
     void setPreloadNext(boolean on) { sp.edit().putBoolean("preloadNext", on).apply(); }
@@ -575,7 +591,8 @@ final class Prefs {
     /** Settings that never go into a setup backup: sign-ins, tokens and this device's Plex link. */
     private static boolean privateKey(String key) {
         if (key.startsWith("plex") || key.startsWith("traktAccess") || key.startsWith("traktRefresh")
-                || key.startsWith("traktExpires") || key.startsWith("traktAccount") || key.equals("tmdbKey")) return true;
+                || key.startsWith("traktExpires") || key.startsWith("traktAccount") || key.equals("tmdbKey")
+                || key.equals("simklToken") || key.equals("simklAccount")) return true;
         // And what belongs to this device alone, whatever another device has: which parts it has switched on, its language, whether its guide was done.
         return key.startsWith("part_") || key.equals("language") || key.equals("setupDone");
     }

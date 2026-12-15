@@ -850,6 +850,24 @@ final class SettingsScreen implements Overlay {
         }
         action(lists, "trakt", a.getString(R.string.set_trakt), a.getString(R.string.set_trakt_hint),
                 a.trakt.isConfigured() ? a.getString(R.string.set_trakt_on, a.trakt.refs().size()) : a.getString(R.string.off), a::editTrakt);
+        LinearLayout simkl = group(R.string.set_group_simkl);
+        action(simkl, "simklId", a.getString(R.string.set_simkl_id), a.getString(R.string.set_simkl_id_hint),
+                prefs.simklClientId().isEmpty() ? a.getString(R.string.off) : a.getString(R.string.on), () -> a.editSimklId(() -> apply(PANE)));
+        if (a.simkl.signedIn()) {
+            action(simkl, "simklAccount", a.getString(R.string.set_simkl_signout), a.getString(R.string.set_simkl_hint),
+                    prefs.simklAccount().isEmpty() ? a.getString(R.string.trakt_connected) : prefs.simklAccount(), a::signOutSimkl);
+            toggle(simkl, "simklWatching", R.string.set_simkl_watching, R.string.set_simkl_rows_hint, prefs.simklWatching(),
+                    () -> { prefs.setSimklWatching(!prefs.simklWatching()); a.refreshTrakt(); apply(PANE); });
+            toggle(simkl, "simklPlanned", R.string.set_simkl_planned, R.string.set_simkl_rows_hint, prefs.simklPlanned(),
+                    () -> { prefs.setSimklPlanned(!prefs.simklPlanned()); a.refreshTrakt(); apply(PANE); });
+            toggle(simkl, "simklOnHold", R.string.set_simkl_hold, R.string.set_simkl_rows_hint, prefs.simklOnHold(),
+                    () -> { prefs.setSimklOnHold(!prefs.simklOnHold()); a.refreshTrakt(); apply(PANE); });
+            toggle(simkl, "simklPaused", R.string.set_simkl_paused, R.string.set_simkl_paused_hint, prefs.simklPaused(),
+                    () -> { prefs.setSimklPaused(!prefs.simklPaused()); a.refreshTraktPaused(); apply(PANE); });
+        } else {
+            action(simkl, "simklAccount", a.getString(R.string.set_simkl_signin), a.getString(R.string.set_simkl_hint), null, a::signInSimkl);
+        }
+
         action(lists, "tmdb", a.getString(R.string.set_tmdb), a.getString(R.string.set_tmdb_hint),
                 prefs.tmdbKey().isEmpty() ? a.getString(R.string.off) : a.getString(R.string.on), () -> a.editTmdb(() -> apply(PANE)));
 
