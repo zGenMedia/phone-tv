@@ -3,6 +3,28 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.46.0 (2026-12-15)
+
+### Added
+- **Simkl** (Settings › Sources › Simkl): paste your own Client ID (free at
+  simkl.com, Settings, Developer), sign in with a short code at simkl.com/pin,
+  and your Watching, Plan to watch and On hold lists show on For you. Titles
+  you paused in other apps that report to Simkl join Continue watching. Each
+  part has its own switch.
+- **Sound delay** in the player's options. If the sound runs behind the
+  picture (Bluetooth headphones, some sound bars), hold the picture back to
+  match. It's remembered separately for Bluetooth, USB, HDMI, headphones and
+  the device's own speaker.
+- **Subtitles**: a font choice (standard, serif, fixed width, narrow,
+  casual), subtitles at the top of the picture, and which tracks turn on by
+  themselves: as the film says, only in your languages, or only forced ones.
+- **Auto-play**: how long to wait for a direct link before settling for a
+  torrent (2.5 to 20 seconds), and playing the same source as last time for
+  a title when it's still offered (off, or kept 1 hour to 7 days).
+
+### Changed
+- Wording tidied across the app, the site and these notes.
+
 ## 0.45.0 (2026-12-15)
 
 ### Added
