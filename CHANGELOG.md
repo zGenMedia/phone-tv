@@ -3,6 +3,21 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.42.0 — 2026-12-15
+
+### Added
+- **Settings › Home screen › Apps & services.** Turn on the streaming services
+  you have, as on a Google TV. For you gets an "On …" row for each one (from
+  your add-ons' catalogs about that service, or from TMDB when a TMDB key is
+  added), and a title's page offers to open it only in the services you have.
+  With a TMDB key the list is your country's own, with logos. Until you choose,
+  the streaming apps on the device count. The "On your services" rows can be
+  moved or hidden like any other row.
+
+### Fixed
+- A focused card that grows is drawn above the card next to it instead of
+  under it.
+
 ## 0.41.0 — 2026-12-15
 
 ### Improved

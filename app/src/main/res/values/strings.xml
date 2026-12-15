@@ -956,6 +956,13 @@
     <string name="addon_progress">Adding add-on %1$d of %2$d…</string>
     <string name="addon_added_list">Added %1$d: %2$s</string>
     <string name="addon_failed_list">Couldn\'t add %1$d:\n%2$s</string>
+    <string name="set_group_services">Apps &amp; services</string>
+    <string name="set_services_hint">Turn on the services you have. For you gets a row of what\'s on each, and a title\'s page offers to open it in their apps. This is your country\'s list, from TMDB.</string>
+    <string name="set_services_hint_nokey">Turn on the services you have. For you gets a row of what\'s on each (from your add-ons\' catalogs, or from TMDB once a TMDB key is added in Sources), and a title\'s page offers to open it in their apps.</string>
+    <string name="set_services_installed">App on this device</string>
+    <string name="set_services_subscription">Subscription account required</string>
+    <string name="row_services">On your services</string>
+    <string name="row_on_service">On %1$s</string>
     <string name="addon_failed_note">These are problems with the add-ons\' own servers, not with Phone TV: Stremio can\'t reach them either. You can remove them from your Stremio account, or add a working link for the same add-on.</string>
     <string name="addon_why_gone">the server no longer exists (its address leads nowhere)</string>
     <string name="addon_why_not_answering">the server isn\'t answering</string>

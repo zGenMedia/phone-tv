@@ -99,6 +99,7 @@ struct SettingsView: View {
                 NavigationLink("Profiles") { ProfilesView() }
                 NavigationLink("Lights") { LightsView() }
                 NavigationLink("For you rows") { HomeRowsView() }
+                NavigationLink("Apps & services") { MyServicesView() }
             } footer: {
                 Text("Add-ons find sources, subtitles and extra catalogs. Phone TV comes with none; you choose each one and are responsible for what it serves.")
             }

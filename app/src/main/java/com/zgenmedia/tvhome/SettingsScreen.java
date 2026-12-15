@@ -306,6 +306,72 @@ final class SettingsScreen implements Overlay {
         if (target != null) target.requestFocus();
     }
 
+    private boolean offersAsked;
+
+    /**
+     * Apps & services: the streaming services the viewer has. They decide the "On ..." rows of
+     * For you and which apps a title's page offers to open it in. Until anything is chosen, the
+     * streaming apps on this device are taken as the answer.
+     */
+    private void servicesGroup() {
+        LinearLayout g = group(R.string.set_group_services);
+        info(g, a.getString(prefs.tmdbKey().isEmpty() ? R.string.set_services_hint_nokey : R.string.set_services_hint));
+        final java.util.Set<String> mine = Services.mine(prefs, a::hasApp);
+        final java.util.Set<String> here = Services.installed(a::hasApp);
+        for (Services.Offer o : Services.offers(a)) {
+            final String name = o.name;
+            String hint = a.getString(here.contains(name) ? R.string.set_services_installed : R.string.set_services_subscription);
+            toggleRow(g, "svc:" + name, name, hint, mine.contains(name), () -> {
+                java.util.Set<String> now = Services.mine(prefs, a::hasApp);
+                if (!now.remove(name)) now.add(name);
+                prefs.setMyServices(now);
+                apply(HOME_SCREEN);
+            });
+            View row = controls.get("svc:" + name);
+            if (row instanceof LinearLayout) ((LinearLayout) row).addView(serviceIcon(o), 0);
+        }
+        // This country's own list, with logos, once a week when there's a TMDB key.
+        if (!offersAsked && !prefs.tmdbKey().isEmpty()) {
+            offersAsked = true;
+            final String key = prefs.tmdbKey();
+            new Thread(() -> { if (Services.refreshOffers(a, key)) a.runOnUiThread(() -> { if (section == HOME) fillPane(); }); }, "phonetv-services").start();
+        }
+    }
+
+    /** The service's logo: its app's icon when installed, else TMDB's logo, else its first letter. */
+    private View serviceIcon(Services.Offer o) {
+        int size = ui.dp(40);
+        android.graphics.drawable.Drawable icon = null;
+        for (Services.Service sv : Services.ALL) {
+            if (!Services.keyOf(sv.name).equals(o.name)) continue;
+            for (String pkg : sv.packages) {
+                try { icon = a.getPackageManager().getApplicationIcon(pkg); break; } catch (android.content.pm.PackageManager.NameNotFoundException absent) { /* next */ }
+            }
+        }
+        View v;
+        if (icon != null) {
+            android.widget.ImageView iv = new Art(a);
+            iv.setImageDrawable(icon);
+            v = iv;
+        } else if (!o.logo.isEmpty()) {
+            android.widget.ImageView iv = new Art(a);
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            iv.setBackground(ui.round(Ui.SURFACE, 8));
+            a.images.load(iv, o.logo, size, false, null);
+            v = iv;
+        } else {
+            TextView letter = ui.label(o.name.substring(0, 1).toUpperCase(java.util.Locale.ROOT), 18, Ui.TEXT, Ui.BOLD);
+            letter.setGravity(Gravity.CENTER);
+            letter.setBackground(ui.round(0x33FFFFFF, 8));
+            v = letter;
+        }
+        v.setClipToOutline(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+        lp.rightMargin = ui.dp(14);
+        v.setLayoutParams(lp);
+        return v;
+    }
+
     /** Which card on the page a control sits in (counted from the top), or -1. */
     private int groupOf(View v) {
         View at = v;
@@ -397,6 +463,8 @@ final class SettingsScreen implements Overlay {
             toggle(people, "profileAsk", R.string.profile_ask, R.string.profile_ask_hint, Profiles.askOnStart(a),
                     () -> { Profiles.setAskOnStart(a, !Profiles.askOnStart(a)); apply(PANE); });
         }
+
+        servicesGroup();
 
         LinearLayout banner = group(R.string.set_group_banner);
         toggle(banner, "hero", R.string.set_hero, R.string.set_hero_hint, prefs.showHero(),
@@ -929,6 +997,10 @@ final class SettingsScreen implements Overlay {
     }
 
     private void toggle(LinearLayout group, String key, int title, int hint, boolean on, Runnable flip) {
+        toggleRow(group, key, a.getString(title), hint == 0 ? null : a.getString(hint), on, flip);
+    }
+
+    private void toggleRow(LinearLayout group, String key, String title, String hint, boolean on, Runnable flip) {
         FrameLayout track = new FrameLayout(a);
         track.setBackground(ui.round(on ? Ui.ACCENT : 0x33FFFFFF, 12));
         View knob = new View(a);
@@ -940,7 +1012,7 @@ final class SettingsScreen implements Overlay {
         FrameLayout holder = new FrameLayout(a);
         holder.addView(track, new FrameLayout.LayoutParams(ui.dp(42), ui.dp(24)));
         holder.setContentDescription(a.getString(on ? R.string.on : R.string.off));
-        pressRow(group, key, a.getString(title), hint == 0 ? null : a.getString(hint), holder, flip);
+        pressRow(group, key, title, hint, holder, flip);
     }
 
     private void action(LinearLayout group, String key, String title, String hint, String value, Runnable run) {

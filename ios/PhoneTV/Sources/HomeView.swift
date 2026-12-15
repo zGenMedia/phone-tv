@@ -92,6 +92,18 @@ struct HomeView: View {
                 }
             }
         }
+        // On your services: the add-on catalogs about each service the viewer has, as one row each.
+        var services: [Row] = []
+        for name in MyServices.known.map({ $0[0] }) where MyServices.chosen.contains(name) {
+            let lists = found.filter { $0.id.hasPrefix("http") && MyServices.mentions($0.name, name) }.map(\.items)
+            var seen = Set<String>(), items: [MediaItem] = []
+            for i in 0..<(lists.map(\.count).max() ?? 0) {
+                for l in lists where i < l.count && seen.insert(l[i].id).inserted { items.append(l[i]) }
+            }
+            if !items.isEmpty { services.append(Row(id: "svc:" + name, name: "On " + name, items: items)) }
+        }
+        let leading = found.prefix { $0.id.hasPrefix("trakt") }
+        found = Array(leading) + services + found.dropFirst(leading.count)
         rows = found
         HomeView.known = (Plex.linked ? [("plex-continue", "Plex: Continue watching"), ("plex-recent", "Plex: Recently added")] : [])
             + found.map { ($0.id, $0.name) }
