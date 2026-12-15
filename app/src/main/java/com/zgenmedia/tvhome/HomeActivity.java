@@ -165,6 +165,8 @@ public class HomeActivity extends Activity {
     CatalogRepository catalog;
     PlexClient plex;
     TraktClient trakt;
+    SimklClient simkl;
+    private SimklClient.Pin simklPin; // a Simkl sign-in waiting for the user, if any
     private HeroMood heroMood;
     Updater updater;
     boolean tvDevice;          // Shield, Fire TV, Google TV: remote-first, no touch
@@ -290,6 +292,7 @@ public class HomeActivity extends Activity {
             @Override public void merge(JSONObject theirs, JSONObject settings) { mergeFromHousehold(theirs, settings); }
         });
         trakt = new TraktClient(this, prefs);
+        simkl = new SimklClient(this, prefs);
         library = Library.of(this);
         people = new People(this);
         studios = new Studios(this);
@@ -1979,7 +1982,7 @@ public class HomeActivity extends Activity {
     }
 
     void refreshTrakt() {
-        if (!trakt.isConfigured()) {
+        if (!trakt.isConfigured() && !simkl.signedIn()) {
             if (!traktRows.isEmpty() || !traktErrors.isEmpty()) {
                 traktRows = Collections.emptyList(); traktErrors = Collections.emptyList(); renderPreservingScroll();
             }
@@ -1987,7 +1990,8 @@ public class HomeActivity extends Activity {
         }
         io.execute(() -> {
             List<String> errors = new ArrayList<>();
-            List<TraktClient.TraktRow> rows = trakt.fetchAll(errors);
+            List<TraktClient.TraktRow> rows = trakt.isConfigured() ? trakt.fetchAll(errors) : new ArrayList<>();
+            rows.addAll(simkl.rows(errors));
             main.post(() -> { traktRows = rows; traktErrors = errors; renderPreservingScroll(); });
         });
     }
@@ -2288,11 +2292,12 @@ public class HomeActivity extends Activity {
         });
     }
 
-    private void refreshTraktPaused() {
-        if (!trakt.signedIn()) { traktPaused = Collections.emptyList(); return; }
+    void refreshTraktPaused() {
+        if (!trakt.signedIn() && !simkl.signedIn()) { traktPaused = Collections.emptyList(); return; }
         io.execute(() -> {
-            List<MediaItem> found;
-            try { found = trakt.paused(); } catch (IOException | JSONException | RuntimeException e) { return; }
+            List<MediaItem> found = new ArrayList<>();
+            try { if (trakt.signedIn()) found.addAll(trakt.paused()); } catch (IOException | JSONException | RuntimeException ignored) { }
+            try { found.addAll(simkl.paused()); } catch (IOException | JSONException | RuntimeException ignored) { }
             main.post(() -> { traktPaused = found; if (tab == TAB_FOR_YOU) renderPreservingScroll(); });
         });
     }
@@ -5456,6 +5461,98 @@ public class HomeActivity extends Activity {
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    /** Simkl's own Client ID, which every viewer makes for themselves at simkl.com. */
+    void editSimklId(Runnable done) {
+        askText(R.string.set_simkl_id, R.string.simkl_id_help, prefs.simklClientId(), id -> {
+            if (!id.equals(prefs.simklClientId())) { prefs.setSimklClientId(id); simkl.signOut(); }
+            if (done != null) done.run();
+        });
+    }
+
+    void signInSimkl() {
+        if (!simkl.hasClientId()) { editSimklId(() -> { if (simkl.hasClientId()) signInSimkl(); }); return; }
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding((int) (24 * d), (int) (8 * d), (int) (24 * d), 0);
+        TextView help = new TextView(this);
+        help.setText(R.string.simkl_signin_help);
+        help.setTextColor(Ui.TEXT_DIM);
+        help.setTextSize(15);
+        form.addView(help);
+        TextView code = new TextView(this);
+        code.setText(R.string.plex_link_waiting);
+        code.setTextColor(Ui.TEXT);
+        code.setTextSize(20);
+        code.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        code.setGravity(Gravity.CENTER);
+        code.setPadding(0, (int) (16 * d), 0, (int) (12 * d));
+        form.addView(code, new LinearLayout.LayoutParams(-1, -2));
+
+        AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(R.string.simkl_signin_title)
+                .setView(form)
+                .setPositiveButton(R.string.plex_open_link, null)
+                .setNegativeButton(R.string.plex_cancel_link, (dlg, w) -> simklPin = null)
+                .create();
+        dialog.setOnShowListener(x -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                SimklClient.Pin p = simklPin;
+                if (!openUrl(p == null ? SimklClient.PIN_URL : SimklClient.PIN_URL + "/" + p.user, null)) toast(getString(R.string.plex_no_browser));
+            });
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+        });
+        dialog.show();
+
+        Runnable showCode = () -> { if (simklPin == null) return; code.setText(simklPin.user); code.setTextSize(40); code.setLetterSpacing(0.2f); };
+        if (simklPin != null && System.currentTimeMillis() < simklPin.expiresAt) { showCode.run(); return; }
+        new Thread(() -> {
+            SimklClient.Pin p;
+            try { p = simkl.startSignIn(); }
+            catch (IOException | JSONException e) {
+                final String reason = CatalogRepository.describe(e);
+                main.post(() -> { dialog.dismiss(); toast(getString(R.string.simkl_signin_failed, reason)); });
+                return;
+            }
+            simklPin = p;
+            main.post(showCode);
+            try {
+                while (simklPin == p) {
+                    Thread.sleep(p.intervalSec * 1000L);
+                    if (simklPin != p) return;
+                    boolean done;
+                    try { done = simkl.pollSignIn(p); }
+                    catch (SimklClient.SignInEnded e) { throw e; }
+                    catch (IOException | JSONException e) { continue; }
+                    if (!done) continue;
+                    simklPin = null;
+                    main.post(() -> {
+                        if (dialog.isShowing()) dialog.dismiss();
+                        String name = prefs.simklAccount();
+                        toast(getString(R.string.trakt_signed_in, name.isEmpty() ? "Simkl" : name));
+                        refreshTrakt();
+                        refreshTraktPaused();
+                        if (overlay instanceof SettingsScreen) overlay.rebuild();
+                    });
+                    return;
+                }
+            } catch (SimklClient.SignInEnded e) {
+                simklPin = null;
+                main.post(() -> { if (dialog.isShowing()) dialog.dismiss(); toast(getString(R.string.trakt_signin_expired)); });
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        }, "phonetv-simkl-signin").start();
+    }
+
+    void signOutSimkl() {
+        simkl.signOut();
+        simklPin = null;
+        refreshTrakt();
+        refreshTraktPaused();
+        if (overlay instanceof SettingsScreen) overlay.rebuild();
     }
 
     void signOutTrakt() {
