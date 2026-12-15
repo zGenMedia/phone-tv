@@ -162,7 +162,7 @@ final class BrowserSetup {
                 + (message == null ? "" : "<div class=\"msg" + (good ? " ok" : "") + "\">" + esc(message) + "</div>")
                 + "<form method=\"post\" action=\"/\">"
                 + "<label>Code on the TV<input name=\"code\" inputmode=\"numeric\" autocomplete=\"off\" required placeholder=\"6 digits\"></label>"
-                + "<label>Add-on links<small>One per line. Stremio and Nuvio add-on (manifest) links both work.</small><textarea name=\"addons\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"></textarea></label>"
+                + "<label>Add-on links<small>One per line. Stremio add-on (manifest) links work.</small><textarea name=\"addons\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"></textarea></label>"
                 + "<label>TMDB key<small>Optional. The \"API Key\" from themoviedb.org.</small><input name=\"tmdb\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
                 + "<label>Trakt username<small>Optional, for a public profile. To sign in instead, choose Trakt on the TV and enter its code at trakt.tv/activate.</small><input name=\"traktUser\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
                 + "<label>Trakt list links<small>Optional. One per line.</small><textarea name=\"traktLists\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"></textarea></label>"

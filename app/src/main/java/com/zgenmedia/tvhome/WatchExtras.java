@@ -15,7 +15,7 @@ import org.json.JSONObject;
  * What the player shows around a film or episode, beyond the picture itself:
  *
  *  - where the intro, recap and end credits fall, for the Skip button and for timing
- *    the "up next" card (IntroDB, the open database Nuvio also reads);
+ *    the "up next" card (IntroDB, an open database);
  *  - the line shown as it starts: its score, year, length and genres (the catalog),
  *    and its age rating when the user has added a TMDB key;
  *  - titles like it (Trakt), for the row under the controls;

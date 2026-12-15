@@ -16,8 +16,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The sources for one movie or episode, from the user's add-ons, the way Nuvio
- * lists them: the title's artwork behind, a chip per add-on to narrow the list,
+ * The sources for one movie or episode, from the user's add-ons, listed
+ * like this: the title's artwork behind, a chip per add-on to narrow the list,
  * and each source as a card.
  *
  * A card answers "which one?" at a glance: the picture quality large on the left with

@@ -12,7 +12,7 @@ local.properties
 *.iml
 .DS_Store
 
-# Signing material — never commit
+# Signing material, never commit
 keystore/
 keystore.properties
 *.jks

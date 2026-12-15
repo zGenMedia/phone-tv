@@ -61,7 +61,7 @@ final class Motion {
     }
 
     /**
-     * A critically damped spring driving a scroller, the way Compose (and so Nuvio) moves its
+     * A critically damped spring driving a scroller, the way Compose moves its
      * rows. The point of a spring over a fixed-length animation: when the remote is held and
      * a new target arrives every key repeat, the spring keeps its speed and simply re-aims,
      * so the page flows. Restarting an eased animation each time made it lurch on every

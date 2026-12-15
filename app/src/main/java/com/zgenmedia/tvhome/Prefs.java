@@ -544,7 +544,7 @@ final class Prefs {
     String autoPlayMatch() { return sp.getString("autoPlayMatch", ""); }
     void setAutoPlayMatch(String words) { sp.edit().putString("autoPlayMatch", words == null ? "" : words.trim()).apply(); }
 
-    /** Skip the source list and play the first source, as Nuvio's auto-play does. */
+    /** Skip the source list and play the first source. */
     boolean autoPlayFirst() { return sp.getBoolean("autoPlayFirst", false); }
     void setAutoPlayFirst(boolean on) { sp.edit().putBoolean("autoPlayFirst", on).apply(); }
 

@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Stremio add-ons: the open protocol Stremio and Nuvio use to find streams,
+ * Stremio add-ons: the open protocol Stremio uses to find streams,
  * subtitles and extra catalogs. An add-on is a web address serving a
  * manifest.json; everything else is a JSON request under the same address.
  *

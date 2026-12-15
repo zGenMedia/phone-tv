@@ -219,7 +219,7 @@ final class LiveTV: ObservableObject {
         let data = try await Net.data(s.url)
         guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1),
               text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\u{FEFF}", with: "").hasPrefix("#EXTM3U") else {
-            throw Net.Failure.notJSON("\(URL(string: s.url)?.host ?? "That link") — it isn't a playlist")
+            throw Net.Failure.notJSON("\(URL(string: s.url)?.host ?? "That link"): it isn't a playlist")
         }
         var out: [Channel] = []
         var seen = Set<String>()
@@ -287,10 +287,10 @@ final class LiveTV: ObservableObject {
         let api = "\(s.url)/player_api.php?username=\(LiveTV.enc(s.user))&password=\(LiveTV.enc(s.pass))"
         let who = try await Net.json(api)
         guard let user = who.obj("user_info"), (user.int("auth") ?? 0) != 0 else {
-            throw Net.Failure.notJSON("\(URL(string: s.url)?.host ?? "The server") — the login was refused")
+            throw Net.Failure.notJSON("\(URL(string: s.url)?.host ?? "The server"): the login was refused")
         }
         let status = user.str("status", "Active")
-        if status.lowercased() != "active" { throw Net.Failure.notJSON("\(URL(string: s.url)?.host ?? "The server") — the account is \(status)") }
+        if status.lowercased() != "active" { throw Net.Failure.notJSON("\(URL(string: s.url)?.host ?? "The server"): the account is \(status)") }
         var names: [String: String] = [:]
         if let d = try? await Net.data(api + "&action=get_live_categories"),
            let cats = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] {

@@ -120,7 +120,7 @@ androidComponents {
 
 dependencies {
     // The built-in player (optional to use: titles still hand off to Stremio, Nuvio or Plex).
-    // Media3 is Google's own player library, the same engine Nuvio and most Android TV apps use.
+    // Media3 is Google's own player library, the same engine most Android TV apps use.
     def media3 = '1.11.1'
     implementation "androidx.media3:media3-exoplayer:$media3"
     implementation "androidx.media3:media3-exoplayer-hls:$media3"

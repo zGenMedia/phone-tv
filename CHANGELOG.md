@@ -3,7 +3,7 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
-## 0.45.0 — 2026-12-15
+## 0.45.0 (2026-12-15)
 
 ### Added
 - **Source filters** (Settings › Playback): hide CAM and telesync copies, 4K,
@@ -13,7 +13,7 @@ version is shown in the app's footer and at the top of Settings.
 - **Get the next episode ready** (on by default): near the end of an episode
   its next episode's sources are found already, so Next starts at once.
 
-## 0.44.0 — 2026-12-15
+## 0.44.0 (2026-12-15)
 
 ### Added
 - **MDBList ratings** (Settings › Sources): with a free mdblist.com key, title
@@ -35,7 +35,7 @@ version is shown in the app's footer and at the top of Settings.
   the end), and "Still watching?" after a number of episodes in a row.
 - **Loading**: load ahead standard, more (2 min) or most (4 min).
 
-## 0.43.0 — 2026-12-15
+## 0.43.0 (2026-12-15)
 
 ### Added
 - **Settings › System › Check this device.** Measures the delay to the servers,
@@ -47,7 +47,7 @@ version is shown in the app's footer and at the top of Settings.
 - **Picture colour**: Lighter (half the memory, the default) or Full colour for
   posters and photos.
 
-## 0.42.0 — 2026-12-15
+## 0.42.0 (2026-12-15)
 
 ### Added
 - **Settings › Home screen › Apps & services.** Turn on the streaming services
@@ -62,7 +62,7 @@ version is shown in the app's footer and at the top of Settings.
 - A focused card that grows is drawn above the card next to it instead of
   under it.
 
-## 0.41.0 — 2026-12-15
+## 0.41.0 (2026-12-15)
 
 ### Improved
 - **Smoother moving around.** Holding an arrow now steps at a steady pace
@@ -87,7 +87,7 @@ version is shown in the app's footer and at the top of Settings.
   with "couldn't keep the download". Downloads now take turns, and pressing
   the plug-in twice doesn't start it twice.
 
-## 0.40.1 — 2026-12-14
+## 0.40.1 (2026-12-14)
 
 ### Fixed
 - **A on a game controller is now exactly OK, and B exactly Back,
@@ -96,7 +96,7 @@ version is shown in the app's footer and at the top of Settings.
   controller's A was missed wherever a screen hadn't been taught it; it's now
   turned into the remote's OK as soon as it arrives.
 
-## 0.40.0 — 2026-12-14
+## 0.40.0 (2026-12-14)
 
 ### Added
 - **Second player engine, as a plug-in.** Settings › Plug-ins › Second player
@@ -114,7 +114,7 @@ version is shown in the app's footer and at the top of Settings.
   engine. A complete app that adds it is installed as base app and plug-ins
   from then on; removing it goes back to the complete download.
 
-## 0.39.1 — 2026-12-13
+## 0.39.1 (2026-12-13)
 
 ### Fixed
 - **A on a game controller now presses what is under the remote** in the TV
@@ -123,7 +123,7 @@ version is shown in the app's footer and at the top of Settings.
   under it (a new channel, a new minute), the remote stays at the same place
   along the row; and if nothing has it, the first press puts it back.
 
-## 0.39.0 — 2026-12-13
+## 0.39.0 (2026-12-13)
 
 Streams play more often. Nothing on screen changes; this is all in how a
 stream is fetched and what happens when it trips.
@@ -161,7 +161,7 @@ stream is fetched and what happens when it trips.
   failing the request; pieces of a stream are retried a little more, and not
   at all for answers that won't change.
 
-## 0.38.2 — 2026-12-11
+## 0.38.2 (2026-12-11)
 
 ### Changed
 - **Left and right always move a film or episode back and forward.** When
@@ -175,7 +175,7 @@ stream is fetched and what happens when it trips.
   the first line to the second; only Down from the last line opens "More
   like this". Up goes back a line, then to the time bar.
 
-## 0.38.1 — 2026-12-09
+## 0.38.1 (2026-12-09)
 
 ### Added
 - **OK twice on a channel shows the channels watched lately,** with the one
@@ -196,7 +196,7 @@ stream is fetched and what happens when it trips.
   sign-in, and each new key one fetches ends the other's. A TV whose key is
   turned away now fetches its own and tries again, instead of failing.
 
-## 0.38.0 — 2026-12-09
+## 0.38.0 (2026-12-09)
 
 ### Added
 - **Live TV looks like a TV box.** Nothing covers the picture until it's
@@ -219,7 +219,7 @@ stream is fetched and what happens when it trips.
 - Up and down still change channel; left and right, play/pause and the
   full control bar (now under Options) work as before.
 
-## 0.37.1 — 2026-12-07
+## 0.37.1 (2026-12-07)
 
 ### Changed
 - **An update is the complete download for anyone running the complete
@@ -227,7 +227,7 @@ stream is fetched and what happens when it trips.
   pieces: the app updates the way it always did. Only an install that chose
   the base app, or took a plug-in out, is updated as base app and plug-ins.
 
-## 0.37.0 — 2026-12-07
+## 0.37.0 (2026-12-07)
 
 ### Added
 - **A base app and plug-ins.** Phone TV now comes two ways. The base app
@@ -254,7 +254,7 @@ stream is fetched and what happens when it trips.
   straight to another device with the code still carries them.
 - The per-processor downloads from 0.36.1 are replaced by the base app.
 
-## 0.36.1 — 2026-12-08
+## 0.36.1 (2026-12-08)
 
 ### Changed
 - **Smaller downloads.** Besides the one download that fits everything,
@@ -272,7 +272,7 @@ stream is fetched and what happens when it trips.
 - Choices with four buttons stack instead of squeezing Cancel against the
   edge.
 
-## 0.36.0 — 2026-12-08
+## 0.36.0 (2026-12-08)
 
 ### Added
 - **Set-up guide.** A new install opens on a short guide. It first asks what
@@ -303,13 +303,13 @@ stream is fetched and what happens when it trips.
   pictures and cache (never your set-up, library or scenes), and only then
   says how many MB to free.
 
-## 0.35.1 — 2026-12-07
+## 0.35.1 (2026-12-07)
 
 ### Fixed
 - Top 10s always show the latest votes, and a list its owner took down no
   longer shows up: the site's host was answering from an old copy.
 
-## 0.35.0 — 2026-12-07
+## 0.35.0 (2026-12-07)
 
 ### Added
 - **Open someone's top 10 by its code.** Every list on zgenmedia.com/tv/scenes
@@ -328,7 +328,7 @@ stream is fetched and what happens when it trips.
   while it is closing still counts. Two presses count as twice up to 0.9
   seconds apart (was 0.6), which suits a remote better.
 
-## 0.34.0 — 2026-12-07
+## 0.34.0 (2026-12-07)
 
 ### Added
 - **Live TV from your own playlist.** Channels › Live TV takes an M3U link
@@ -366,7 +366,7 @@ stream is fetched and what happens when it trips.
   you saved, in one row. Saved actors carry a star in every cast row, and
   the cast heading says to hold an actor to save them.
 
-## 0.33.0 — 2026-12-07
+## 0.33.0 (2026-12-07)
 
 ### Added
 - **Share top 10, in plain sight.** A title's page now has Share top 10
@@ -402,7 +402,7 @@ stream is fetched and what happens when it trips.
 - A shared top 10's link goes to its page on the site when it was posted,
   and still carries the scenes, so an older Phone TV opens it as before.
 
-## 0.32.0 — 2026-12-06
+## 0.32.0 (2026-12-06)
 
 ### Added
 - **Favorite scenes.** While something plays, Save scene (in the controls,
@@ -438,7 +438,7 @@ stream is fetched and what happens when it trips.
 - **Trailers opening the last video played in YouTube.** YouTube is now
   started afresh with the trailer.
 
-## 0.31.0 — 2026-12-02
+## 0.31.0 (2026-12-02)
 
 ### Added
 - **Download services: Real-Debrid, TorBox and Premiumize** (Settings ›
@@ -465,7 +465,7 @@ stream is fetched and what happens when it trips.
 - Torrents played on the device now share as little as possible unless
   sharing is turned on. They used to share freely.
 
-## 0.30.1 — 2026-12-02
+## 0.30.1 (2026-12-02)
 
 ### Added
 - **Uninstall Phone TV** (Settings › System › Erase or uninstall), with the
@@ -484,7 +484,7 @@ stream is fetched and what happens when it trips.
 - The rules that keep each update compatible with the last are written
   down in COMPATIBILITY.md.
 
-## 0.30.0 — 2026-12-02
+## 0.30.0 (2026-12-02)
 
 A pass over the whole app for things that were plainly missing.
 
@@ -514,7 +514,7 @@ A pass over the whole app for things that were plainly missing.
 - Subtitle timing is offered in the player only when subtitles are on.
 - The banner's arrows are named for screen readers in the app's language.
 
-## 0.29.1 — 2026-12-01
+## 0.29.1 (2026-12-01)
 
 ### Changed
 - **Title pages show their picture whole.** On a TV or a phone held
@@ -525,7 +525,7 @@ A pass over the whole app for things that were plainly missing.
   Settings › Look › Clear picture on title pages turns it off, for the
   look as it was.
 
-## 0.29.0 — 2026-12-01
+## 0.29.0 (2026-12-01)
 
 ### Added
 - **New episodes for you**, a row on the home screen. For the shows in
@@ -547,7 +547,7 @@ A pass over the whole app for things that were plainly missing.
   way holding it and choosing Open does. It used to send the app back to
   the top of For you each time.
 
-## 0.28.2 — 2026-12-01
+## 0.28.2 (2026-12-01)
 
 ### Fixed
 - **Moving around was slow on weaker devices.** Scrolling to a card was
@@ -563,7 +563,7 @@ A pass over the whole app for things that were plainly missing.
 - Opening a programme that was found on the other shelf now opens it as
   what it is.
 
-## 0.28.1 — 2026-12-01
+## 0.28.1 (2026-12-01)
 
 ### Fixed
 - **"Update didn't install: … No such file".** A downloaded update waited
@@ -580,7 +580,7 @@ A pass over the whole app for things that were plainly missing.
 - A failed install shows its whole reason in a box, not a line that runs
   off the screen.
 
-## 0.28.0 — 2026-12-01
+## 0.28.0 (2026-12-01)
 
 ### Added
 - **When the next episode airs.** A show with an episode still to come says
@@ -604,7 +604,7 @@ A pass over the whole app for things that were plainly missing.
   first time now restarts the video at the same spot, keeping the sound
   and subtitle choices.
 
-## 0.27.2 — 2026-11-30
+## 0.27.2 (2026-11-30)
 
 ### Changed
 - **Search answers faster.** Films, shows and actors are now looked up at
@@ -617,7 +617,7 @@ A pass over the whole app for things that were plainly missing.
   letter or returning to a search shows its results at once.
 - A result in focus keeps the focus when more results arrive.
 
-## 0.27.1 — 2026-11-30
+## 0.27.1 (2026-11-30)
 
 ### Fixed
 - **The floating outline sitting off its card.** On some cards (the
@@ -627,7 +627,7 @@ A pass over the whole app for things that were plainly missing.
   card is actually drawn. It also follows a page that is sliding into
   place, and re-checks its card whenever anything scrolls.
 
-## 0.27.0 — 2026-11-29
+## 0.27.0 (2026-11-29)
 
 ### Added
 - **A source that fails gives way to the next one**, without going back to
@@ -668,7 +668,7 @@ A pass over the whole app for things that were plainly missing.
 - A change that only touches history or Continue watching now redraws the
   home screen when it arrives from another device.
 
-## 0.26.1 — 2026-11-29
+## 0.26.1 (2026-11-29)
 
 ### Fixed
 - **The slowdown after adding a TV guide.** Reading the guide was the cause:
@@ -693,7 +693,7 @@ A pass over the whole app for things that were plainly missing.
 - **Favourite channel cards show the artwork** of the film or show that is
   on, with the channel, title and time left over it.
 
-## 0.26.0 — 2026-11-29
+## 0.26.0 (2026-11-29)
 
 ### Added
 - **Household: keep your devices the same.** Settings › System › Household
@@ -715,7 +715,7 @@ A pass over the whole app for things that were plainly missing.
   Only films and series the catalog recognises can be shown; the rest of the
   day is filled from Phone TV's own line-up. A note says so the first time.
 
-## 0.25.1 — 2026-11-29
+## 0.25.1 (2026-11-29)
 
 ### Fixed
 - **Settings no longer jumps to the top** after a choice is made; the page
@@ -730,7 +730,7 @@ A pass over the whole app for things that were plainly missing.
 - The TV guide's settings are under Settings › Sources.
 - A channel card shows what is on and next, and opens the title's page.
 
-## 0.25.0 — 2026-11-29
+## 0.25.0 (2026-11-29)
 
 ### Added
 - **What's on, from your own TV guide.** Give Phone TV the address of an
@@ -753,7 +753,7 @@ A pass over the whole app for things that were plainly missing.
 - The guide is read and kept off the main thread, and the time-left labels
   update in place rather than by redrawing the page.
 
-## 0.24.0 — 2026-11-29
+## 0.24.0 (2026-11-29)
 
 ### Added
 - **Torrent sources play in the built-in player, with nothing else
@@ -770,7 +770,7 @@ A pass over the whole app for things that were plainly missing.
 - The download is larger (about 29 MB, from 7) because the engine is built
   in for every processor Android runs on.
 
-## 0.23.0 — 2026-11-28
+## 0.23.0 (2026-11-28)
 
 ### Added
 - **Torrent sources play in the built-in player, through Stremio.** Phone TV
@@ -782,7 +782,7 @@ A pass over the whole app for things that were plainly missing.
 ### Changed
 - Torrent sources are listed only when Stremio is installed.
 
-## 0.22.1 — 2026-11-28
+## 0.22.1 (2026-11-28)
 
 ### Improved
 - **Artwork while a stream starts.** Instead of a black screen, the player
@@ -792,7 +792,7 @@ A pass over the whole app for things that were plainly missing.
   show stays for every episode of it, and other titles are left at Fit until
   changed themselves.
 
-## 0.22.0 — 2026-11-28
+## 0.22.0 (2026-11-28)
 
 ### Added
 - **A QR code when sharing on a TV.** Share on a TV now shows the link as a
@@ -808,7 +808,7 @@ A pass over the whole app for things that were plainly missing.
 - The check for a next episode is tried a second time if the first request
   is dropped.
 
-## 0.21.1 — 2026-11-28
+## 0.21.1 (2026-11-28)
 
 ### Improved
 - **Panorama keeps the whole picture.** An old 4:3 show now fills a
@@ -817,7 +817,7 @@ A pass over the whole app for things that were plainly missing.
 - **16:9 and 4:3 picture modes**, by those names, alongside Fit, Crop,
   Stretch, Panorama and the zooms.
 
-## 0.21.0 — 2026-11-28
+## 0.21.0 (2026-11-28)
 
 ### Added
 - **Your streaming apps come first.** When a title is on a streaming app
@@ -834,7 +834,7 @@ A pass over the whole app for things that were plainly missing.
   built-in player, an add-on that finds sources) is actually installed.
   Settings for add-ons and the Stremio link are unchanged.
 
-## 0.20.1 — 2026-11-28
+## 0.20.1 (2026-11-28)
 
 ### Fixed
 - **Shows that opened with no episodes.** A show reached from a film-series
@@ -855,7 +855,7 @@ A pass over the whole app for things that were plainly missing.
 - Actor pages no longer carry source labels under the photo. Credits are in
   Settings › About and the README.
 
-## 0.20.0 — 2026-11-28
+## 0.20.0 (2026-11-28)
 
 ### Added
 - **Picture modes.** A Picture button in the player fits the picture eight
@@ -874,7 +874,7 @@ A pass over the whole app for things that were plainly missing.
   chosen now ("Subtitles: Off", "Audio: English · 5.1") without opening
   anything; then Next episode, Episodes, More like this and Sources.
 
-## 0.19.0 — 2026-11-28
+## 0.19.0 (2026-11-28)
 
 ### Changed
 - **The video player library is now Media3 1.11.1** (from 1.5.1): six
@@ -898,7 +898,7 @@ A pass over the whole app for things that were plainly missing.
   the next episode, and exactly when the card at the credits is due or why
   it isn't coming.
 
-## 0.18.2 — 2026-11-27
+## 0.18.2 (2026-11-27)
 
 ### Improved
 - **"Play the first source" moves on when a source is dead.** If the source
@@ -919,7 +919,7 @@ A pass over the whole app for things that were plainly missing.
 - Housekeeping from a full pass with every compiler and lint warning on:
   unused text removed, and a few old calls replaced.
 
-## 0.18.1 — 2026-11-27
+## 0.18.1 (2026-11-27)
 
 ### Fixed
 - **The top menu can always be reached.** On Movies and Shows the remote
@@ -940,7 +940,7 @@ A pass over the whole app for things that were plainly missing.
   press, along with the controls. Controls also no longer stay up if a key
   is pressed while the film is loading.
 
-## 0.18.0 — 2026-11-27
+## 0.18.0 (2026-11-27)
 
 ### Added
 - **Skip intro.** When a show's intro or recap is playing, a "Skip intro"
@@ -959,7 +959,7 @@ A pass over the whole app for things that were plainly missing.
 
 Each of the first three has its own switch in Settings › Playback.
 
-## 0.17.0 — 2026-11-26
+## 0.17.0 (2026-11-26)
 
 ### Added
 - **Faster loading over several connections.** Some hosts are slow over a
@@ -981,7 +981,7 @@ Each of the first three has its own switch in Settings › Playback.
 - **Quicker first launch and first scrolls.** The app's code is now compiled
   when it is installed, where before the device warmed it up during use.
 
-## 0.16.7 — 2026-11-26
+## 0.16.7 (2026-11-26)
 
 ### Improved
 - **Shared links show a preview card.** Post a link on Facebook, X or in a
@@ -990,7 +990,7 @@ Each of the first three has its own switch in Settings › Playback.
   network or studio with its logo. Links are now `zgenmedia.com/tv/…`; links
   shared before still open.
 
-## 0.16.6 — 2026-11-26
+## 0.16.6 (2026-11-26)
 
 ### Improved
 - **Shares carry their picture.** Sharing a movie, show, actor, network or
@@ -1005,7 +1005,7 @@ Each of the first three has its own switch in Settings › Playback.
   its own preview card on Facebook, X and messaging apps. Not yet live; see
   its README.
 
-## 0.16.5 — 2026-11-25
+## 0.16.5 (2026-11-25)
 
 ### Added
 - **Episodes in the player.** While watching a show, the control bar has an
@@ -1019,7 +1019,7 @@ Each of the first three has its own switch in Settings › Playback.
 - **Back from the player lands on the title's page**, wherever playback was
   started from (Continue watching, a channel, the sources list).
 
-## 0.16.4 — 2026-11-25
+## 0.16.4 (2026-11-25)
 
 ### Fixed
 - **4K sources that played sound over a black screen.** The player used to
@@ -1032,7 +1032,7 @@ Each of the first three has its own switch in Settings › Playback.
   on a device without a decoder for it is marked "May play without picture on
   this device", and auto-play passes over those for one that will show.
 
-## 0.16.3 — 2026-11-25
+## 0.16.3 (2026-11-25)
 
 ### Fixed
 - **No sound on many streams.** Phones and PC emulators have no decoder of
@@ -1046,7 +1046,7 @@ Each of the first three has its own switch in Settings › Playback.
 - The download is about 7 MB (it was under 1 MB): the audio decoder, for four
   processor types, is most of that.
 
-## 0.16.2 — 2026-11-25
+## 0.16.2 (2026-11-25)
 
 ### Added
 - **Set up from a phone or computer** (Settings › System). The TV shows an
@@ -1065,7 +1065,7 @@ Each of the first three has its own switch in Settings › Playback.
   device had (Plex, Trakt) and takes you to sign in here: sign-ins are never
   copied between devices.
 
-## 0.16.1 — 2026-11-25
+## 0.16.1 (2026-11-25)
 
 ### Fixed
 - **The window no longer flips between landscape and portrait** on BlueStacks
@@ -1078,7 +1078,7 @@ Each of the first three has its own switch in Settings › Playback.
   BlueStacks, which can't be seen by other devices, each screen now says so
   and tells you which way round to do it.
 
-## 0.16.0 — 2026-11-25
+## 0.16.0 (2026-11-25)
 
 ### Added
 - **Share anything.** A Share button on every movie, show, actor, network and
@@ -1099,7 +1099,7 @@ Each of the first three has its own switch in Settings › Playback.
   are left, the next title starts instead. Joining where the channel is stays
   available from a long press, or as the default in Settings › Playback.
 
-## 0.15.0 — 2026-11-25
+## 0.15.0 (2026-11-25)
 
 ### Added
 - **Channels.** A TV guide of always-on line-ups to tune in to instead of
@@ -1132,7 +1132,7 @@ Each of the first three has its own switch in Settings › Playback.
   cards wanting the same picture share one download; the next banner is
   fetched ahead; and image threads are no longer throttled as background work.
 
-## 0.14.0 — 2026-11-25
+## 0.14.0 (2026-11-25)
 
 ### Added
 - **Trailers in the banner.** Stay on a featured title for three seconds and its
@@ -1162,7 +1162,7 @@ Each of the first three has its own switch in Settings › Playback.
 - **Home-screen and install instructions** on Shield, Android TV and Google TV
   no longer describe Fire TV menus.
 
-## 0.13.2 — 2026-11-25
+## 0.13.2 (2026-11-25)
 
 ### Fixed
 - **Import from Stremio now brings the add-ons over.** After the code was
@@ -1171,15 +1171,15 @@ Each of the first three has its own switch in Settings › Playback.
 - The import shows what it's doing, lists what was added, and names anything
   that failed with the reason instead of closing silently.
 
-## 0.13.1 — 2026-11-25
+## 0.13.1 (2026-11-25)
 
 ### Fixed
 - *Import from Stremio* said "Open plex.tv/link" on its button. It now says
   and opens link.stremio.com.
 
-## 0.13.0 — 2026-11-25
+## 0.13.0 (2026-11-25)
 
-### Added — TV and film
+### Added, TV and film
 - **Built-in player.** Pick *Phone TV* as the player (Settings › Playback) and
   titles play right here from your Stremio add-ons: a sources page per movie or
   episode, audio and subtitle choice, resume, and *Next episode*. Torrent
@@ -1210,7 +1210,7 @@ Each of the first three has its own switch in Settings › Playback.
 ### Fixed
 - Opening an actor who is only listed on TVmaze no longer closes the app.
 
-## 0.12.5 — 2026-11-23
+## 0.12.5 (2026-11-23)
 
 ### Fixed
 - **You can always see where you are.** The button under the remote turns
@@ -1224,7 +1224,7 @@ Each of the first three has its own switch in Settings › Playback.
   World (2026) go from 3 names to 60.
 - **Nuvio opens the episode you picked**, not just the show (Nuvio for TV).
 
-## 0.12.4 — 2026-11-23
+## 0.12.4 (2026-11-23)
 
 ### Added
 - **Move your setup without a file.** Settings › *Send my setup to another
@@ -1238,7 +1238,7 @@ Each of the first three has its own switch in Settings › Playback.
 - Saving or restoring a setup file could crash Phone TV with some file apps
   (NVIDIA Shield). Problems are now reported instead.
 
-## 0.12.3 — 2026-11-18
+## 0.12.3 (2026-11-18)
 
 ### Fixed
 - Fuller casts. Each title now lists up to 40 people, merging the catalog's
@@ -1250,7 +1250,7 @@ Each of the first three has its own switch in Settings › Playback.
 - Actor search and filmographies no longer lose people or titles that
   Wikidata names in more than one language.
 
-## 0.12.2 — 2026-11-18
+## 0.12.2 (2026-11-18)
 
 ### Added
 - **Search finds actors, movies and shows.** Type (or say) a name in the
@@ -1264,20 +1264,20 @@ Each of the first three has its own switch in Settings › Playback.
   nominations and from the catalog's own search, which fills gaps in
   Wikidata's cast lists (Glory now shows up for Denzel Washington).
 
-## 0.12.1 — 2026-11-17
+## 0.12.1 (2026-11-17)
 
 ### Fixed
 - Trakt sign-in now works for everyone (Phone TV's Trakt app is approved
   for public use).
 
-## 0.12.0 — 2026-11-17
+## 0.12.0 (2026-11-17)
 
 ### Added
 - **Library tab.** Save any movie or show with **+ Library** on its page and
   find it under Library › Saved, and in a *Your library* row on For you
   (switch it off in Settings › Home screen). Sort by recently added, title,
   newest or rating; show movies, shows or both.
-- **Actors, shown the way Nuvio shows them.** A title page now has a
+- **Actor pages.** A title page now has a
   **Cast** shelf of round photos with each actor's name and the part they
   play. Choosing one opens their page: portrait, when and where they were
   born, a short biography, and **Filmography** as a shelf of posters you can
@@ -1293,7 +1293,7 @@ Each of the first three has its own switch in Settings › Playback.
   **Mark watched** on a title page adds one by hand. Sort by last watched,
   title or most watched. Phone TV can't see inside a player, so "watched"
   means "opened".
-- **Trakt sign-in, Nuvio's way.** Settings › Sources › *Sign in to Trakt*
+- **Trakt sign-in with a short code.** Settings › Sources › *Sign in to Trakt*
   shows a short code; enter it at trakt.tv/activate on any phone or
   computer and Phone TV signs itself in. No Client ID or username needed
   any more (both still work if you prefer them). Your Trakt **watchlist**
@@ -1325,12 +1325,7 @@ Each of the first three has its own switch in Settings › Playback.
 - In portrait, the Apps search keyboard closed as soon as it opened. The
   screen no longer rebuilds itself while you're typing.
 
-### Changed
-- The library, actor pages and history take their cue from
-  [Nuvio](https://github.com/NuvioMedia). They are written for Phone TV and
-  keep its look; no Nuvio code is included.
-
-## 0.10.0 — 2026-11-12
+## 0.10.0 (2026-11-12)
 
 ### Added
 - **Title page.** Choosing a movie or show opens a full-screen page with its
@@ -1360,19 +1355,19 @@ Each of the first three has its own switch in Settings › Playback.
   same link type can no longer swallow them.
 - Up from the page always lands on the current tab in the top menu.
 
-## 0.9.4 — 2026-11-10
+## 0.9.4 (2026-11-10)
 
 ### Changed
 - Stronger zoom on the selected card (when Selection style includes zoom),
   with extra room around rows so enlarged cards aren't clipped.
 
-## 0.9.3 — 2026-11-10
+## 0.9.3 (2026-11-10)
 
 ### Fixed
 - Full-width (and portrait) banner cut off the top of the artwork. The image
   is now anchored to the top and cropped from the bottom instead.
 
-## 0.9.2 — 2026-11-10
+## 0.9.2 (2026-11-10)
 
 ### Added
 - **Banner layout** now has three choices: details left, details right, or a
@@ -1385,7 +1380,7 @@ Each of the first three has its own switch in Settings › Playback.
 - Top menu tabs are plain text; only the tab under the remote (or finger)
   gets a light pill with dark text.
 
-## 0.9.1 — 2026-11-09
+## 0.9.1 (2026-11-09)
 
 ### Fixed
 - **Up never reached the top menu on TVs.** ScrollView's built-in arrow
@@ -1410,7 +1405,7 @@ Each of the first three has its own switch in Settings › Playback.
   Plex Home and switches between them (with PIN where required), so Continue
   watching matches who's on the couch.
 
-## 0.9.0 — 2026-11-09
+## 0.9.0 (2026-11-09)
 
 TV release: NVIDIA Shield, Google TV / Android TV and Fire TV.
 
@@ -1440,7 +1435,7 @@ TV release: NVIDIA Shield, Google TV / Android TV and Fire TV.
 - Built and lint-clean, but not run on Shield or Fire TV hardware by the
   maintainers at release time. Reports welcome.
 
-## 0.8.0 — 2026-11-09
+## 0.8.0 (2026-11-09)
 
 ### Added
 - **Built-in updates.** Phone TV checks `version.json` on launch and every
@@ -1454,7 +1449,7 @@ TV release: NVIDIA Shield, Google TV / Android TV and Fire TV.
   the SDK is preinstalled), moved to checkout/setup-java v5, and added the
   Gradle wrapper.
 
-## 0.7.0 — 2026-11-09
+## 0.7.0 (2026-11-09)
 
 ### Added
 - **Tune the hero.** A *Tune* button on the banner takes two or three words
@@ -1476,7 +1471,7 @@ TV release: NVIDIA Shield, Google TV / Android TV and Fire TV.
 - Wikidata may throttle during busy periods; the app keeps the normal hero and
   asks you to try again in a minute.
 
-## 0.6.0 — 2026-11-09
+## 0.6.0 (2026-11-09)
 
 ### Added
 - Keyboard / D-pad paging for the hero carousel (Left on *Watch*, Right on
@@ -1496,7 +1491,7 @@ TV release: NVIDIA Shield, Google TV / Android TV and Fire TV.
 - PIN polling no longer blocks catalog refreshes.
 - `app/build.gradle` was missing from the repository, so source builds failed.
 
-## 0.5.0 — 2026-11-08
+## 0.5.0 (2026-11-08)
 First public release.
 
 ### Added

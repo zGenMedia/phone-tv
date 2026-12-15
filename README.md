@@ -4,7 +4,7 @@
 
 **Android TV on mobile devices, finally.**
 
-A free, open-source, TV-style home screen that turns any Android phone — especially the old one in your drawer — into a streaming box. Runs on Windows PCs and Apple Silicon Macs too, through BlueStacks, for a clean lean-back screen on the big TV.
+A free, open-source, TV-style home screen that turns any Android phone (especially the old one in your drawer) into a streaming box. Runs on Windows PCs and Apple Silicon Macs too, through BlueStacks, for a clean lean-back screen on the big TV.
 
 [**Download the latest APK**](https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk) · [Website](https://zgenmedia.github.io/phone-tv/) · [Guide: turn any device into a TV](https://zgenmedia.github.io/phone-tv/guide.html) · [Support on Ko-fi](https://ko-fi.com/zgenmedia/tiers) · [zGenMedia](https://zgenmedia.com)
 
@@ -26,7 +26,7 @@ A free, open-source, TV-style home screen that turns any Android phone — espec
 
 ## Why
 
-Plenty of us have a 2–6 year old phone that still has a great screen, Wi-Fi, HDMI-over-USB-C or Cast, and enough power to stream 1080p. What it doesn't have is a living-room interface. Phone TV gives it one: a lean-back home screen with a featured carousel, a shelf of your streaming apps, and rows of what's on — closer to a Shield-style TV box than a phone launcher.
+Plenty of us have a 2–6 year old phone that still has a great screen, Wi-Fi, HDMI-over-USB-C or Cast, and enough power to stream 1080p. What it doesn't have is a living-room interface. Phone TV gives it one: a lean-back home screen with a featured carousel, a shelf of your streaming apps, and rows of what's on, closer to a Shield-style TV box than a phone launcher.
 
 ## Features
 
@@ -34,7 +34,7 @@ Plenty of us have a 2–6 year old phone that still has a great screen, Wi-Fi, H
 |---|---|
 | **TV home screen** | Hero carousel, *Your apps* shelf, Movies / Shows tabs, auto-hiding top bar |
 | **Runs Android TV apps** | Detects TV (leanback) editions of apps you've sideloaded and launches them correctly |
-| **TV-style tiles** | Real Android TV banners when an app ships one; otherwise a banner built from the app's adaptive icon — or any image you choose |
+| **TV-style tiles** | Real Android TV banners when an app ships one; otherwise a banner built from the app's adaptive icon, or any image you choose |
 | **Plex** | Link with a 4-character code at plex.tv/link. *Continue watching* with progress bars, *Recently added* |
 | **Tune the hero** | Type 2–3 words like *asian romance*, *latest spanish* or *nigerian comedy* and the banner fills with matching titles. No account, no key |
 | **Your lists (optional)** | Power users can add public Trakt lists (e.g. Black cinema, Nollywood, anime) as extra rows with their own Trakt Client ID. Off by default |
@@ -80,7 +80,7 @@ adb shell cmd package set-home-activity com.kinglifer.tvlauncher/com.kinglifer.t
 - **Big screen:** USB-C to HDMI (phones with DisplayPort Alt Mode), MHL on older models, or Cast / Smart View / Miracast.
 - **Control:** any Bluetooth keyboard, game controller or air-mouse remote. Phone TV supports D-pad focus.
 - **Power:** keep it plugged in; enable your phone's battery-protect / 85 % charge limit if it has one.
-- **Apps:** install TV editions where they exist — Phone TV puts them on the shelf with their TV banners.
+- **Apps:** install TV editions where they exist. Phone TV puts them on the shelf with their TV banners.
 
 ## On NVIDIA Shield, Google TV and Fire TV
 
@@ -185,7 +185,7 @@ No analytics, no tracking. Plex tokens are stored only on the device and exclude
 
 ## Contributing
 
-Issues and pull requests are welcome. Keep changes dependency-free where possible and test on a low-end device if you can — that's who this is for.
+Issues and pull requests are welcome. Keep changes dependency-free where possible and test on a low-end device if you can. That's who this is for.
 
 ## Support
 

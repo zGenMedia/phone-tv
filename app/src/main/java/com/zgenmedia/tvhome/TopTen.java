@@ -404,7 +404,7 @@ final class TopTen {
     }
 
     /**
-     * Several people's lists to choose from, each as "Jay  ·  ♥ 12" over its number one. Where
+     * Several people's lists to choose from, each as "Sam  ·  ♥ 12" over its number one. Where
      * the lists are for different titles, each names its title too.
      */
     static void choose(final HomeActivity a, String title, final List<TopLists.Posted> lists, final boolean named, final Runnable voted) {

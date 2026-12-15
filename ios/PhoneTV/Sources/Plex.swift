@@ -69,7 +69,7 @@ enum Plex {
         let list = try await call(plexTv + "/resources?includeHttps=1&includeRelay=1", token: account, timeout: 15) as? [[String: Any]] ?? []
         guard let best = list.filter({ $0.str("provides").contains("server") })
             .sorted(by: { ($0["owned"] as? Bool ?? false) && !($1["owned"] as? Bool ?? false) }).first else {
-            throw Net.Failure.notJSON("Plex — no server on this account")
+            throw Net.Failure.notJSON("Plex: no server on this account")
         }
         let serverToken = best.str("accessToken", account)
         let conns = best.list("connections")
@@ -132,7 +132,7 @@ enum Plex {
     static func streams(_ i: Item) async throws -> [Stream] {
         let o = try await call(base + "/library/metadata/\(i.ratingKey)", token: token) as? [String: Any] ?? [:]
         let key = o.obj("MediaContainer")?.list("Metadata").first?.list("Media").first?.list("Part").first?.str("key") ?? ""
-        guard !key.isEmpty else { throw Net.Failure.notJSON("Plex — no playable file") }
+        guard !key.isEmpty else { throw Net.Failure.notJSON("Plex: no playable file") }
         let direct = base + key + "?X-Plex-Token=" + LiveTV.enc(token)
         let hls = base + "/video/:/transcode/universal/start.m3u8?path=" + LiveTV.enc("/library/metadata/\(i.ratingKey)")
             + "&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&videoQuality=100&maxVideoBitrate=20000"

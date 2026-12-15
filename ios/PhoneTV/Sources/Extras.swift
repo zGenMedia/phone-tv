@@ -136,7 +136,7 @@ enum Lights {
         let (d, _) = try await Net.session.data(for: r)
         let answer = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] ?? []
         guard let user = answer.first?.obj("success")?.str("username"), !user.isEmpty else {
-            throw Net.Failure.notJSON("the bridge — press its round button, then try again within 30 seconds")
+            throw Net.Failure.notJSON("the bridge: press its round button, then try again within 30 seconds")
         }
         Keychain.set("hue.user", user)
         UserDefaults.standard.set(bridge, forKey: "hueBridge")

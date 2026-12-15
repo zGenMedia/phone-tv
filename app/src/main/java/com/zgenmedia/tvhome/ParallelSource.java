@@ -26,8 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * Many hosts cap the speed of a single connection well below what the line can carry, so
  * a film stutters on a connection that is nowhere near full. Asking for the file in
- * pieces, a few at a time, uses the room that is there. The idea and its main safeguards
- * follow Nuvio's parallel range source; this is a small one written for Phone TV.
+ * pieces, a few at a time, uses the room that is there. It is a small one written for Phone TV.
  *
  * How it goes:
  *  - The first connection is opened exactly as the player would open it, asking for a
