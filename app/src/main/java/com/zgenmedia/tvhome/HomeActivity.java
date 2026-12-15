@@ -302,13 +302,18 @@ public class HomeActivity extends Activity {
         try { HttpResponseCache.install(new File(getCacheDir(), "http"), 20L * 1024 * 1024); }
         catch (IOException ignored) { /* runs fine uncached */ }
 
+        // Phone TV was removed and put back: the setup kept through the reinstall comes back
+        // before anything asks the viewer to set it up again.
+        boolean cameBack = state == null && SetupGuide.wanted(this) && bringBack();
+
         setupWindow();
         apps.reload();
         apps.seedFavorites(STREMIO_PACKAGE, TVMATE_HINT, PlexClient.PACKAGE, "netflix", "youtube", "primevideo", "disney", "kodi");
         catalog.loadCached();
         render();
         if (state == null && Profiles.several(this) && Profiles.askOnStart(this)) showProfiles();
-        if (state == null && SetupGuide.wanted(this)) main.post(() -> showPage(new SetupGuide(this, true)));
+        if (state == null && !cameBack && SetupGuide.wanted(this)) main.post(() -> showPage(new SetupGuide(this, true)));
+        if (cameBack) main.post(() -> toast(getString(R.string.keep_came_back)));
         if (state == null && !openShared(getIntent()) && !prefs.sharedLinkChecked()) {
             prefs.setSharedLinkChecked();
             sharedLinkCheckDue = true;
@@ -343,9 +348,53 @@ public class HomeActivity extends Activity {
         restartScreenSaver();
     }
 
+    /** The last time the setup was kept, so leaving and coming back quickly doesn't write it every time. */
+    private long keptAt;
+
+    /** Writes the encrypted copy of the setup that survives a reinstall. */
+    private boolean erasing;
+
+    void keepSetup(boolean now) {
+        if (erasing) return;
+        if (!prefs.keepThroughReinstall()) { Keep.forget(this); return; }
+        long t = System.currentTimeMillis();
+        if (!now && t - keptAt < 60_000) return;
+        keptAt = t;
+        final String json;
+        try {
+            JSONObject o = new JSONObject(setupJson());
+            o.put("private", prefs.exportPrivate());
+            o.put("addonsFull", Addons.of(this).exportKept());
+            o.put("playlists", Iptv.of(this).exportKept());
+            json = o.toString();
+        } catch (JSONException | RuntimeException e) { return; }
+        io.execute(() -> { try { Keep.save(this, json); } catch (IOException ignored) { /* tried again next time */ } });
+    }
+
+    /** Puts back a kept setup. True when there was one to put back. */
+    private boolean bringBack() {
+        String text = Keep.read(this);
+        if (text == null) return false;
+        try {
+            JSONObject o = new JSONObject(text);
+            JSONObject mine = o.optJSONObject("private");
+            prefs.importSettings(o.getJSONObject("settings"));
+            if (mine != null) prefs.importPrivate(mine);
+            mergeData(o);
+            Addons.of(this).importKept(o.optJSONArray("addonsFull"));
+            Iptv.of(this).importKept(o.optJSONArray("playlists"));
+            SetupGuide.markDone(this);
+            Ui.applyTheme(prefs);
+            return true;
+        } catch (JSONException | RuntimeException e) {
+            return false;
+        }
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
+        keepSetup(false);
         resumed = false;
         guide.pause();
         household.rest();
@@ -1027,6 +1076,8 @@ public class HomeActivity extends Activity {
                 new String[]{getString(R.string.erase_do), getString(R.string.cancel)},
                 new Runnable[]{() -> {
                     household.leave();
+                    erasing = true;
+                    Keep.forget(this);
                     ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).clearApplicationUserData();
                 }, null});
     }
@@ -4857,6 +4908,7 @@ public class HomeActivity extends Activity {
     void closeOverlay() {
         if (overlay == null) return;
         Overlay closing = pages.pop();
+        if (closing instanceof SettingsScreen) keepSetup(true); // what was just changed is kept straight away
         pageFocus.remove(closing);
         final View v = closing.view();
         overlay = pages.peek();

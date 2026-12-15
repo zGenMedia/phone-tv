@@ -233,6 +233,22 @@ final class Iptv {
 
     synchronized void update(Source s) { saveSources(); }
 
+    /** The playlists with their logins, for the encrypted copy kept through a reinstall. */
+    synchronized JSONArray exportKept() {
+        JSONArray a = new JSONArray();
+        try { for (Source s : sources) a.put(s.json()); } catch (JSONException ignored) { /* what was written stays */ }
+        return a;
+    }
+
+    /** Puts back kept playlists on a device that has none yet. Their channels load again as usual. */
+    synchronized void importKept(JSONArray a) {
+        if (a == null || !sources.isEmpty()) return;
+        for (int i = 0; i < a.length(); i++) {
+            try { sources.add(Source.of(a.getJSONObject(i))); } catch (JSONException | RuntimeException skip) { /* one fewer */ }
+        }
+        saveSources();
+    }
+
     private void saveSources() {
         JSONArray a = new JSONArray();
         try { for (Source s : sources) a.put(s.json()); } catch (JSONException e) { return; }

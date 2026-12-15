@@ -590,6 +590,10 @@ final class Prefs {
     int subPick() { return sp.getInt("subPick", 0); }
     void setSubPick(int i) { sp.edit().putInt("subPick", i).apply(); }
 
+    /** Keep an encrypted copy of the setup that comes back after Phone TV is removed and installed again. */
+    boolean keepThroughReinstall() { return sp.getBoolean("keepThroughReinstall", true); }
+    void setKeepThroughReinstall(boolean on) { sp.edit().putBoolean("keepThroughReinstall", on).apply(); }
+
     /** Simkl: the viewer's own Client ID, their sign-in, and which lists show on the home screen. */
     String simklClientId() { return sp.getString("simklClientId", ""); }
     void setSimklClientId(String id) { sp.edit().putString("simklClientId", id == null ? "" : id.trim()).apply(); }
@@ -676,6 +680,40 @@ final class Prefs {
             out.put(e.getKey(), new JSONObject().put("t", type).put("v", v));
         }
         return out;
+    }
+
+    /**
+     * The settings a setup file leaves out (sign-ins and what is this device's own), for the
+     * encrypted copy that stays on this device through a reinstall. Plex is left out: its link
+     * names this exact install and is made again in a minute.
+     */
+    JSONObject exportPrivate() throws JSONException {
+        JSONObject out = new JSONObject();
+        for (Map.Entry<String, ?> e : sp.getAll().entrySet()) {
+            Object v = e.getValue();
+            if (!privateKey(e.getKey()) || e.getKey().startsWith("plex") || v == null) continue;
+            String type = v instanceof Boolean ? "b" : v instanceof Integer ? "i" : v instanceof Long ? "l"
+                    : v instanceof Float ? "f" : v instanceof String ? "s" : null;
+            if (type != null) out.put(e.getKey(), new JSONObject().put("t", type).put("v", v));
+        }
+        return out;
+    }
+
+    void importPrivate(JSONObject in) throws JSONException {
+        SharedPreferences.Editor ed = sp.edit();
+        for (java.util.Iterator<String> it = in.keys(); it.hasNext(); ) {
+            String key = it.next();
+            JSONObject o = in.getJSONObject(key);
+            switch (o.getString("t")) {
+                case "b": ed.putBoolean(key, o.getBoolean("v")); break;
+                case "i": ed.putInt(key, o.getInt("v")); break;
+                case "l": ed.putLong(key, o.getLong("v")); break;
+                case "f": ed.putFloat(key, (float) o.getDouble("v")); break;
+                case "s": ed.putString(key, o.getString("v")); break;
+                default: break;
+            }
+        }
+        ed.apply();
     }
 
     void importSettings(JSONObject in) throws JSONException {
