@@ -97,6 +97,35 @@ final class Services {
         return out;
     }
 
+    /** Titles seen in an "On Netflix" style row, with the service the row was for. Kept for the sitting. */
+    private static final Map<String, java.util.Set<String>> seenOn = new LinkedHashMap<String, java.util.Set<String>>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, java.util.Set<String>> eldest) { return size() > 2000; }
+    };
+
+    /** A row said this title is on that service: its page offers the service whatever else is known. */
+    static void noteOn(String id, String service) {
+        if (id == null || service == null) return;
+        synchronized (seenOn) {
+            java.util.Set<String> s = seenOn.get(id);
+            if (s == null) seenOn.put(id, s = new java.util.LinkedHashSet<>());
+            s.add(keyOf(service));
+        }
+    }
+
+    /** The matches found, plus any installed service a row placed this title on that wasn't among them. */
+    static List<Match> withNoted(List<Match> found, MediaItem m, Installed device) {
+        java.util.Set<String> noted;
+        synchronized (seenOn) { java.util.Set<String> s = m.id == null ? null : seenOn.get(m.id); noted = s == null ? null : new java.util.LinkedHashSet<>(s); }
+        if (noted == null || noted.isEmpty()) return found;
+        List<Match> out = new ArrayList<>(found == null ? new ArrayList<>() : found);
+        for (Match had : out) noted.remove(keyOf(had.service.name));
+        if (noted.isEmpty()) return out;
+        for (Map.Entry<Service, String> e : onDevice(device).entrySet()) {
+            if (noted.contains(keyOf(e.getKey().name))) out.add(0, new Match(e.getKey(), e.getValue(), null));
+        }
+        return out;
+    }
+
     /** What was found for this title earlier in the sitting, or null. Safe on the main thread. */
     static List<Match> remembered(MediaItem m) {
         synchronized (known) { return known.get(m.id); }
@@ -135,6 +164,7 @@ final class Services {
             } else {
                 has = number != null && s.numberMeansIncluded;
             }
+            if (!has) { synchronized (seenOn) { java.util.Set<String> on = seenOn.get(m.id); has = on != null && on.contains(keyOf(s.name)); } }
             if (!has) continue;
             String template = m.isShow() ? s.showLink : s.filmLink;
             out.add(new Match(s, e.getValue(), number == null || template == null ? null : String.format(Locale.US, template, number)));
