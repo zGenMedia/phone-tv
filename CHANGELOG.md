@@ -3,6 +3,20 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.47.1 (2026-12-15)
+
+### Fixed
+- **Replace the TV home screen** said there was no app for it on an NVIDIA
+  Shield. Phone TV now asks the TV's settings app for its Accessibility screen
+  by name, then its main screen, and says where to go from there.
+- The Home button settings moved to the top of Settings › Home screen.
+- **Apps & services** is one folded line ("Choose your apps & services",
+  with how many are chosen) near the bottom of Home screen. Open it to see the
+  list. App icons are looked up once instead of on every redraw, which was
+  what made the page drag.
+- **Prime Video** titles opened the Prime Video app's home instead of the
+  title. Links now use the address the TV app answers to.
+
 ## 0.47.0 (2026-12-15)
 
 ### Added
