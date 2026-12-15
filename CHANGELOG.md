@@ -3,6 +3,31 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.41.0 — 2026-12-15
+
+### Improved
+- **Smoother moving around.** Holding an arrow now steps at a steady pace
+  (sideways a little quicker than down) instead of on every key repeat, so
+  each card glides and settles instead of animations piling up.
+- **A full home moves like a fresh one.** Checking which pictures to load no
+  longer runs on every frame of a scroll, actor photos and logos no longer make
+  the whole page lay out again when they arrive, and pictures kept in memory
+  are fewer on devices short of memory (and handed back when the system asks).
+- Pages aren't rebuilt under the remote: news from the network (new episodes,
+  Plex, lists) waits until you stop moving.
+- The focus outline no longer shows through Settings, a title's page or a
+  notice, and hides while you use touch.
+- Settings: removing something from a list (an add-on, a source) keeps you in
+  that list, on the next item, until it's empty.
+- Add-ons that can't be added say why in words (server gone, not answering,
+  down or suspended, not an add-on), and a long report can be read with the
+  remote.
+
+### Fixed
+- Adding a plug-in while an update downloaded in the background could fail
+  with "couldn't keep the download". Downloads now take turns, and pressing
+  the plug-in twice doesn't start it twice.
+
 ## 0.40.1 — 2026-12-14
 
 ### Fixed

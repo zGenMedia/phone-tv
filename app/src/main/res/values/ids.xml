@@ -6,6 +6,7 @@
     <item name="scroll_anim" type="id" />
     <!-- On a card: the corner radius (px) of its focus outline, for the outline that glides between cards. -->
     <item name="ring_radius" type="id" />
+    <item name="page_cover" type="id" />
     <item name="search_item" type="id" />
     <item name="row_more" type="id" />
     <item name="size_anim" type="id" />

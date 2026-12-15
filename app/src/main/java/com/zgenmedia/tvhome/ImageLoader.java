@@ -86,8 +86,11 @@ final class ImageLoader {
         metrics = context.getResources().getDisplayMetrics();
         // Let that many connections to one image host stay open between pictures (the default is 5).
         if (System.getProperty("http.maxConnections") == null) System.setProperty("http.maxConnections", String.valueOf(DOWNLOADS + 4));
-        // A fifth of the heap: about two screens of artwork, so going back up a page is instant.
-        memory = new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 1024 / 5)) {
+        // A fifth of the heap, or an eighth on a phone or stick short of memory, where a big cache
+        // only means the system collecting garbage mid-scroll.
+        android.app.ActivityManager am = (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        boolean tight = am != null && (am.isLowRamDevice() || am.getMemoryClass() <= 192);
+        memory = new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 1024 / (tight ? 8 : 5))) {
             @Override protected int sizeOf(String key, Bitmap b) { return b.getByteCount() / 1024; }
         };
     }
@@ -185,6 +188,22 @@ final class ImageLoader {
     }
 
     /** Starts any deferred loads whose anchor is within about two screens of the viewport. */
+    private final Runnable flushNow = this::flush;
+    private boolean flushWaiting;
+
+    /**
+     * {@link #flush} at most every few frames. A gliding page reports a scroll every frame, and
+     * checking every waiting card's place on screen each time cost more, the more the page held
+     * (saved actors, long lists): the reason a full home moved worse than a fresh one.
+     */
+    void flushSoon() {
+        if (flushWaiting) return;
+        flushWaiting = true;
+        main.postDelayed(() -> { flushWaiting = false; flush(); }, FLUSH_EVERY_MS);
+    }
+
+    private static final long FLUSH_EVERY_MS = 90;
+
     void flush() {
         for (int i = deferredViews.size() - 1; i >= 0; i--) {
             View v = deferredViews.get(i);
@@ -198,6 +217,12 @@ final class ImageLoader {
                 deferredLoads.remove(i).run();
             }
         }
+    }
+
+    /** The system is short of memory: give back the pictures not on screen. */
+    void trim(int level) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) memory.trimToSize(memory.maxSize() / 2);
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) memory.trimToSize(memory.maxSize() / 4);
     }
 
     void shutdown() { disk.shutdownNow(); network.shutdownNow(); }

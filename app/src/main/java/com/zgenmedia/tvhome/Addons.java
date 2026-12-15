@@ -443,4 +443,31 @@ final class Addons {
         double gb = bytes / 1_073_741_824.0;
         return gb >= 1 ? String.format(Locale.US, "%.1f GB", gb) : String.format(Locale.US, "%d MB", bytes / 1_048_576);
     }
+
+    /**
+     * Why an add-on couldn't be added, in words: almost always its server, not Phone TV
+     * (gone, down, or answering with something that isn't an add-on).
+     */
+    static String why(android.content.Context c, Exception e) {
+        Throwable t = e;
+        while (t.getCause() != null && t.getCause() != t) {
+            if (t instanceof java.net.UnknownHostException || t instanceof java.net.ConnectException) break;
+            t = t.getCause();
+        }
+        String m = String.valueOf(e.getMessage());
+        if (t instanceof java.net.UnknownHostException || e instanceof java.net.UnknownHostException) return c.getString(R.string.addon_why_gone);
+        if (t instanceof java.net.ConnectException || m.contains("Failed to connect")) return c.getString(R.string.addon_why_not_answering);
+        if (e instanceof java.net.SocketTimeoutException) return c.getString(R.string.addon_why_slow);
+        if (e instanceof javax.net.ssl.SSLException) return c.getString(R.string.addon_why_certificate);
+        if (e instanceof org.json.JSONException) return c.getString(R.string.addon_why_not_addon);
+        java.util.regex.Matcher code = java.util.regex.Pattern.compile("HTTP (\\d{3})").matcher(m);
+        if (code.find()) {
+            int n = Integer.parseInt(code.group(1));
+            if (n == 404 || n == 410) return c.getString(R.string.addon_why_moved, n);
+            if (n == 401 || n == 403) return c.getString(R.string.addon_why_refused, n);
+            if (n >= 500) return c.getString(R.string.addon_why_down, n);
+            return c.getString(R.string.addon_why_status, n);
+        }
+        return m.equals("null") ? e.getClass().getSimpleName() : m;
+    }
 }

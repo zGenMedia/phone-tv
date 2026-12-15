@@ -538,6 +538,15 @@ public class HomeActivity extends Activity {
         }
         int direction = focusDirection(e.getKeyCode());
         boolean select = e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_CENTER;
+        if (direction != 0 && e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+            long now = android.os.SystemClock.uptimeMillis();
+            // A held arrow repeats faster than a card can glide and settle. Moving on every repeat
+            // piles animation on animation and the page shudders; stepping at a steady pace keeps
+            // each move whole. Sideways steps a little quicker than down, as a row is quicker to read.
+            boolean across = direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT;
+            if (e.getRepeatCount() > 0 && now - lastStepAt < (across ? STEP_ACROSS_MS : STEP_DOWN_MS)) return true;
+            lastStepAt = now;
+        }
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && (direction != 0 || select)) {
             View focused = focused();
             if (overlay != null) {
@@ -561,6 +570,13 @@ public class HomeActivity extends Activity {
         }
         return super.dispatchKeyEvent(e);
     }
+
+    /** The steady pace of a held arrow: one step per this many milliseconds. */
+    private static final long STEP_ACROSS_MS = 80, STEP_DOWN_MS = 112;
+    /** When the remote last moved focus; a redraw from the network waits until it rests. */
+    private long lastStepAt;
+    /** How long the remote has to rest before the page may be rebuilt under it. */
+    private static final long REST_MS = 1_200;
 
     private static int focusDirection(int keyCode) {
         switch (keyCode) {
@@ -793,6 +809,12 @@ public class HomeActivity extends Activity {
     boolean homeKeeperEnabled() {
         String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         return enabled != null && enabled.contains(getPackageName() + "/" + HomeKeeperService.class.getName());
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (images != null) images.trim(level);
     }
 
     @Override
@@ -1471,9 +1493,21 @@ public class HomeActivity extends Activity {
         for (View part : parts) form.addView(part, new LinearLayout.LayoutParams(-1, -2));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(form);
+        // A long report (a list of add-ons) is read with the remote too: when it doesn't fit, the
+        // text takes focus first and Down moves through it, then on to the buttons.
+        scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            boolean longer = form.getHeight() > scroll.getHeight() && !hasFocusable(form);
+            if (longer && !scroll.isFocusable()) { scroll.setFocusable(true); if (usingRemote()) scroll.requestFocus(); }
+        });
         LinearLayout holder = new LinearLayout(this);
         holder.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
         return holder;
+    }
+
+    private static boolean hasFocusable(View v) {
+        if (v.isFocusable()) return true;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) if (hasFocusable(((ViewGroup) v).getChildAt(i))) return true;
+        return false;
     }
 
     @Override
@@ -1696,6 +1730,9 @@ public class HomeActivity extends Activity {
             toast(getString(opened ? R.string.update_allow : isFireTv() ? R.string.update_allow_tv : R.string.update_allow_android_tv));
             return;
         }
+        // Pressed again while the first is still downloading: once is enough.
+        if (changingPlugins) { toast(getString(R.string.plugin_getting, getString(Plugins.name(pluginChanging == null ? plugin : pluginChanging)))); return; }
+        changingPlugins = true;
         Plugins.ask(this, plugin, add);
         pluginChanging = plugin;
         toast(getString(add ? R.string.plugin_getting : R.string.plugin_removing, getString(Plugins.name(plugin))));
@@ -1889,7 +1926,14 @@ public class HomeActivity extends Activity {
 
     // ====================================================================== render
 
+    private final Runnable restedRender = this::renderPreservingScroll;
+
     void renderPreservingScroll() {
+        // Rebuilding the page while someone is moving along it drops frames and can steal the card
+        // they were on. News from the network (new episodes, Plex, lists) waits until the remote rests.
+        long since = android.os.SystemClock.uptimeMillis() - lastStepAt;
+        main.removeCallbacks(restedRender);
+        if (since < REST_MS && overlay == null) { main.postDelayed(restedRender, REST_MS - since); return; }
         int y = scroll == null ? 0 : scroll.getScrollY();
         // Don't yank a remote user's focus (and the scroll position) back to the hero mid-browse.
         autoFocusHero = y == 0;
@@ -1948,7 +1992,7 @@ public class HomeActivity extends Activity {
             heroOnScreen = y < metrics().heightPixels / 2;
             if (!heroOnScreen) stopTrailer();
             else if (!was) scheduleTrailer();
-            images.flush();
+            images.flushSoon();
         });
 
         if (!tabShown(tab)) tab = TAB_FOR_YOU;
@@ -3102,7 +3146,7 @@ public class HomeActivity extends Activity {
         shelf.setClipToPadding(false);
         shelf.setClipChildren(false);
         shelf.setPadding(g, ui.dp(8), insetRight + ui.dp(12), ui.dp(12));
-        shelf.setOnScrollChangeListener((v, x, y, ox, oy) -> images.flush());
+        shelf.setOnScrollChangeListener((v, x, y, ox, oy) -> images.flushSoon());
         LinearLayout row = new LinearLayout(this);
         row.setClipChildren(false);
         shelf.addView(row);
@@ -3960,7 +4004,7 @@ public class HomeActivity extends Activity {
             // Dragged by a finger towards the end of what's built: add the next stretch.
             Object more = hs.getTag(R.id.row_more);
             if (more instanceof Runnable && hs.getChildCount() > 0 && x + hs.getWidth() * 2 > hs.getChildAt(0).getWidth()) ((Runnable) more).run();
-            images.flush();
+            images.flushSoon();
         });
         rowSeq++;
         LinearLayout row = new LinearLayout(this);
@@ -4628,6 +4672,7 @@ public class HomeActivity extends Activity {
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         View v = page.view();
+        v.setTag(R.id.page_cover, Boolean.TRUE);
         root.addView(v, new FrameLayout.LayoutParams(-1, -1));
         v.setAlpha(0f);
         v.setTranslationY(ui.dp(16));
@@ -5805,7 +5850,7 @@ public class HomeActivity extends Activity {
                 try { added.add(Addons.of(this).install(link).name); }
                 catch (IOException | org.json.JSONException | RuntimeException e) {
                     String host = Uri.parse(link.replace("stremio://", "https://")).getHost();
-                    failed.add((host == null ? link : host) + ": " + CatalogRepository.describe(e instanceof Exception ? e : new IOException()));
+                    failed.add((host == null ? link : host) + ": " + Addons.why(this, e));
                 }
             }
             main.post(() -> {
@@ -5814,6 +5859,7 @@ public class HomeActivity extends Activity {
                 if (!failed.isEmpty()) {
                     if (report.length() > 0) report.append("\n\n");
                     report.append(getString(R.string.addon_failed_list, failed.size(), TextUtils.join("\n", failed)));
+                    report.append("\n\n").append(getString(R.string.addon_failed_note));
                 }
                 body.setText(report);
                 if (overlay instanceof SettingsScreen) overlay.rebuild();
