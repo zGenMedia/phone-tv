@@ -537,6 +537,44 @@ final class Prefs {
     static final int[] MAX_SOURCES = {0, 10, 20, 50};
     int maxSources() { return sp.getInt("maxSources", 0); }
     void setMaxSources(int n) { sp.edit().putInt("maxSources", n).apply(); }
+    /** How long auto-play waits for a direct link before starting a torrent. */
+    static final long[] AUTOPLAY_WAITS_MS = {2_500, 5_000, 10_000, 20_000};
+    int autoPlayWait() { return Math.max(0, Math.min(AUTOPLAY_WAITS_MS.length - 1, sp.getInt("autoPlayWait", 0))); }
+    void setAutoPlayWait(int i) { sp.edit().putInt("autoPlayWait", i).apply(); }
+
+    /** Play the same source as last time for a title, when it is still offered, for this many hours (0: off). */
+    static final int[] REUSE_HOURS = {0, 1, 6, 24, 168};
+    int reuseHours() { return sp.getInt("reuseHours", 0); }
+    void setReuseHours(int h) { sp.edit().putInt("reuseHours", h).apply(); }
+
+    String lastSource(String titleId) {
+        int hours = reuseHours();
+        if (hours <= 0 || titleId == null) return null;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(sp.getString("lastSources", "{}")).optJSONObject(titleId);
+            if (o == null || System.currentTimeMillis() - o.optLong("at") > hours * 3_600_000L) return null;
+            return o.optString("key", null);
+        } catch (org.json.JSONException e) { return null; }
+    }
+
+    void keepLastSource(String titleId, String key) {
+        if (titleId == null) return;
+        try {
+            org.json.JSONObject all = new org.json.JSONObject(sp.getString("lastSources", "{}"));
+            all.put(titleId, new org.json.JSONObject().put("key", key).put("at", System.currentTimeMillis()));
+            // Only the most recent couple of hundred are kept.
+            if (all.length() > 200) {
+                String oldest = null; long at = Long.MAX_VALUE;
+                for (java.util.Iterator<String> it = all.keys(); it.hasNext(); ) {
+                    String k = it.next(); long t = all.optJSONObject(k) == null ? 0 : all.optJSONObject(k).optLong("at");
+                    if (t < at) { at = t; oldest = k; }
+                }
+                if (oldest != null) all.remove(oldest);
+            }
+            sp.edit().putString("lastSources", all.toString()).apply();
+        } catch (org.json.JSONException ignored) { }
+    }
+
     /** Sound delay for each kind of speaker (Bluetooth, HDMI, the device's own), in milliseconds. */
     static final int[] SOUND_DELAYS_MS = {-200, -100, -50, 0, 50, 100, 150, 200, 250, 300, 400, 500};
     int soundDelay(String route) { return sp.getInt("soundDelay_" + route, 0); }

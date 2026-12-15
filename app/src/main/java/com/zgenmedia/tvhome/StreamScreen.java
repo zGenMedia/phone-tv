@@ -144,7 +144,10 @@ final class StreamScreen implements Overlay {
             if (firstPending) return;
             List<Addons.Stream> line = inOrder(found);
             boolean direct = !line.isEmpty() && line.get(0).infoHash == null && VideoSupport.likelyToShow(describe(line.get(0)));
-            if (!line.isEmpty() && (direct || done || waitedMs > TORRENT_ONLY_WAIT_MS)) {
+            int again = sameAsLastTime(line);
+            if (again > 0) line.add(0, line.remove(again));
+            if (again >= 0) direct = true;
+            if (!line.isEmpty() && (direct || done || waitedMs > Prefs.AUTOPLAY_WAITS_MS[a.prefs.autoPlayWait()])) {
                 settled = true;
                 a.closeOverlay();
                 // Every other source rides along: if this one is dead, the player moves to the next by itself.
@@ -193,7 +196,6 @@ final class StreamScreen implements Overlay {
     }
 
     /** With only torrents answered, how long auto-play holds on for a direct link before starting one. */
-    private static final long TORRENT_ONLY_WAIT_MS = 2_500;
     /** Each source's card on the page now, so focus can be put back on the same source after a redraw. */
     private final Map<Addons.Stream, View> cards = new java.util.IdentityHashMap<>();
 
@@ -477,7 +479,21 @@ final class StreamScreen implements Overlay {
         }
     }
 
+    /** Where in the line the source played last time for this title sits, or -1 when it isn't offered now (or reuse is off). */
+    private int sameAsLastTime(List<Addons.Stream> line) {
+        String kept = a.prefs.lastSource(episodeId != null ? episodeId : item.id);
+        if (kept == null) return -1;
+        for (int i = 0; i < line.size(); i++) if (kept.equals(sourceKey(line.get(i)))) return i;
+        return -1;
+    }
+
+    /** The same release from the same add-on, whatever its link looks like today (download-service links change). */
+    static String sourceKey(Addons.Stream s) {
+        return s.addon + "\n" + (s.name == null ? "" : s.name.trim()) + "\n" + (s.title == null ? "" : s.title.trim());
+    }
+
     private void play(Addons.Stream s, List<Addons.Stream> spares) {
+        a.prefs.keepLastSource(episodeId != null ? episodeId : item.id, sourceKey(s));
         // Tuned in from a channel: join where the channel is. Otherwise pick up where the viewer left off.
         // Asked to start at a saved scene: there, whatever was watched before.
         long live = a.liveOffset(item.id, episodeId), scene = a.sceneStart(item.id, episodeId);
