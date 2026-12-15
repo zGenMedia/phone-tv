@@ -537,6 +537,21 @@ final class Prefs {
     static final int[] MAX_SOURCES = {0, 10, 20, 50};
     int maxSources() { return sp.getInt("maxSources", 0); }
     void setMaxSources(int n) { sp.edit().putInt("maxSources", n).apply(); }
+    /** Sound delay for each kind of speaker (Bluetooth, HDMI, the device's own), in milliseconds. */
+    static final int[] SOUND_DELAYS_MS = {-200, -100, -50, 0, 50, 100, 150, 200, 250, 300, 400, 500};
+    int soundDelay(String route) { return sp.getInt("soundDelay_" + route, 0); }
+    void setSoundDelay(String route, int ms) { sp.edit().putInt("soundDelay_" + route, ms).apply(); }
+
+    /** Subtitle typeface: 0 standard, 1 serif, 2 fixed width, 3 narrow, 4 casual. */
+    int subFont() { return sp.getInt("subFont", 0); }
+    void setSubFont(int f) { sp.edit().putInt("subFont", f).apply(); }
+    /** Subtitles at the top of the picture instead of the bottom. */
+    boolean subTop() { return sp.getBoolean("subTop", false); }
+    void setSubTop(boolean on) { sp.edit().putBoolean("subTop", on).apply(); }
+    /** Which subtitles turn on by themselves: 0 as the film says, 1 only in my languages, 2 only forced (signs, foreign lines). */
+    int subPick() { return sp.getInt("subPick", 0); }
+    void setSubPick(int i) { sp.edit().putInt("subPick", i).apply(); }
+
     /** Simkl: the viewer's own Client ID, their sign-in, and which lists show on the home screen. */
     String simklClientId() { return sp.getString("simklClientId", ""); }
     void setSimklClientId(String id) { sp.edit().putString("simklClientId", id == null ? "" : id.trim()).apply(); }

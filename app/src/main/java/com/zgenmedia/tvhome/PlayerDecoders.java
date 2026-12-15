@@ -50,14 +50,29 @@ final class PlayerDecoders extends DefaultRenderersFactory {
      */
     boolean plainSound;
 
+    /**
+     * How late the sound reaches the viewer's ears, in microseconds (Bluetooth headphones and
+     * some sound bars run behind). The picture follows the sound's clock, so reporting that
+     * clock this much earlier holds the picture back by the same amount and lip sync returns.
+     */
+    volatile long soundDelayUs;
+
     @Override
     protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context context, boolean floatOutput, boolean playbackParams) {
-        if (!plainSound) return super.buildAudioSink(context, floatOutput, playbackParams);
-        return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+        androidx.media3.exoplayer.audio.AudioSink sink = !plainSound ? super.buildAudioSink(context, floatOutput, playbackParams)
+                : new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                 .setAudioCapabilities(androidx.media3.exoplayer.audio.AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
                 .setEnableFloatOutput(floatOutput)
                 .setEnableAudioTrackPlaybackParams(playbackParams)
                 .build();
+        if (sink == null) return null;
+        return new androidx.media3.exoplayer.audio.ForwardingAudioSink(sink) {
+            @Override public long getCurrentPositionUs(boolean sourceEnded) {
+                long p = super.getCurrentPositionUs(sourceEnded);
+                long d = soundDelayUs;
+                return p == CURRENT_POSITION_NOT_SET || d == 0 ? p : Math.max(0, p - d);
+            }
+        };
     }
 
     /** Whether the software picture decoder came with this build and loads on this device. */
