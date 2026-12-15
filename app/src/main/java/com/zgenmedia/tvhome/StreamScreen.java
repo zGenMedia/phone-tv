@@ -105,8 +105,12 @@ final class StreamScreen implements Overlay {
                 }
                 if (s.url == null && !stremio) it.remove();
             }
+            // The viewer's filters (Settings › Sources › Source filters): what's hidden never shows.
+            filter(a.prefs, found);
             // The quality chosen in Settings goes to the top; everything else stays, underneath.
             VideoSupport.sortByPreference(found, StreamScreen::describe, a.prefs.preferredQuality());
+            // Sources matching the viewer's words ("1080p", "cached") go first.
+            matchFirst(a.prefs.autoPlayMatch(), found);
             // Then the viewer's chosen add-on ahead of the rest, each side keeping the order it was just given.
             final String first = a.prefs.firstAddon();
             if (!first.isEmpty()) {
@@ -324,6 +328,39 @@ final class StreamScreen implements Overlay {
     }
 
     /** Everything an add-on said about a source, in one string, for reading its quality from. */
+    private static final java.util.regex.Pattern CAM = java.util.regex.Pattern.compile("(?i)\\b(cam|camrip|hdcam|ts|telesync|hdts|tc|telecine|scr|screener)\\b");
+    private static final java.util.regex.Pattern HDR = java.util.regex.Pattern.compile("(?i)\\b(hdr10\\+?|hdr|hlg)\\b");
+    private static final java.util.regex.Pattern DV = java.util.regex.Pattern.compile("(?i)\\b(dv|dovi|dolby ?vision)\\b");
+    private static final java.util.regex.Pattern UHD = java.util.regex.Pattern.compile("(?i)\\b(2160p|4k|uhd)\\b");
+
+    /** Takes out what the viewer chose to hide, then trims to their longest list. */
+    static void filter(Prefs prefs, List<Addons.Stream> found) {
+        for (java.util.Iterator<Addons.Stream> it = found.iterator(); it.hasNext(); ) {
+            String d = describe(it.next());
+            if ((prefs.hideCam() && CAM.matcher(d).find()) || (prefs.hideHdr() && HDR.matcher(d).find())
+                    || (prefs.hideDv() && DV.matcher(d).find()) || (prefs.hide4k() && UHD.matcher(d).find())) it.remove();
+        }
+        int most = prefs.maxSources();
+        if (most > 0 && found.size() > most) found.subList(most, found.size()).clear();
+    }
+
+    /** Moves sources whose name or description contains any of the viewer's words to the front, in their order. */
+    static void matchFirst(String words, List<Addons.Stream> found) {
+        if (words == null || words.trim().isEmpty()) return;
+        List<String> wanted = new ArrayList<>();
+        for (String w : words.toLowerCase(java.util.Locale.ROOT).split("[,;]")) if (!w.trim().isEmpty()) wanted.add(w.trim());
+        List<Addons.Stream> yes = new ArrayList<>(), no = new ArrayList<>();
+        for (Addons.Stream st : found) {
+            String d = describe(st).toLowerCase(java.util.Locale.ROOT);
+            boolean hit = false;
+            for (String w : wanted) hit |= d.contains(w);
+            (hit ? yes : no).add(st);
+        }
+        found.clear();
+        found.addAll(yes);
+        found.addAll(no);
+    }
+
     private static String describe(Addons.Stream s) {
         return s.name + " " + s.title + " " + (s.filename == null ? "" : s.filename);
     }

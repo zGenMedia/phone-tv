@@ -525,6 +525,25 @@ final class Prefs {
     int bufferSize() { return sp.getInt("bufferSize", 0); }
     void setBufferSize(int i) { sp.edit().putInt("bufferSize", i).apply(); }
 
+    /** Source filters: low-quality copies (cam, telesync, screener), HDR, Dolby Vision and 4K can be hidden; lists trimmed. */
+    boolean hideCam() { return sp.getBoolean("hideCam", false); }
+    void setHideCam(boolean on) { sp.edit().putBoolean("hideCam", on).apply(); }
+    boolean hideHdr() { return sp.getBoolean("hideHdr", false); }
+    void setHideHdr(boolean on) { sp.edit().putBoolean("hideHdr", on).apply(); }
+    boolean hideDv() { return sp.getBoolean("hideDv", false); }
+    void setHideDv(boolean on) { sp.edit().putBoolean("hideDv", on).apply(); }
+    boolean hide4k() { return sp.getBoolean("hide4k", false); }
+    void setHide4k(boolean on) { sp.edit().putBoolean("hide4k", on).apply(); }
+    static final int[] MAX_SOURCES = {0, 10, 20, 50};
+    int maxSources() { return sp.getInt("maxSources", 0); }
+    void setMaxSources(int n) { sp.edit().putInt("maxSources", n).apply(); }
+    /** Ask for the next episode's sources near the end of this one, so it starts at once. */
+    boolean preloadNext() { return sp.getBoolean("preloadNext", true); }
+    void setPreloadNext(boolean on) { sp.edit().putBoolean("preloadNext", on).apply(); }
+    /** Words a source should contain to be played first ("1080p, cached"); empty: no preference. */
+    String autoPlayMatch() { return sp.getString("autoPlayMatch", ""); }
+    void setAutoPlayMatch(String words) { sp.edit().putString("autoPlayMatch", words == null ? "" : words.trim()).apply(); }
+
     /** Skip the source list and play the first source, as Nuvio's auto-play does. */
     boolean autoPlayFirst() { return sp.getBoolean("autoPlayFirst", false); }
     void setAutoPlayFirst(boolean on) { sp.edit().putBoolean("autoPlayFirst", on).apply(); }
