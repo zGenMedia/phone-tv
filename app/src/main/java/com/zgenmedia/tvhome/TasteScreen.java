@@ -20,7 +20,7 @@ import java.util.Set;
 /**
  * The swipe tune. One poster at a time: right (or the right arrow) is "I'd watch that",
  * left is "not for me", down is "not sure". Films are asked about as films and shows as
- * shows, ten yes and ten no each. What comes next is chosen from the answers so far (see
+ * shows, until ten yes each. What comes next is chosen from the answers so far (see
  * {@link Taste}), not at random. Done (top right, beside Films and Shows) tunes the banner
  * to what they liked and puts those kinds first in Top picks.
  */
@@ -64,15 +64,29 @@ final class TasteScreen implements Overlay {
     @Override
     public void rebuild() { build(); show(); if (a.usingRemote()) card.requestFocus(); }
 
-    /** On the poster the arrows answer. Up reaches the Films / Shows choice; from the buttons the arrows move as usual. */
+    /**
+     * On the poster the arrows answer, and up goes to the Films / Shows / Done row. In that row
+     * left and right move along it and down always comes back to the poster, so focus can't get
+     * stuck up there.
+     */
     @Override
     public boolean move(View focused, int direction) {
         if (focused == card) {
             if (direction == View.FOCUS_RIGHT) { decide(VOTE_YES); return true; }
             if (direction == View.FOCUS_LEFT) { decide(VOTE_NO); return true; }
             if (direction == View.FOCUS_DOWN) { decide(VOTE_UNSURE); return true; }
-            if (direction == View.FOCUS_UP) { done.requestFocus(); return true; }
+            if (direction == View.FOCUS_UP) { (shows ? showsChip : filmsChip).requestFocus(); return true; }
+            return true;
         }
+        View[] top = {filmsChip, showsChip, done};
+        for (int i = 0; i < top.length; i++) {
+            if (focused != top[i]) continue;
+            if (direction == View.FOCUS_DOWN) card.requestFocus();
+            else if (direction == View.FOCUS_LEFT && i > 0) top[i - 1].requestFocus();
+            else if (direction == View.FOCUS_RIGHT && i < top.length - 1) top[i + 1].requestFocus();
+            return true;
+        }
+        if (direction == View.FOCUS_UP) { card.requestFocus(); return true; } // from the touch buttons below
         View next = HomeActivity.nextFocus(root, focused, direction);
         if (next != null && next != focused) next.requestFocus();
         return true;
@@ -198,28 +212,30 @@ final class TasteScreen implements Overlay {
         ui.chipStyle(showsChip, shows);
     }
 
-    /** "Films  4 / 6": yes and no so far, or a tick when both have reached ten. */
+    /** "Films  4 / 10": yes so far out of ten, or a tick once there are ten. */
     private String chipText(boolean forShows) {
         String name = a.getString(forShows ? R.string.taste_shows : R.string.taste_films);
         int[] t = taste.tally(forShows);
         if (taste.enough(forShows)) return name + "  \u2713";
-        return t[0] + t[1] == 0 ? name : name + "  " + t[0] + " / " + t[1];
+        return t[0] + t[1] == 0 ? name : name + "  " + t[0] + " / " + Taste.ENOUGH;
     }
 
     private void switchKind(boolean toShows) {
-        if (toShows == shows) return;
+        if (toShows == shows) { if (a.usingRemote()) card.requestFocus(); return; }
         shows = toShows;
         styleChips();
+        showCount();
         deck.clear();
         current = null;
         show();
         more();
+        if (a.usingRemote()) card.requestFocus(); // back to answering, not left on the chip
     }
 
     private void showCount() {
         int[] t = taste.tally(shows);
         count.setText(t[0] + t[1] == 0 ? a.getString(R.string.taste_count_none)
-                : a.getString(R.string.taste_progress, Math.min(t[0], Taste.ENOUGH), Math.min(t[1], Taste.ENOUGH), Taste.ENOUGH));
+                : a.getString(R.string.taste_progress, Math.min(t[0], Taste.ENOUGH), Taste.ENOUGH));
         if (filmsChip != null) styleChips();
     }
 
@@ -277,7 +293,7 @@ final class TasteScreen implements Overlay {
         answered++;
         showCount();
         current = null;
-        // Ten of each for this kind: on to the other kind, or, when both are done, finished.
+        // Ten yes for this kind: on to the other kind, or, when both are done, finished.
         if (!hadEnough && taste.enough(shows)) {
             settle();
             if (taste.enough(!shows)) { main(this::finish); return; }
@@ -309,8 +325,9 @@ final class TasteScreen implements Overlay {
      */
     private void show() {
         if (current == null && !deck.isEmpty()) {
-            int[] t = taste.tally(shows);
-            boolean wantNo = t[0] >= Taste.ENOUGH && t[1] < Taste.ENOUGH;
+            // Early on, a mix: every third poster is the least likely one, so the "no" side
+            // teaches it too. Otherwise the best guess at a yes.
+            boolean wantNo = answered % 3 == 2;
             int pick = 0;
             double best = wantNo ? 2 : -1;
             for (int i = 0; i < deck.size(); i++) {
@@ -370,18 +387,38 @@ final class TasteScreen implements Overlay {
         }, "phonetv-taste").start();
     }
 
-    /** Done: the banner is tuned to the liked kinds, and the home screen takes them into account. */
+    private boolean finished;
+
+    /** Done: the banner is tuned to the liked kinds, the home screen takes them in, and a note says what changed. */
     private void finish() {
-        String words = taste.bannerWords(shows);
-        if (words.isEmpty() && !shows) words = taste.bannerWords(true);
+        if (finished) return;
+        finished = true;
+        String films = taste.bannerWords(false), series = taste.bannerWords(true);
+        String words = shows ? (series.isEmpty() ? films : series) : (films.isEmpty() ? series : films);
         if (!words.isEmpty()) {
             a.prefs.setHeroMood(words);
-            a.toast(a.getString(R.string.taste_tuned, words));
             a.refreshMood();
-        } else if (answered > 0) {
-            a.toast(a.getString(R.string.taste_need_more));
         }
         a.closeOverlay();
         a.renderPreservingScroll();
+        StringBuilder body = new StringBuilder();
+        java.util.List<String> likedFilms = taste.liked(false), likedShows = taste.liked(true);
+        if (likedFilms.isEmpty() && likedShows.isEmpty()) {
+            body.append(a.getString(R.string.taste_need_more));
+        } else {
+            if (!likedFilms.isEmpty()) body.append(a.getString(R.string.taste_learned_films, join(likedFilms))).append("\n");
+            if (!likedShows.isEmpty()) body.append(a.getString(R.string.taste_learned_shows, join(likedShows))).append("\n");
+            body.append("\n");
+            if (!words.isEmpty()) body.append(a.getString(R.string.taste_now_banner, words)).append("\n");
+            body.append(a.getString(R.string.taste_now_picks)).append("\n\n").append(a.getString(R.string.taste_now_again));
+        }
+        a.showNotice(a.getString(R.string.taste_result_title), body.toString().trim(), new String[]{a.getString(R.string.close)}, new Runnable[]{null});
+    }
+
+    /** Up to three genres as "Crime, Drama and Comedy". */
+    private String join(java.util.List<String> genres) {
+        java.util.List<String> g = genres.subList(0, Math.min(3, genres.size()));
+        if (g.size() == 1) return g.get(0);
+        return TextUtils.join(", ", g.subList(0, g.size() - 1)) + " " + a.getString(R.string.and) + " " + g.get(g.size() - 1);
     }
 }

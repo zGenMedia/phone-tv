@@ -26,7 +26,7 @@ import java.util.Set;
  *    likely favourites come up often but untried genres still get their turn;
  *  - which poster from a batch: the one whose traits together look most like a yes;
  *  - what the home screen leans to: the genres and decade with the best firm odds.
- * Ten yes and ten no for a kind is enough to go on; titles already answered never return.
+ * Ten yes for a kind is enough to go on; titles already answered never return.
  */
 final class Taste {
     static final int ENOUGH = 10;
@@ -57,7 +57,8 @@ final class Taste {
     /** How many yes and no answers a kind has: [yes, no]. */
     int[] tally(boolean shows) { return of(counts(shows), "all"); }
 
-    boolean enough(boolean shows) { int[] t = tally(shows); return t[0] >= ENOUGH && t[1] >= ENOUGH; }
+    /** Ten titles they'd watch is enough to go on. */
+    boolean enough(boolean shows) { return tally(shows)[0] >= ENOUGH; }
 
     boolean anything() { int[] f = tally(false), s = tally(true); return f[0] + f[1] + s[0] + s[1] > 0; }
 

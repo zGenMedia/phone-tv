@@ -33,6 +33,8 @@ final class Addons {
         String base;            // the manifest's address without "/manifest.json"
         String id, name, version, description, logo;
         boolean enabled = true;
+        /** The add-on has its own settings page (Stremio's "configurable"). Null: not known, from before this was kept. */
+        Boolean configurable;
         final List<String> resources = new ArrayList<>();   // "stream", "subtitles", "catalog", "meta"
         final List<String> types = new ArrayList<>();       // "movie", "series", ...
         final List<String> idPrefixes = new ArrayList<>();  // "tt", "kitsu:" ... empty: any
@@ -112,9 +114,30 @@ final class Addons {
     }
 
     /** Fetches a manifest and installs (or refreshes) the add-on. Blocks. */
+    /** An add-on being given new settings: the next link for the same add-on takes its place, not a place beside it. */
+    private volatile Addon reconfiguring;
+
+    void reconfigure(Addon a) { reconfiguring = a; }
+
+    /** The configuration page of an add-on: Stremio's convention, its address with /configure after it. */
+    static String configurePage(Addon a) { return a.base + "/configure"; }
+
     Addon install(String typed) throws IOException, JSONException {
         String url = manifestUrl(typed);
         Addon a = parseManifest(new JSONObject(get(url)), url.substring(0, url.length() - "/manifest.json".length()));
+        Addon old = reconfiguring;
+        if (old != null && old.id.equals(a.id)) {
+            synchronized (this) {
+                int at = installed.indexOf(old);
+                if (at >= 0) {
+                    reconfiguring = null;
+                    a.enabled = old.enabled;
+                    installed.set(at, a); // same place in the list, new settings
+                    save();
+                    return a;
+                }
+            }
+        }
         for (int i = 0; i < installed.size(); i++) {
             // The same address is the same add-on. The same id at another address is not: that is a second
             // configuration of it (two set-ups of one torrent add-on, say), and both are kept, as Stremio keeps them.
@@ -150,6 +173,9 @@ final class Addons {
         a.version = m.optString("version");
         a.description = m.optString("description");
         a.logo = m.optString("logo");
+        JSONObject hints = m.optJSONObject("behaviorHints");
+        if (hints != null) a.configurable = hints.optBoolean("configurable", false) || hints.optBoolean("configurationRequired", false);
+        else if (m.has("phoneTvKept")) a.configurable = false; // kept by a Phone TV that knew, and there were no hints
         strings(m.optJSONArray("types"), a.types);
         strings(m.optJSONArray("idPrefixes"), a.idPrefixes);
         JSONArray res = m.optJSONArray("resources");
@@ -402,7 +428,12 @@ final class Addons {
             if (c.needsInput) o.put("extraRequired", new JSONArray().put("search"));
             cats.put(o);
         }
-        return new JSONObject().put("id", a.id).put("name", a.name).put("version", a.version)
+        JSONObject out = new JSONObject();
+        if (a.configurable != null) {
+            out.put("phoneTvKept", 1);
+            if (a.configurable) out.put("behaviorHints", new JSONObject().put("configurable", true));
+        }
+        return out.put("id", a.id).put("name", a.name).put("version", a.version)
                 .put("description", a.description).put("logo", a.logo)
                 .put("resources", new JSONArray(a.resources)).put("types", new JSONArray(a.types))
                 .put("idPrefixes", new JSONArray(a.idPrefixes)).put("catalogs", cats);
