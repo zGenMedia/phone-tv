@@ -3,6 +3,35 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.48.1 (2026-12-16)
+
+### Added
+- **Configure** for add-ons that have their own settings page (Torrentio and
+  most torrent and debrid add-ons). It shows the page as a QR code for your
+  phone, or opens it here when there's a browser. The page's new install link
+  can be tapped on this device (choose Phone TV) or sent from a phone with
+  "Send the link from a phone". It takes the old one's place in the list.
+- Phone TV now takes add-on install links (stremio://…/manifest.json) handed
+  to it from a browser.
+
+### Changed
+- **Swipe tune:** ten yes for a kind is enough. Every third poster is a
+  likely no, so it learns from both sides. Up from the poster goes to Films,
+  Shows and Done, and down always comes back, so focus can't get stuck there.
+  Picking Films or Shows goes straight back to the poster.
+- When it's done, a note says what was learned (for example "Films: you lean
+  toward Crime, Drama and Thriller"), what the banner now shows, and how to
+  change it.
+
+### Fixed
+- The focus outline was drawn with card corners around round and pill
+  buttons (the tabs, chips, the settings button), and buttons at the edge of a
+  row were clipped. The outline now takes each button's own shape, and the
+  rows let a focused button draw past their edges.
+- Typed tune words like "drama 2010" sometimes came back empty the first
+  time. A busy or slow lookup is now tried again by itself before anything is
+  said.
+
 ## 0.48.0 (2026-12-16)
 
 ### Changed
