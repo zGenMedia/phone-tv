@@ -1995,15 +1995,23 @@ public class HomeActivity extends Activity {
         }
         moodLoading = true;
         io.execute(() -> {
-            List<MediaItem> found;
+            List<MediaItem> found = Collections.emptyList();
             String error = null;
-            try { found = heroMood.resolve(words, 16); }
-            catch (Http.StatusException e) {
-                found = Collections.emptyList();
-                // Wikidata throttles busy periods with 429; say so plainly rather than show a status code.
-                error = e.code == 429 ? getString(R.string.mood_busy) : CatalogRepository.describe(e);
+            // A first try often meets a busy or slow lookup ("drama 2010" came back empty once, then
+            // worked): it's tried again by itself before anything is said.
+            for (int attempt = 0; attempt < 3; attempt++) {
+                error = null;
+                try { found = heroMood.resolve(words, 16); }
+                catch (Http.StatusException e) {
+                    found = Collections.emptyList();
+                    // Wikidata throttles busy periods with 429; say so plainly rather than show a status code.
+                    error = e.code == 429 ? getString(R.string.mood_busy) : CatalogRepository.describe(e);
+                }
+                catch (IOException | JSONException e) { found = Collections.emptyList(); error = CatalogRepository.describe(e); }
+                if (error == null && !found.isEmpty()) break;
+                if (!words.equals(prefs.heroMood())) return; // changed again meanwhile
+                try { Thread.sleep(1500L * (attempt + 1)); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
             }
-            catch (IOException | JSONException e) { found = Collections.emptyList(); error = CatalogRepository.describe(e); }
             final List<MediaItem> f = found;
             final String err = error;
             main.post(() -> {
@@ -4727,6 +4735,14 @@ public class HomeActivity extends Activity {
     private boolean openShared(Intent intent) {
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return false;
         Uri link = intent.getData();
+        // An add-on's "Install" button (stremio://…/manifest.json), after setting it up on its page.
+        if ("stremio".equals(link.getScheme()) && link.toString().contains("manifest.json")) {
+            intent.setData(null);
+            List<String> one = new ArrayList<>();
+            one.add(link.toString());
+            main.post(() -> installAddons(one));
+            return true;
+        }
         boolean ours = "phonetv".equals(link.getScheme()) || Share.looksLikeLink(link.toString());
         if (!ours) return false;
         intent.setData(null); // handled: a rotation or relaunch must not open it again
@@ -6314,14 +6330,54 @@ public class HomeActivity extends Activity {
     }
 
     void manageAddon(Addons.Addon addon, Runnable changed) {
-        String[] labels = {getString(addon.enabled ? R.string.addon_turn_off : R.string.addon_turn_on), getString(R.string.addon_move_up),
-                getString(R.string.addon_move_down), getString(R.string.addon_remove)};
-        Runnable[] acts = {
-                () -> { Addons.of(this).setEnabled(addon, !addon.enabled); changed.run(); refreshAddonRows(); },
-                () -> { Addons.of(this).move(addon, -1); changed.run(); },
-                () -> { Addons.of(this).move(addon, 1); changed.run(); },
-                () -> { Addons.of(this).remove(addon); changed.run(); refreshAddonRows(); }};
-        showNotice(addon.name, addon.description.isEmpty() ? addon.base : addon.description, labels, acts);
+        List<String> labels = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        // Settings first when the add-on has a settings page (or might: older lists didn't say).
+        if (!Boolean.FALSE.equals(addon.configurable)) { labels.add(getString(R.string.addon_configure)); acts.add(() -> configureAddon(addon)); }
+        labels.add(getString(addon.enabled ? R.string.addon_turn_off : R.string.addon_turn_on));
+        acts.add(() -> { Addons.of(this).setEnabled(addon, !addon.enabled); changed.run(); refreshAddonRows(); });
+        labels.add(getString(R.string.addon_move_up)); acts.add(() -> { Addons.of(this).move(addon, -1); changed.run(); });
+        labels.add(getString(R.string.addon_move_down)); acts.add(() -> { Addons.of(this).move(addon, 1); changed.run(); });
+        labels.add(getString(R.string.addon_remove)); acts.add(() -> { Addons.of(this).remove(addon); changed.run(); refreshAddonRows(); });
+        showNotice(addon.name, addon.description.isEmpty() ? addon.base : addon.description,
+                labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
+    }
+
+    /**
+     * An add-on's own settings page. A TV can't type well, so the page opens on a phone from a QR
+     * code (or here, where there's a browser). The page hands back a new link: tapped on this device
+     * it comes straight to Phone TV; from a phone it's sent with "Set up from a phone". Either way it
+     * takes the old one's place in the list.
+     */
+    void configureAddon(Addons.Addon addon) {
+        Addons.of(this).reconfigure(addon);
+        final String page = Addons.configurePage(addon);
+        final Intent browse = new Intent(Intent.ACTION_VIEW, Uri.parse(page));
+        boolean browser = browse.resolveActivity(getPackageManager()) != null;
+        android.graphics.Bitmap code = QrCode.of(page, ui.dp(200));
+        List<View> parts = new ArrayList<>();
+        parts.add(dialogText(getString(R.string.addon_configure_help, addon.name)));
+        if (code != null) {
+            ImageView qr = new ImageView(this);
+            qr.setImageBitmap(code);
+            qr.setBackgroundColor(0xFFFFFFFF);
+            qr.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+            LinearLayout qrRow = new LinearLayout(this);
+            qrRow.setGravity(Gravity.CENTER);
+            qrRow.addView(qr, new LinearLayout.LayoutParams(ui.dp(184), ui.dp(184)));
+            parts.add(qrRow);
+        }
+        TextView address = dialogText(page);
+        address.setTextColor(Ui.TEXT_DIM);
+        parts.add(address);
+        parts.add(dialogText(getString(R.string.addon_configure_back)));
+        Pad.Builder b = new Pad.Builder(this, R.style.PhoneTvDialog);
+        b.setTitle(getString(R.string.addon_configure_title, addon.name))
+                .setView(dialogForm(parts.toArray(new View[0])))
+                .setPositiveButton(R.string.addon_configure_send, (d, w) -> setupFromBrowser())
+                .setNegativeButton(R.string.close, null);
+        if (browser) b.setNeutralButton(R.string.addon_configure_here, (d, w) -> { if (!startSafely(browse)) toast(getString(R.string.plex_no_browser)); });
+        b.show();
     }
 
     /**

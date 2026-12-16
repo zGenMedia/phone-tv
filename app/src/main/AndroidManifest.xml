@@ -120,6 +120,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="zgenmedia.github.io" android:pathPrefix="/phone-tv/s" />
             </intent-filter>
+            <!-- An add-on's Install button after configuring it on its page. Where Stremio is also
+                 installed, Android asks which app should take it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stremio" android:host="*" android:pathPattern=".*manifest\\.json" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

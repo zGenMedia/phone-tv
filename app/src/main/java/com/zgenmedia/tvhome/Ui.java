@@ -260,6 +260,7 @@ final class Ui {
         // ScrollView's built-in reveal jumps instantly; we scroll ourselves (see FocusListener).
         v.setRevealOnFocusHint(false);
         v.setOnFocusChangeListener((view, has) -> {
+            if (has) unclip(view);
             if (focusStyle != FOCUS_OUTLINE) Motion.scale(view, has ? focusScale : 1f);
             raise(view, has);
             if (has && onFocus != null) onFocus.onFocused(view);
@@ -272,6 +273,27 @@ final class Ui {
      * holds it in the row) a step in Z puts it on top; its shadow is kept off, the outline
      * does that job.
      */
+    /**
+     * A focused button grows a little and its outline sits just outside it. Whatever holds it
+     * used to clip it to its own edges, so buttons at the end of a row or in a small bar showed
+     * flat sides. Each holder up to the nearest scroller now lets it draw past its edges, and
+     * the scroller lets it use its padding. Done once per holder.
+     */
+    static void unclip(View v) {
+        ViewParent p = v.getParent();
+        while (p instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) p;
+            if (g instanceof android.widget.ScrollView || g instanceof android.widget.HorizontalScrollView
+                    || g instanceof androidx.core.widget.NestedScrollView || g.getClass().getName().endsWith("RecyclerView")) {
+                if (g.getClipToPadding()) g.setClipToPadding(false);
+                return; // the scroller itself must keep clipping, or off-screen cards would show
+            }
+            if (g.getClipChildren()) g.setClipChildren(false);
+            if (g.getClipToPadding()) g.setClipToPadding(false);
+            p = g.getParent();
+        }
+    }
+
     static void raise(View card, boolean up) {
         View at = card;
         while (at != null) {

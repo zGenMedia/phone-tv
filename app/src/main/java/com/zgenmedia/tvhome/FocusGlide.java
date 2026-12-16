@@ -78,7 +78,7 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
         }
         boolean wasShowing = aim != null || opacity > 0.05f;
         aim = now;
-        radius = (Float) r;
+        radius = shapeOf(now, (Float) r);
         from.set(shown);
         movedAt = wasShowing ? t : t - TRAVEL_MS; // nothing to travel from: appear where it belongs
         still = 0;
@@ -127,7 +127,7 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
             Object r = f == null ? null : f.getTag(R.id.ring_radius);
             if (r instanceof Float && !covered(f)) {
                 aim = f;
-                radius = (Float) r;
+                radius = shapeOf(f, (Float) r);
                 movedAt = t - TRAVEL_MS;
                 fadedAt = t;
                 fadeFrom = opacity;
@@ -193,12 +193,29 @@ final class FocusGlide extends Drawable implements ViewTreeObserver.OnGlobalFocu
         return true;
     }
 
+    /**
+     * The outline's corners follow the button's own: a pill or a round button gets a pill or a
+     * circle. A card's corner size on a round button left square corners standing out past it,
+     * which looked as if the button were cut off.
+     */
+    private static float shapeOf(View v, float cardRadius) {
+        android.graphics.drawable.Drawable bg = v.getBackground();
+        if (bg instanceof android.graphics.drawable.GradientDrawable) {
+            android.graphics.drawable.GradientDrawable g = (android.graphics.drawable.GradientDrawable) bg;
+            if (g.getShape() == android.graphics.drawable.GradientDrawable.OVAL) return Float.MAX_VALUE;
+            if (android.os.Build.VERSION.SDK_INT >= 24) return Math.max(cardRadius, g.getCornerRadius());
+        }
+        return cardRadius;
+    }
+
     @Override public void draw(Canvas canvas) {
         if (opacity <= 0f || shown.isEmpty()) return;
         stroke.setColor(Ui.RING);
         stroke.setAlpha(Math.round(255 * opacity));
         float half = stroke.getStrokeWidth() / 2f;
-        canvas.drawRoundRect(shown.left + half, shown.top + half, shown.right - half, shown.bottom - half, radius, radius, stroke);
+        // Never rounder than half the outline's own height: that is already a pill (or a circle).
+        float r = Math.min(radius, Math.min(shown.width(), shown.height()) / 2f);
+        canvas.drawRoundRect(shown.left + half, shown.top + half, shown.right - half, shown.bottom - half, r, r, stroke);
     }
 
     @Override public void setAlpha(int alpha) { /* its own fade decides */ }
