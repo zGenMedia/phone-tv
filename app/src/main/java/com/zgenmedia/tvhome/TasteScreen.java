@@ -20,8 +20,9 @@ import java.util.Set;
 /**
  * The swipe tune. One poster at a time: right (or the right arrow) is "I'd watch that",
  * left is "not for me", down is "not sure". Films are asked about as films and shows as
- * shows. Every answer moves the viewer's genre scores (see {@link Taste}); Done tunes the
- * banner to what they liked and puts those kinds first in Top picks.
+ * shows, ten yes and ten no each. What comes next is chosen from the answers so far (see
+ * {@link Taste}), not at random. Done (top right, beside Films and Shows) tunes the banner
+ * to what they liked and puts those kinds first in Top picks.
  */
 final class TasteScreen implements Overlay {
     private static final String[] GENRES = {"Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama",
@@ -52,7 +53,6 @@ final class TasteScreen implements Overlay {
         root = new FrameLayout(activity);
         root.setClickable(true);
         root.setBackgroundColor(Ui.BG);
-        genreTurn = random.nextInt(GENRES.length);
         build();
         more();
     }
@@ -71,7 +71,7 @@ final class TasteScreen implements Overlay {
             if (direction == View.FOCUS_RIGHT) { decide(VOTE_YES); return true; }
             if (direction == View.FOCUS_LEFT) { decide(VOTE_NO); return true; }
             if (direction == View.FOCUS_DOWN) { decide(VOTE_UNSURE); return true; }
-            if (direction == View.FOCUS_UP) { (shows ? showsChip : filmsChip).requestFocus(); return true; }
+            if (direction == View.FOCUS_UP) { done.requestFocus(); return true; }
         }
         View next = HomeActivity.nextFocus(root, focused, direction);
         if (next != null && next != focused) next.requestFocus();
@@ -110,6 +110,12 @@ final class TasteScreen implements Overlay {
         }
         filmsChip.setOnClickListener(v -> switchKind(false));
         showsChip.setOnClickListener(v -> switchKind(true));
+        // Done sits up here with Films and Shows: one press up from the poster, not a trip past the buttons.
+        done = ui.primary(a.getString(R.string.taste_done));
+        done.setOnClickListener(v -> finish());
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.setMargins(ui.dp(14), 0, 0, 0);
+        kinds.addView(done, dl);
         styleChips();
         column.addView(kinds);
 
@@ -153,12 +159,10 @@ final class TasteScreen implements Overlay {
         TextView no = ui.pill(a.getString(R.string.taste_no), 0x33FFFFFF, Ui.TEXT);
         TextView unsure = ui.pill(a.getString(R.string.taste_unsure), 0x33FFFFFF, Ui.TEXT);
         TextView yes = ui.pill(a.getString(R.string.taste_yes), 0x33FFFFFF, Ui.TEXT);
-        done = ui.primary(a.getString(R.string.taste_done));
         no.setOnClickListener(v -> decide(VOTE_NO));
         unsure.setOnClickListener(v -> decide(VOTE_UNSURE));
         yes.setOnClickListener(v -> decide(VOTE_YES));
-        done.setOnClickListener(v -> finish());
-        for (TextView b : new TextView[]{no, unsure, yes, done}) {
+        for (TextView b : new TextView[]{no, unsure, yes}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.setMargins(ui.dp(5), 0, ui.dp(5), 0);
             buttons.addView(b, lp);
@@ -188,8 +192,18 @@ final class TasteScreen implements Overlay {
     }
 
     private void styleChips() {
+        filmsChip.setText(chipText(false));
+        showsChip.setText(chipText(true));
         ui.chipStyle(filmsChip, !shows);
         ui.chipStyle(showsChip, shows);
+    }
+
+    /** "Films  4 / 6": yes and no so far, or a tick when both have reached ten. */
+    private String chipText(boolean forShows) {
+        String name = a.getString(forShows ? R.string.taste_shows : R.string.taste_films);
+        int[] t = taste.tally(forShows);
+        if (taste.enough(forShows)) return name + "  \u2713";
+        return t[0] + t[1] == 0 ? name : name + "  " + t[0] + " / " + t[1];
     }
 
     private void switchKind(boolean toShows) {
@@ -203,8 +217,10 @@ final class TasteScreen implements Overlay {
     }
 
     private void showCount() {
-        count.setText(answered == 0 ? a.getString(R.string.taste_count_none)
-                : a.getResources().getQuantityString(R.plurals.taste_count, answered, answered));
+        int[] t = taste.tally(shows);
+        count.setText(t[0] + t[1] == 0 ? a.getString(R.string.taste_count_none)
+                : a.getString(R.string.taste_progress, Math.min(t[0], Taste.ENOUGH), Math.min(t[1], Taste.ENOUGH), Taste.ENOUGH));
+        if (filmsChip != null) styleChips();
     }
 
     // ------------------------------------------------------------------ swiping
@@ -256,10 +272,19 @@ final class TasteScreen implements Overlay {
     private void decide(int vote) {
         if (current == null) return;
         final MediaItem was = current;
+        boolean hadEnough = taste.enough(shows);
         taste.answer(was, vote);
         answered++;
         showCount();
         current = null;
+        // Ten of each for this kind: on to the other kind, or, when both are done, finished.
+        if (!hadEnough && taste.enough(shows)) {
+            settle();
+            if (taste.enough(!shows)) { main(this::finish); return; }
+            a.toast(a.getString(shows ? R.string.taste_shows_done : R.string.taste_films_done));
+            main(() -> switchKind(!shows));
+            return;
+        }
         int w = a.metrics().widthPixels;
         float to = vote == VOTE_YES ? w : vote == VOTE_NO ? -w : 0;
         if (vote == VOTE_YES) yesStamp.setAlpha(1f); else if (vote == VOTE_NO) noStamp.setAlpha(1f);
@@ -275,9 +300,25 @@ final class TasteScreen implements Overlay {
         if (deck.size() < 6) more();
     }
 
-    /** Puts the next poster up, or a "looking" line while more are fetched. */
+    private void main(Runnable r) { a.main.postDelayed(r, Motion.FAST * 2L); }
+
+    /**
+     * Puts the next poster up, or a "looking" line while more are fetched. The next one is the
+     * best guess at a yes, unless ten yes are in and the no answers are short: then it's the
+     * likeliest no, so both sides fill.
+     */
     private void show() {
-        if (current == null && !deck.isEmpty()) current = deck.remove(0);
+        if (current == null && !deck.isEmpty()) {
+            int[] t = taste.tally(shows);
+            boolean wantNo = t[0] >= Taste.ENOUGH && t[1] < Taste.ENOUGH;
+            int pick = 0;
+            double best = wantNo ? 2 : -1;
+            for (int i = 0; i < deck.size(); i++) {
+                double p = taste.likelihood(deck.get(i)) + random.nextDouble() * 0.08; // ties broken, not always the same order
+                if (wantNo ? p < best : p > best) { best = p; pick = i; }
+            }
+            current = deck.remove(pick);
+        }
         if (current == null) {
             poster.setImageDrawable(null);
             name.setText(fetching ? a.getString(R.string.taste_loading) : a.getString(R.string.taste_out));
@@ -293,23 +334,28 @@ final class TasteScreen implements Overlay {
         about.setText(TextUtils.join("  ·  ", bits));
     }
 
-    /** More posters: popular titles of the chosen kind, a different genre each time, never one already answered. */
+    /**
+     * More posters: the genre chosen from the answers so far (see {@link Taste#nextGenre}), from the
+     * popular list, or the best-rated one when older titles have been liked. Never one already answered.
+     */
     private void more() {
         if (fetching) return;
         fetching = true;
         final boolean forShows = shows;
-        final String genre = genreTurn % 3 == 0 ? null : GENRES[genreTurn % GENRES.length];
-        final int skip = random.nextInt(4) * 20;
+        final String genre = taste.nextGenre(forShows, GENRES, random, genreTurn);
+        final String list = taste.likesOlder(forShows) && random.nextInt(3) == 0 ? "imdbRating" : "top";
+        final int skip = random.nextInt(3) * 20;
         genreTurn++;
         final Set<String> seen = taste.answered();
         new Thread(() -> {
             List<MediaItem> found = new ArrayList<>();
             try {
-                for (MediaItem m : CatalogRepository.browse(forShows ? "series" : "movie", "top", genre, skip)) {
+                for (MediaItem m : CatalogRepository.browse(forShows ? "series" : "movie", list, genre, skip)) {
                     if (m.id != null && m.id.startsWith("tt") && !seen.contains(m.id) && m.posterRef != null && !m.posterRef.isEmpty()) found.add(m);
                 }
             } catch (Exception ignored) { /* the next try takes another genre */ }
             Collections.shuffle(found, random);
+            if (found.size() > 8) found.subList(8, found.size()).clear(); // a few of each genre keeps the questions varied
             a.main.post(() -> {
                 fetching = false;
                 if (forShows != shows) return; // the kind was changed while this was on its way
