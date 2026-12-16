@@ -3,6 +3,26 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.48.0 (2026-12-16)
+
+### Changed
+- **The swipe tune learns as you go.** Every answer counts toward the title's
+  genres, its decade and how well it's rated. The next genre to ask about is
+  drawn from those odds, so likely favourites come up often while genres you
+  haven't seen yet still get a turn, and from each batch the poster that looks
+  most like a yes goes first. Once ten yes are in, it looks for likely no
+  answers so both sides fill. Liking older titles brings in the best-rated
+  list as well.
+- **Ten yes and ten no** for films, and the same for shows, is the goal. The
+  Films and Shows buttons show how far along each is, and reaching ten of
+  each moves on to the other kind, then finishes by itself.
+- **Done** moved up beside Films and Shows, one press up from the poster.
+- The banner tune now takes a liked decade too ("comedy 1990s").
+
+### Added
+- **Start over** in Tune, once anything is tuned: it forgets every answer and
+  the banner words, then asks again whether to swipe or type.
+
 ## 0.47.2 (2026-12-15)
 
 ### Fixed
