@@ -5147,9 +5147,25 @@ public class HomeActivity extends Activity {
 
     /** Tune: swipe through posters, or type a few words. */
     void tuneHero() {
-        showNotice(getString(R.string.mood_title), getString(R.string.tune_how),
-                new String[]{getString(R.string.tune_swipe), getString(R.string.tune_type), getString(R.string.cancel)},
-                new Runnable[]{() -> openOverlay(new TasteScreen(this)), this::tuneByWords, null});
+        final Taste taste = new Taste(this);
+        Runnable swipe = () -> openOverlay(new TasteScreen(this));
+        if (!taste.anything() && prefs.heroMood().isEmpty()) {
+            showNotice(getString(R.string.mood_title), getString(R.string.tune_how),
+                    new String[]{getString(R.string.tune_swipe), getString(R.string.tune_type), getString(R.string.cancel)},
+                    new Runnable[]{swipe, this::tuneByWords, null});
+            return;
+        }
+        // Already tuned: carry on, or forget it all and choose again (swipe or words).
+        showNotice(getString(R.string.mood_title), getString(R.string.tune_how_again),
+                new String[]{getString(R.string.tune_swipe), getString(R.string.tune_type), getString(R.string.tune_start_over), getString(R.string.cancel)},
+                new Runnable[]{swipe, this::tuneByWords, () -> {
+                    taste.reset();
+                    prefs.setHeroMood("");
+                    refreshMood();
+                    renderPreservingScroll();
+                    toast(getString(R.string.tune_cleared));
+                    main.postDelayed(this::tuneHero, 400);
+                }, null});
     }
 
     /** "Tune the hero": two or three words, e.g. "asian romance" or "latest spanish". */
