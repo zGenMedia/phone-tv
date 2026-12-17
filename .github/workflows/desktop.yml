@@ -5,7 +5,7 @@ name: Desktop
 # of sound through it before anything is published.
 on:
   push:
-    branches: [ main ]
+    branches: [ main, desktop ]
     paths: [ "desktop/**", ".github/workflows/desktop.yml" ]
   workflow_dispatch:
 
