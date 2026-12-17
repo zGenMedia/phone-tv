@@ -3,6 +3,29 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.49.0 (2026-12-17)
+
+### Added
+- **Phone TV for Windows and Mac.** A computer app of its own, so no Android
+  emulator is needed: an .msi installer (and a portable .zip) for Windows 10
+  and 11, and a .dmg for Macs with an Apple chip and for Intel Macs. Java and
+  VLC's player engine are inside, so there's nothing else to install. It runs
+  the same catalog, add-on, library and download-service code as the Android
+  app, with screens and a player written for a computer: For you, Movies,
+  Shows, My list, search, a title's page with seasons and episodes, sources
+  from your add-ons, and a player with audio and subtitle tracks, resume and
+  full screen. Arrow keys and Enter work throughout, and so does a mouse.
+  Torrent sources play through Real-Debrid, TorBox or Premiumize.
+  Not in this first version: Live TV, Plex, Trakt and Simkl, profiles, playing
+  torrents without a download service, and other languages. The installers
+  aren't code signed yet, so Windows and macOS ask once before opening them.
+- **Phone TV on the web** (zgenmedia.github.io/phone-tv/app). Open the setup
+  file saved from Settings › Save setup to a file, or start fresh, and browse,
+  search, keep your list and play direct-link sources in the browser. Files a
+  browser can't play are handed to a player on the device. Save a setup file
+  from it to keep a copy anywhere, Google Drive included, or to take it back
+  to a TV. Everything stays in the browser; nothing is sent to a server.
+
 ## 0.48.2 (2026-12-17)
 
 ### Fixed

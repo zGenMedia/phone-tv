@@ -210,3 +210,19 @@ Made by [zGenMedia](https://zgenmedia.com) · © 2026 zGenMedia
 Phone TV uses Trakt but is not endorsed or certified by Trakt. It only reads your Trakt data (history, watchlist, lists). See the [privacy page](https://zgenmedia.github.io/phone-tv/privacy.html).
 
 <sub>Phone TV is an independent project and is not affiliated with or endorsed by Google, NVIDIA, Plex, Stremio or Nuvio. Android and Android TV are trademarks of Google LLC. Movie and show metadata and artwork are provided by third-party services and belong to their respective owners.</sub>
+
+## Windows, Mac and the web
+
+Phone TV also runs as a computer app, with no emulator: an `.msi` for Windows and a `.dmg` for Mac, on the
+[releases page](https://github.com/zGenMedia/phone-tv/releases). Its code is in `desktop/`. It builds the Android
+app's own catalog, add-on, library and download-service classes against small stand-ins for the Android classes
+they use (`desktop/shim/`), and adds screens in JavaFX and a player on libVLC.
+
+    ./gradlew -p desktop run
+
+The web version is the static page in `docs/app/`.
+
+The computer app includes software from other projects: VLC's engine libVLC (LGPL-2.1 or later, with plug-ins
+under the GPL), vlcj and vlcj-javafx (GPL-3.0), OpenJFX and the Java runtime (GPL-2.0 with the Classpath
+exception), JNA (LGPL-2.1 or Apache-2.0) and Android's org.json (Apache-2.0). The web version loads hls.js
+(Apache-2.0).
