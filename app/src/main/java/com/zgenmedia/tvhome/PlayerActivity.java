@@ -200,6 +200,7 @@ public final class PlayerActivity extends Activity {
         captions.setGravity(Gravity.CENTER);
         captions.setPadding(ui.dp(40), 0, ui.dp(40), 0);
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        captions.setVisibility(View.INVISIBLE); // until there's a line to show
         root.addView(captions, clp);
         styleCaptions();
 
@@ -1782,7 +1783,8 @@ public final class PlayerActivity extends Activity {
             lp.topMargin = frame.top;
         }
         videoBox.setLayoutParams(lp);
-        captions.setVisibility(frame == null ? View.VISIBLE : View.INVISIBLE);
+        // Only with words in it: empty, its dark backing showed as a small box under the picture.
+        captions.setVisibility(frame == null && captions.getText().length() > 0 ? View.VISIBLE : View.INVISIBLE);
         main.post(this::fitVideo);
     }
 
