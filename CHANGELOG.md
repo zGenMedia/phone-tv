@@ -3,6 +3,14 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.48.2 (2026-12-17)
+
+### Fixed
+- A small dark box sat at the bottom of the picture while watching live TV
+  (and sometimes a film). It was the subtitle box with its background on and
+  no words in it, shown when playback started and again after the TV guide's
+  small picture closed. It now shows only when there's a line to read.
+
 ## 0.48.1 (2026-12-16)
 
 ### Added
