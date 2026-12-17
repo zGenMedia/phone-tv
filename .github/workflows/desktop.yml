@@ -1,0 +1,146 @@
+name: Desktop
+
+# Phone TV for Windows (.msi) and Mac (.dmg). Each carries its own Java and VLC's engine, so
+# there's nothing else to install. Every build starts the packaged app once and plays a second
+# of sound through it before anything is published.
+on:
+  push:
+    branches: [ main ]
+    paths: [ "desktop/**", ".github/workflows/desktop.yml" ]
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VLC_VERSION: "3.0.21"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, kind: windows }
+          - { os: macos-15-intel, kind: mac-intel, vlc: intel64 }
+          - { os: macos-15, kind: mac-arm64, vlc: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        if: matrix.kind == 'windows'
+        with:
+          python-version: "3.12"
+
+      - name: Version
+        run: |
+          v=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle)
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "Phone TV $v"
+
+      - name: Build
+        run: ./gradlew -p desktop --no-daemon -q stage
+
+      - name: VLC engine (Windows)
+        if: matrix.kind == 'windows'
+        run: |
+          base="https://download.videolan.org/pub/videolan/vlc/$VLC_VERSION/win64"
+          curl -fsSL --retry 3 -o vlc.zip "$base/vlc-$VLC_VERSION-win64.zip"
+          curl -fsSL --retry 3 -o vlc.zip.sha256 "$base/vlc-$VLC_VERSION-win64.zip.sha256"
+          [ "$(cut -d' ' -f1 vlc.zip.sha256)" = "$(sha256sum vlc.zip | cut -d' ' -f1)" ] || { echo "::error::VLC download doesn't match its checksum"; exit 1; }
+          python -m zipfile -e vlc.zip vlc-unpacked
+          src="vlc-unpacked/vlc-$VLC_VERSION"
+          mkdir -p vlc
+          cp "$src/libvlc.dll" "$src/libvlccore.dll" vlc/
+          cp -r "$src/plugins" vlc/
+          rm -rf vlc/plugins/gui vlc/plugins/lua vlc/plugins/visualization vlc/plugins/video_splitter
+          du -sh vlc
+
+      - name: VLC engine (Mac)
+        if: matrix.kind != 'windows'
+        run: |
+          base="https://download.videolan.org/pub/videolan/vlc/$VLC_VERSION/macosx"
+          curl -fsSL --retry 3 -o vlc.dmg "$base/vlc-$VLC_VERSION-${{ matrix.vlc }}.dmg"
+          curl -fsSL --retry 3 -o vlc.dmg.sha256 "$base/vlc-$VLC_VERSION-${{ matrix.vlc }}.dmg.sha256"
+          [ "$(cut -d' ' -f1 vlc.dmg.sha256)" = "$(shasum -a 256 vlc.dmg | cut -d' ' -f1)" ] || { echo "::error::VLC download doesn't match its checksum"; exit 1; }
+          hdiutil attach -nobrowse -readonly -mountpoint /Volumes/vlc vlc.dmg > /dev/null
+          mkdir -p vlc
+          cp -RL "/Volumes/vlc/VLC.app/Contents/MacOS/lib" vlc/
+          cp -RL "/Volumes/vlc/VLC.app/Contents/MacOS/plugins" vlc/
+          hdiutil detach /Volumes/vlc > /dev/null
+          rm -f vlc/plugins/libmacosx_plugin.dylib vlc/plugins/liblua_plugin.dylib vlc/plugins/plugins.dat
+          du -sh vlc
+
+      - name: Package (Windows)
+        if: matrix.kind == 'windows'
+        run: |
+          common=(--name "Phone TV" --app-version "$VERSION" --vendor "zGenMedia" --copyright "zGenMedia, GPL-3.0"
+            --description "Phone TV" --input desktop/build/stage --main-jar "phone-tv-desktop-$VERSION.jar"
+            --main-class com.zgenmedia.tvhome.DesktopMain --icon desktop/packaging/PhoneTV.ico --app-content vlc
+            --java-options "-Xmx768m" --java-options "-Dfile.encoding=UTF-8")
+          jpackage --type app-image --dest out "${common[@]}"
+          "out/Phone TV/Phone TV.exe" --selftest "$(cygpath -w "$PWD/selftest.txt")" || true
+          sleep 2; cat selftest.txt || true
+          grep -q "played ok" selftest.txt || { echo "::error::The packaged app didn't pass its own check"; exit 1; }
+          jpackage --type msi --dest dist --app-image "out/Phone TV" --name "Phone TV" --app-version "$VERSION" --vendor "zGenMedia" \
+            --win-per-user-install --win-menu --win-menu-group "Phone TV" --win-shortcut \
+            --win-upgrade-uuid 6a1f8f0e-5d0b-4c57-9b65-0c9f3d1a7e21
+          mv dist/*.msi "dist/PhoneTV-$VERSION-windows.msi"
+          (cd out && 7z a -tzip -mx=5 "../dist/PhoneTV-$VERSION-windows-portable.zip" "Phone TV" > /dev/null)
+          ls -la dist
+
+      - name: Package (Mac)
+        if: matrix.kind != 'windows'
+        run: |
+          macv="${VERSION#0.}"   # a Mac app's version can't start with 0
+          jpackage --type app-image --dest out --name "Phone TV" --app-version "$macv" --vendor "zGenMedia" --copyright "zGenMedia, GPL-3.0" \
+            --input desktop/build/stage --main-jar "phone-tv-desktop-$VERSION.jar" --main-class com.zgenmedia.tvhome.DesktopMain \
+            --icon desktop/packaging/PhoneTV.icns --mac-package-identifier com.zgenmedia.phonetv --app-content vlc \
+            --java-options "-Xmx768m" --java-options "-Dfile.encoding=UTF-8"
+          codesign --force --deep --sign - "out/Phone TV.app"
+          codesign --verify --deep --strict "out/Phone TV.app" && echo "signature ok"
+          "out/Phone TV.app/Contents/MacOS/Phone TV" --selftest "$PWD/selftest.txt" || true
+          cat selftest.txt || true
+          grep -q "played ok" selftest.txt || { echo "::error::The packaged app didn't pass its own check"; exit 1; }
+          jpackage --type dmg --dest dist --app-image "out/Phone TV.app" --name "Phone TV" --app-version "$macv"
+          mv dist/*.dmg "dist/PhoneTV-$VERSION-${{ matrix.kind }}.dmg"
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-tv-${{ matrix.kind }}
+          path: dist/*
+          retention-days: 14
+
+  release:
+    needs: build
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: got
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle)
+          ls -la got
+          ls got/*.msi > /dev/null 2>&1 || { echo "::error::No Windows installer was built"; exit 1; }
+          tag="desktop-v$v"
+          notes="Phone TV $v for Windows and Mac. Java and VLC's engine are included. The installers aren't code signed yet: on Windows choose More info, then Run anyway; on a Mac open System Settings, Privacy and Security, and choose Open Anyway."
+          if gh release view "$tag" > /dev/null 2>&1; then gh release upload "$tag" got/* --clobber
+          else gh release create "$tag" got/* --title "Phone TV $v for computers" --notes "$notes" --latest=false; fi

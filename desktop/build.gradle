@@ -1,0 +1,77 @@
+// Phone TV for Windows, Mac and Linux. The catalogs, add-ons and sign-ins are the same code the
+// Android app runs (taken straight from ../app); only the screens and the player are written
+// again here, with JavaFX and libVLC.
+plugins { id 'java'; id 'application' }
+
+def appVersion = (file('../app/build.gradle').text =~ /versionName '([^']+)'/)[0][1]
+version = appVersion
+
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+
+def os = System.getProperty('os.name').toLowerCase()
+def arch = System.getProperty('os.arch').toLowerCase()
+def fx = os.contains('win') ? 'win' : os.contains('mac') ? (arch.contains('aarch64') || arch.contains('arm') ? 'mac-aarch64' : 'mac') : 'linux'
+if (project.hasProperty('fxPlatform')) fx = project.property('fxPlatform')
+
+// The parts of the Android app that are plain logic. A file goes on this list once it builds
+// against the small android.* stand-ins in shim/.
+def shared = ['Http', 'MediaItem', 'CatalogRepository', 'Addons', 'Prefs', 'Debrid', 'MdbList', 'Library', 'Profiles', 'Studios', 'People']
+
+def genDir = layout.buildDirectory.dir('generated/shared')
+tasks.register('shareCore') {
+    def strings = file('../app/src/main/res/values/strings.xml')
+    inputs.file(strings)
+    inputs.files(shared.collect { file("../app/src/main/java/com/zgenmedia/tvhome/${it}.java") })
+    inputs.property('v', appVersion)
+    outputs.dir(genDir)
+    doLast {
+        def out = genDir.get().asFile
+        out.deleteDir()
+        def pkg = new File(out, 'com/zgenmedia/tvhome'); pkg.mkdirs()
+        shared.each { n -> new File(pkg, "${n}.java").text = file("../app/src/main/java/com/zgenmedia/tvhome/${n}.java").text }
+        // The app's words, as R.string ids and a table the stand-in Context reads.
+        def xml = new groovy.xml.XmlSlurper().parse(strings)
+        def unescape = { String s -> s.replace("\\'", "'").replace('\\"', '"').replace('\\n', '\n').replace('\\u2713', '\u2713') }
+        def r = new StringBuilder('package com.zgenmedia.tvhome;\npublic final class R {\n  public static final class string {\n')
+        def table = new Properties()
+        int id = 1
+        xml.string.each { s -> r << "    public static final int ${s.@name} = ${id};\n"; table.setProperty("" + id, unescape(s.text())); id++ }
+        r << '  }\n  public static final class plurals {\n'
+        xml.plurals.each { p ->
+            r << "    public static final int ${p.@name} = ${id};\n"
+            p.item.each { i -> table.setProperty("${id}." + i.@quantity, unescape(i.text())) }
+            id++
+        }
+        r << '  }\n}\n'
+        new File(pkg, 'R.java').text = r.toString()
+        new File(pkg, 'BuildConfig.java').text = "package com.zgenmedia.tvhome;\npublic final class BuildConfig {\n  public static final String VERSION_NAME = \"${appVersion}\";\n  public static final boolean STORE = false;\n  public static final boolean DEBUG = false;\n}\n"
+        def res = new File(out, 'res'); res.mkdirs()
+        new File(res, 'strings.properties').withOutputStream { table.store(it, null) }
+    }
+}
+
+sourceSets.main.java.srcDirs = ['src/main/java', 'shim', genDir]
+sourceSets.main.resources.srcDirs = ['src/main/resources', genDir.map { new File(it.asFile, 'res') }]
+compileJava.dependsOn shareCore
+processResources.dependsOn shareCore
+compileJava.options.encoding = 'UTF-8'
+compileJava.exclude 'res/**'
+
+dependencies {
+    // Android's own org.json, so the shared code's error handling means the same here.
+    implementation 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
+    ['base', 'graphics', 'controls'].each { implementation "org.openjfx:javafx-${it}:21.0.5:${fx}" }
+    // libVLC plays what a film file can hold (MKV, HEVC, AC-3, DTS…). vlcj is its Java side; GPL-3.0, as Phone TV is.
+    implementation 'uk.co.caprica:vlcj:4.8.3'
+    implementation 'uk.co.caprica:vlcj-javafx:1.2.0'
+}
+
+application { mainClass = 'com.zgenmedia.tvhome.DesktopMain' }
+
+// Everything jpackage needs in one folder: the app's jar and the jars it uses.
+tasks.register('stage', Copy) {
+    dependsOn jar
+    into layout.buildDirectory.dir('stage')
+    from jar
+    from configurations.runtimeClasspath
+}
