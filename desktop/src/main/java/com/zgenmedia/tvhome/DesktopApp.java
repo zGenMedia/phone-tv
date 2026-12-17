@@ -253,7 +253,7 @@ public class DesktopApp extends Application {
         clip.setArcHeight(20);
         iv.setClip(clip);
         String url = m.poster((int) (w * 2));
-        if (url != null && !url.isEmpty()) iv.setImage(new Image(url, w * 2, w * 3, true, true, true));
+        if (url != null && !url.isEmpty()) loadPoster(iv, url, m.id, w, 0);
         StackPane poster = new StackPane(iv);
         poster.getStyleClass().add("poster");
         poster.setMinSize(w, w * 1.5);
@@ -269,6 +269,25 @@ public class DesktopApp extends Application {
         return b;
     }
 
+    /**
+     * A poster that didn't arrive is asked for again (the picture server is sometimes slow to answer
+     * a whole row at once), and after that from the catalog's own picture server.
+     */
+    private void loadPoster(ImageView iv, String url, String id, double w, int attempt) {
+        Image img = new Image(url, w * 2, w * 3, true, true, true);
+        iv.setImage(img);
+        img.errorProperty().addListener((o, was, failed) -> {
+            if (!failed || attempt >= 3) return;
+            String next = attempt == 1 && id != null && id.startsWith("tt") ? "https://images.metahub.space/poster/medium/" + id + "/img" : url;
+            javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(javafx.util.Duration.millis(900 * (attempt + 1)));
+            wait.setOnFinished(e -> { if (iv.getImage() == img) loadPoster(iv, next, id, w, attempt + 1); });
+            wait.play();
+        });
+    }
+
+    private static final double[] POSTER_SIZES = {120, 150, 190};
+    private double posterWidth() { return POSTER_SIZES[Math.max(0, Math.min(2, ctx.getSharedPreferences("desktop", 0).getInt("posterSize", 1)))]; }
+
     /** A named row of posters that fills in when its titles arrive, and leaves when there are none. */
     private void row(VBox column, String title, Callable<List<MediaItem>> load) {
         HBox line = new HBox(10);
@@ -278,7 +297,7 @@ public class DesktopApp extends Application {
         across.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         across.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         across.setFitToHeight(true);
-        across.setMinHeight(300);
+        across.setMinHeight(posterWidth() * 1.5 + 75);
         // The wheel moves the page, not the row; Shift and the wheel (or a trackpad sideways) moves the row.
         across.addEventFilter(ScrollEvent.SCROLL, e -> {
             if (Math.abs(e.getDeltaY()) <= Math.abs(e.getDeltaX())) return;
@@ -300,7 +319,7 @@ public class DesktopApp extends Application {
             final List<MediaItem> items = found;
             Platform.runLater(() -> {
                 if (items.isEmpty()) { column.getChildren().remove(box); return; }
-                for (int i = 0; i < Math.min(30, items.size()); i++) line.getChildren().add(card(items.get(i), 150));
+                for (int i = 0; i < Math.min(30, items.size()); i++) line.getChildren().add(card(items.get(i), posterWidth()));
             });
         });
     }
@@ -405,7 +424,7 @@ public class DesktopApp extends Application {
                 Platform.runLater(() -> {
                     if (g != genre[0] && (g == null || !g.equals(genre[0]))) return;
                     if (from == 0) grid.getChildren().clear();
-                    for (MediaItem m : items) grid.getChildren().add(card(m, 150));
+                    for (MediaItem m : items) grid.getChildren().add(card(m, posterWidth()));
                     skip[0] = from + items.size();
                     moreLine.setVisible(!items.isEmpty());
                 });
@@ -449,7 +468,7 @@ public class DesktopApp extends Application {
             final List<MediaItem> items = found;
             Platform.runLater(() -> {
                 none.setText(items.isEmpty() ? "Nothing found. Check the spelling, or try fewer words." : "");
-                for (MediaItem m : items) grid.getChildren().add(card(m, 150));
+                for (MediaItem m : items) grid.getChildren().add(card(m, posterWidth()));
                 focusFirst(grid);
             });
         });
@@ -462,7 +481,7 @@ public class DesktopApp extends Application {
         head.setPadding(new Insets(18, 28, 0, 28));
         FlowPane grid = grid();
         List<MediaItem> mine = library.titles(0, 0);
-        for (MediaItem m : mine) grid.getChildren().add(card(m, 150));
+        for (MediaItem m : mine) grid.getChildren().add(card(m, posterWidth()));
         column.getChildren().addAll(head, grid);
         if (mine.isEmpty()) { Label none = text("Nothing saved yet. Open a title and choose \"Add to my list\".", "dim"); none.setPadding(new Insets(0, 28, 0, 28)); column.getChildren().add(none); }
         return scroller(column);
@@ -776,6 +795,27 @@ public class DesktopApp extends Application {
     private Node settings() {
         VBox column = new VBox(12);
         column.setPadding(new Insets(22, 28, 30, 28));
+        File drive = DesktopSetup.googleDrive();
+        column.getChildren().addAll(text("Your setup", "h2"),
+                text("Bring your settings, add-ons, list, saved actors and history from a TV or phone, or send this computer's to one. On the same Wi-Fi it goes straight across with a code, download-service keys included. A setup file works anywhere"
+                        + (drive != null ? ": your Google Drive folder is on this computer, so a file saved there reaches your other devices." : " (keep it in Google Drive, a USB stick, or email it to yourself)."), "dim"),
+                new HBox(10, primary("Get from a device on this Wi-Fi", this::receiveSetup), pill("Send to a device on this Wi-Fi", this::sendSetup)),
+                new HBox(10, pill(drive != null ? "Open from Google Drive" : "Open a setup file", () -> openSetupFile(drive)),
+                        pill(drive != null ? "Save to Google Drive" : "Save a setup file", () -> saveSetupFile(drive))));
+        Label sizeName = text("Poster size", null);
+        sizeName.setMinWidth(110);
+        HBox sizes = new HBox(10, sizeName);
+        sizes.setAlignment(Pos.CENTER_LEFT);
+        String[] names = {"Small", "Medium", "Large"};
+        for (int i = 0; i < 3; i++) {
+            final int at = i;
+            Button chip = watchFocus(new Button(names[i]));
+            chip.getStyleClass().add("chip");
+            if (posterWidth() == POSTER_SIZES[i]) chip.getStyleClass().add("on");
+            chip.setOnAction(e -> { ctx.getSharedPreferences("desktop", 0).edit().putInt("posterSize", at).apply(); tabs.get(5).fire(); });
+            sizes.getChildren().add(chip);
+        }
+        column.getChildren().addAll(text("Look", "h2"), sizes);
         column.getChildren().addAll(text("Download services", "h2"), text("With one of these signed in, torrent sources play as ordinary links. Paste the key from your account page.", "dim"));
         for (String service : Debrid.SERVICES) {
             TextField key = new TextField(prefs.debridKey(service));
@@ -808,8 +848,123 @@ public class DesktopApp extends Application {
                 text("Player: VLC's engine, " + (vlc != null ? "included with this install" : DesktopPlayer.ready() ? "from the VLC on this computer" : "not found (install VLC from videolan.org)"), "dim"),
                 text("Your setup is kept in " + dataDir().getPath(), "dim"),
                 new HBox(10, pill("Check for updates", () -> checkForUpdate(true)), pill("Website", () -> getHostServices().showDocument(SITE)),
-                        pill("Open the setup folder", () -> getHostServices().showDocument(dataDir().toURI().toString()))));
+                        pill("Open the setup folder", () -> getHostServices().showDocument(dataDir().toURI().toString())),
+                        pill("Report a problem", this::reportProblem)));
         return scroller(column);
+    }
+
+    /** Opens a new issue on Phone TV's GitHub page with the version and system already written in. Nothing is sent by the app itself. */
+    private void reportProblem() {
+        String body = "What happened:\n\n\nWhat I expected:\n\n\n---\nPhone TV " + BuildConfig.VERSION_NAME + " for computers\n"
+                + System.getProperty("os.name") + " " + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + ")\n"
+                + "Player engine: " + (DesktopPlayer.bundled() != null ? "included" : DesktopPlayer.ready() ? "this computer's VLC" : "not found") + "\n"
+                + "Add-ons installed: " + addons.all().size();
+        getHostServices().showDocument("https://github.com/zGenMedia/phone-tv/issues/new?labels=desktop&body=" + android.net.Uri.encode(body));
+    }
+
+    private void applySetup(String text) {
+        io.execute(() -> {
+            String said;
+            try { said = DesktopSetup.apply(ctx, prefs, text); }
+            catch (Exception e) { said = null; }
+            final String out = said;
+            Platform.runLater(() -> {
+                if (out == null) { notice("That isn't a Phone TV setup", "Choose the file Phone TV saved from Settings, Save setup to a file."); return; }
+                tabs.get(0).fire();
+                notice("Your setup is here", out + " Services that need a fresh sign-in on each device (Plex, Trakt) stay signed in where they were.");
+            });
+        });
+    }
+
+    private void openSetupFile(File drive) {
+        javafx.stage.FileChooser pick = new javafx.stage.FileChooser();
+        pick.setTitle("Open a Phone TV setup file");
+        if (drive != null) pick.setInitialDirectory(drive);
+        pick.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Phone TV setup", "*.json", "*.phonetv", "*.txt"));
+        File f = pick.showOpenDialog(stage);
+        if (f == null) return;
+        try { applySetup(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)); }
+        catch (Exception e) { notice("Couldn't read that file", String.valueOf(e.getMessage())); }
+    }
+
+    private void saveSetupFile(File drive) {
+        javafx.stage.FileChooser pick = new javafx.stage.FileChooser();
+        pick.setTitle("Save a Phone TV setup file");
+        if (drive != null) pick.setInitialDirectory(drive);
+        pick.setInitialFileName("phone-tv-setup.json");
+        File f = pick.showSaveDialog(stage);
+        if (f == null) return;
+        try {
+            java.nio.file.Files.write(f.toPath(), DesktopSetup.json(ctx, prefs, false).getBytes(StandardCharsets.UTF_8));
+            notice("Setup saved", "Saved to " + f.getPath() + ". Sign-ins are left out of the file; add-on links are in it, and some carry a key, so keep it to yourself.");
+        } catch (Exception e) { notice("Couldn't save there", String.valueOf(e.getMessage())); }
+    }
+
+    /** Takes a setup from a TV or phone that is offering one (its Settings, Send setup to another device). */
+    private void receiveSetup() {
+        VBox column = new VBox(10);
+        column.setPadding(new Insets(22, 28, 30, 28));
+        TextField code = new TextField();
+        code.setPromptText("The six-digit code on the other device");
+        code.getStyleClass().add("field");
+        code.setMaxWidth(360);
+        TextField where = new TextField();
+        where.setPromptText("Or type its address, like 192.168.1.20");
+        where.getStyleClass().add("field");
+        where.setMaxWidth(360);
+        Label status = text("Looking for Phone TV on this Wi-Fi…", "dim");
+        VBox found = new VBox(8);
+        final String[] host = {null};
+        Runnable get = () -> {
+            String h = where.getText().trim().isEmpty() ? host[0] : where.getText().trim();
+            String c = code.getText().replaceAll("\\D", "");
+            if (h == null) { status.setText("Pick the device above, or type its address."); return; }
+            if (c.length() != 6) { status.setText("Type the six-digit code the other device shows."); return; }
+            status.setText("Getting it…");
+            io.execute(() -> {
+                String text = null, said;
+                try { text = DesktopSetup.fetch(h, c); said = null; }
+                catch (DesktopSetup.WrongCode e) { said = "That code doesn't match. Check it on the other device."; }
+                catch (Exception e) { said = "Couldn't reach it: " + CatalogRepository.describe(e) + ". Is its offer still on the screen?"; }
+                final String got = text, trouble = said;
+                Platform.runLater(() -> { if (got == null) status.setText(trouble); else applySetup(got); });
+            });
+        };
+        code.setOnAction(e -> get.run());
+        column.getChildren().addAll(text("Get your setup from another device", "h2"),
+                text("On the TV or phone open Settings, then Send my setup to another device. It shows a code. Both devices need to be on the same Wi-Fi or network.", "dim"),
+                found, status, code, where, new HBox(10, primary("Get setup", get), pill("Back", this::back)));
+        push(scroller(column));
+        final java.util.Set<String> seenHosts = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+        ExecutorService pool = DesktopSetup.find((name, h) -> { if (seenHosts.add(h)) Platform.runLater(() -> {
+            Button b = watchFocus(new Button(name + "   " + h));
+            b.getStyleClass().add("rowline");
+            b.setMaxWidth(520);
+            b.setOnAction(e -> { host[0] = h; status.setText("Chosen: " + name + ". Now type its code."); code.requestFocus(); });
+            found.getChildren().add(b);
+            if (host[0] == null) { host[0] = h; status.setText("Found " + name + ". Type its code."); }
+        }); });
+        io.execute(() -> {
+            try { pool.awaitTermination(8, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+            Platform.runLater(() -> { if (seenHosts.isEmpty()) status.setText("None found yet. Start the offer on the other device, then open this page again, or type its address."); });
+        });
+        Platform.runLater(code::requestFocus);
+    }
+
+    /** Offers this computer's setup to a TV or phone (its Settings, Get setup from another device). */
+    private void sendSetup() {
+        final String code = DesktopSetup.newCode();
+        try {
+            DesktopSetup.offer(code, DesktopSetup.json(ctx, prefs, true), said -> Platform.runLater(() -> notice("Send setup", said)));
+        } catch (Exception e) {
+            notice("Couldn't start the offer", "Another program is using the port Phone TV sends on, or the network refused: " + e.getMessage());
+            return;
+        }
+        String at = DesktopSetup.localAddress();
+        notice("Send setup to another device", "On the TV or phone open Settings, then Get setup from another device, and pick " + DesktopSetup.deviceName()
+                + (at.isEmpty() ? "" : " (address " + at + ")") + ".\n\nCode: " + code.substring(0, 3) + " " + code.substring(3)
+                + "\n\nThe offer stays open for ten minutes or until one device takes it. If Windows asks whether to allow Phone TV on the network, choose Allow.",
+                "Stop the offer", (Runnable) DesktopSetup::stopOffer);
     }
 
     /** The site says which computer version is newest. Asked once at start, quietly, and from Settings. */
