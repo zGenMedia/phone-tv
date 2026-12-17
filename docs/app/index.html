@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phone TV on the web</title>
+<meta name="description" content="Phone TV in your browser. Open the setup file from your TV, or start fresh, and browse and play from your own add-ons.">
+<meta name="theme-color" content="#0b0d12">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="bar">
+  <a class="brand" href="#/">Phone TV</a>
+  <nav id="tabs"></nav>
+  <form id="searchForm"><input id="search" type="search" placeholder="Search movies and shows" autocomplete="off"></form>
+</header>
+<main id="page"></main>
+<div id="layer"></div>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
