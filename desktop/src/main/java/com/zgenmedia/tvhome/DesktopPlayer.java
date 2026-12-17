@@ -51,15 +51,16 @@ final class DesktopPlayer {
         try {
             File vlc = bundled();
             if (vlc != null) {
-                boolean mac = System.getProperty("os.name", "").toLowerCase().contains("mac");
                 File lib = new File(vlc, "lib").isDirectory() ? new File(vlc, "lib") : vlc;
-                com.sun.jna.NativeLibrary.addSearchPath("vlccore", lib.getPath());
-                com.sun.jna.NativeLibrary.addSearchPath("vlc", lib.getPath());
-                if (mac || !System.getProperty("os.name", "").toLowerCase().contains("win")) {
-                    // Away from Windows the engine has to be told where its parts are, and its core loaded first.
-                    uk.co.caprica.vlcj.binding.lib.LibC.INSTANCE.setenv("VLC_PLUGIN_PATH", new File(vlc, "plugins").getPath(), 1);
-                    com.sun.jna.NativeLibrary.getInstance("vlccore");
-                }
+                boolean win = System.getProperty("os.name", "").toLowerCase().contains("win");
+                // Windows names the two files libvlc and libvlccore; elsewhere they are vlc and vlccore.
+                String core = win ? "libvlccore" : "vlccore", front = win ? "libvlc" : "vlc";
+                com.sun.jna.NativeLibrary.addSearchPath(core, lib.getPath());
+                com.sun.jna.NativeLibrary.addSearchPath(front, lib.getPath());
+                // Away from Windows the engine has to be told where its parts are.
+                if (!win) uk.co.caprica.vlcj.binding.lib.LibC.INSTANCE.setenv("VLC_PLUGIN_PATH", new File(vlc, "plugins").getPath(), 1);
+                // The core first: the front library needs it, and on its own wouldn't know where to look.
+                com.sun.jna.NativeLibrary.getInstance(core);
             }
             factory = new MediaPlayerFactory("--no-video-title-show", "--quiet", "--network-caching=3000", "--file-caching=1500");
             return true;

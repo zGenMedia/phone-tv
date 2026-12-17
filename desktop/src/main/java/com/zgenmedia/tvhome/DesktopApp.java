@@ -133,6 +133,10 @@ public class DesktopApp extends Application {
         stage.show();
         tabs.get(0).fire();
         if (System.getProperty("phonetv.selftest") != null) { selfTest(new File(System.getProperty("phonetv.selftest"))); return; }
+        String open = System.getProperty("phonetv.open", "");
+        if (open.equals("addons")) tabs.get(4).fire();
+        else if (open.equals("settings")) tabs.get(5).fire();
+        else if (open.startsWith("tt")) push(details(MediaItem.catalog(open, open.contains(":") ? "series" : System.getProperty("phonetv.type", "movie"), "", "")));
         checkForUpdate(false);
     }
 
@@ -520,7 +524,7 @@ public class DesktopApp extends Application {
                 list.getChildren().clear();
                 for (CatalogRepository.Episode ep : d.season(s)) {
                     VBox two = new VBox(2, text(ep.number + ". " + (ep.title == null || ep.title.isEmpty() ? "Episode " + ep.number : ep.title), null));
-                    if (ep.overview != null && !ep.overview.isEmpty()) { Label o = text(ep.overview, "dim"); o.setMaxHeight(44); two.getChildren().add(o); }
+                    if (ep.overview != null && !ep.overview.isEmpty()) { Label o = text(ep.overview, "dim"); o.setWrapText(false); two.getChildren().add(o); }
                     Button line = watchFocus(new Button());
                     line.setGraphic(two);
                     line.setMaxWidth(Double.MAX_VALUE);
@@ -563,7 +567,7 @@ public class DesktopApp extends Application {
                     String first = s.name == null ? "" : s.name.replace('\n', ' ');
                     String second = join(s.title == null ? "" : s.title.replace('\n', ' '), s.size > 0 ? Addons.sizeLabel(s.size) : "", s.addon);
                     Label detail = text(second, "dim");
-                    detail.setMaxHeight(44);
+                    detail.setWrapText(false);
                     Button line = watchFocus(new Button());
                     line.setGraphic(new VBox(2, text(first, null), detail));
                     line.setMaxWidth(Double.MAX_VALUE);
@@ -752,7 +756,7 @@ public class DesktopApp extends Application {
             list.getChildren().clear();
             for (Addons.Addon a : new ArrayList<>(addons.all())) {
                 Label about = text(a.description, "dim");
-                about.setMaxHeight(44);
+                about.setWrapText(false);
                 VBox words = new VBox(2, text(a.name + (a.enabled ? "" : "  (off)"), null), about);
                 HBox.setHgrow(words, Priority.ALWAYS);
                 HBox line = new HBox(10, words);
