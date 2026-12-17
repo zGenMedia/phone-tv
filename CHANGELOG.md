@@ -3,6 +3,25 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.49.1 (2026-12-17)
+
+### Added (Windows and Mac)
+- **Your setup, between devices.** Settings › Your setup takes a setup from a
+  TV or phone on the same Wi-Fi (its Settings › Send my setup to another
+  device, then the six-digit code), and sends the computer's to one. It is
+  the TV app's own exchange, so settings, home settings, add-ons, your list,
+  saved actors and studios, history, places and scenes all come across, with
+  download-service keys.
+- **Setup files** open and save, the same file the TV app uses. When Google
+  Drive for desktop is installed the buttons read "Open from Google Drive"
+  and "Save to Google Drive" and start in that folder.
+- **Poster size** (Small, Medium, Large) and **Report a problem**, which
+  opens a new issue on GitHub with the version and system filled in.
+
+### Fixed (Windows and Mac)
+- Posters that didn't arrive with a row are asked for again, then from a
+  second picture address.
+
 ## 0.49.0 (2026-12-17)
 
 ### Added
