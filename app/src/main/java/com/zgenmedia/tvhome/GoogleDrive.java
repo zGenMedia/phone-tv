@@ -184,7 +184,6 @@ final class GoogleDrive {
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
             byte[] b = body.getBytes(StandardCharsets.UTF_8);
-            c.setFixedLengthStreamingMode(b.length);
             try (OutputStream out = c.getOutputStream()) { out.write(b); }
             int code = c.getResponseCode();
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
@@ -206,7 +205,6 @@ final class GoogleDrive {
             if (body != null) {
                 c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", type);
-                c.setFixedLengthStreamingMode(body.length);
                 try (OutputStream out = c.getOutputStream()) { out.write(body); }
             }
             int code = c.getResponseCode();

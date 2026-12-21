@@ -462,6 +462,14 @@ final class Prefs {
     /** Trakt username whose public watch history is shown in the Library; empty when unused. */
     // Built-in player
     static final String PLAY_HERE = "here";
+    /** The viewer's own AI service for translating subtitles: its key, address and model. Empty key = off. */
+    String aiKey() { return sp.getString("ai.key", ""); }
+    void setAiKey(String v) { sp.edit().putString("ai.key", v == null ? "" : v.trim()).apply(); }
+    String aiBase() { return sp.getString("ai.base", ""); }
+    void setAiBase(String v) { sp.edit().putString("ai.base", v == null ? "" : v.trim()).apply(); }
+    String aiModel() { return sp.getString("ai.model", ""); }
+    void setAiModel(String v) { sp.edit().putString("ai.model", v == null ? "" : v.trim()).apply(); }
+
     String subtitleLanguage() { return sp.getString("subLang", java.util.Locale.getDefault().getLanguage()); }
     void setSubtitleLanguage(String code) { sp.edit().putString("subLang", code).apply(); }
     String audioLanguage() { return sp.getString("audioLang", java.util.Locale.getDefault().getLanguage()); }
@@ -666,7 +674,7 @@ final class Prefs {
         while (keys.hasNext()) {
             String k = keys.next();
             boolean ha = k.startsWith("ha") && k.length() > 2 && Character.isUpperCase(k.charAt(2));
-            if (k.startsWith("debrid.") || ha || k.startsWith("lights") || k.startsWith("iptvPin") || k.equals("scenesDeviceKey") || GoogleDrive.mine(k)) out.add(k);
+            if (k.startsWith("debrid.") || ha || k.startsWith("lights") || k.startsWith("iptvPin") || k.equals("scenesDeviceKey") || GoogleDrive.mine(k) || k.equals("ai.key")) out.add(k);
         }
         return out;
     }

@@ -257,6 +257,9 @@ final class Streaming {
             @Override protected boolean removeEldestEntry(Map.Entry<String, byte[]> eldest) { return size() > 60; }
         });
 
+        /** A subtitle made on this device (a translation): played from memory under an address of its own. */
+        static void keep(String address, byte[] body) { kept.put(address, body); }
+
         Subtitles(DataSource.Factory film, List<String> subtitleAddresses) {
             this.film = film;
             this.addresses = new java.util.HashSet<>(subtitleAddresses);

@@ -669,6 +669,15 @@ final class SettingsScreen implements Overlay {
             if (langs[i].equals(prefs.audioLanguage())) audio = i;
         }
         choice(here, "subLang", R.string.set_sub_lang, R.string.set_sub_lang_hint, langNames, sub, i -> { prefs.setSubtitleLanguage(langs[i]); apply(PANE); });
+        boolean ai = !prefs.aiKey().isEmpty();
+        action(here, "aiKey", a.getString(R.string.set_ai_key), a.getString(R.string.set_ai_key_hint), ai ? a.getString(R.string.first_connected) : null,
+                () -> a.askText(R.string.set_ai_key, R.string.ai_key_help, prefs.aiKey(), typed -> { prefs.setAiKey(typed); apply(PANE); }));
+        if (ai) {
+            action(here, "aiBase", a.getString(R.string.set_ai_base), a.getString(R.string.set_ai_base_hint), prefs.aiBase().isEmpty() ? "OpenAI" : prefs.aiBase().replaceFirst("https?://", ""),
+                    () -> a.askText(R.string.set_ai_base, R.string.ai_base_help, prefs.aiBase(), typed -> { prefs.setAiBase(typed); apply(PANE); }));
+            action(here, "aiModel", a.getString(R.string.set_ai_model), a.getString(R.string.set_ai_model_hint), prefs.aiModel().isEmpty() ? SubTranslate.DEFAULT_MODEL : prefs.aiModel(),
+                    () -> a.askText(R.string.set_ai_model, R.string.ai_model_help, prefs.aiModel(), typed -> { prefs.setAiModel(typed); apply(PANE); }));
+        }
         choice(here, "audioLang", R.string.set_audio_lang, R.string.set_audio_lang_hint, langNames, audio, i -> { prefs.setAudioLanguage(langs[i]); apply(PANE); });
         choice(here, "subSize", R.string.set_sub_size, R.string.set_sub_size_hint, names(R.string.size_compact, R.string.size_standard, R.string.size_large),
                 prefs.subtitleSizeIndex(), i -> { prefs.setSubtitleSizeIndex(i); apply(PANE); });

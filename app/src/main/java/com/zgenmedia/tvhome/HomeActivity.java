@@ -1541,6 +1541,8 @@ public class HomeActivity extends Activity {
             if (line.startsWith("http://") || line.startsWith("https://") || line.startsWith("stremio://")) links.add(line);
         }
         if (!links.isEmpty()) { installAddons(links); did.add(getResources().getQuantityString(R.plurals.browser_setup_addons, links.size(), links.size())); }
+        String aiKey = f.get("aikey");
+        if (aiKey != null && aiKey.trim().length() >= 8) { prefs.setAiKey(aiKey); did.add(getString(R.string.set_ai_key)); }
         String gdId = f.get("gdid"), gdSecret = f.get("gdsecret");
         if (gdId != null && gdSecret != null && !gdId.trim().isEmpty() && !gdSecret.trim().isEmpty()) {
             new GoogleDrive(prefs).setClient(gdId, gdSecret);
