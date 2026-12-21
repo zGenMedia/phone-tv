@@ -2304,7 +2304,9 @@ public class HomeActivity extends Activity {
         home.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         scroll.setOnScrollChangeListener((v, x, y, oldX, oldY) -> {
             if (y > oldY + 6 && y > ui.dp(48)) setTopBarVisible(false);
-            else if (y < oldY - 6 || y < ui.dp(16)) setTopBarVisible(true);
+            // With a remote the menu comes back at the top of the page (or when the remote goes up to it), not on
+            // every step up: part-way down it would sit on top of the banner's words.
+            else if (y < ui.dp(16) || (!usingRemote() && y < oldY - 6)) setTopBarVisible(true);
             boolean was = heroOnScreen;
             heroOnScreen = y < metrics().heightPixels / 2;
             if (!heroOnScreen) stopTrailer();

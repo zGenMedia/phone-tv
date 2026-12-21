@@ -56,7 +56,8 @@ final class TileArt {
 
         if (tvStyle) {
             Drawable banner = tvBanner(app);
-            if (banner != null) { tile.setBackgroundColor(Color.BLACK); tile.addView(cover(banner)); return; }
+            // The tile keeps the card's rounded shape: a plain colour here would square its corners off.
+            if (banner != null) { tile.setBackground(ui.round(Color.BLACK, ui.cardRadius)); tile.addView(cover(banner)); return; }
 
             Drawable icon = icon(app);
             if (Build.VERSION.SDK_INT >= 26 && icon instanceof AdaptiveIconDrawable) {
@@ -83,7 +84,7 @@ final class TileArt {
         // Legacy (non-adaptive) icon, or the user prefers plain phone icons.
         int c = dominantColor(app);
         GradientDrawable g = Ui.gradient(GradientDrawable.Orientation.TL_BR, c, darken(c));
-        g.setCornerRadius(ui.dp(12));
+        g.setCornerRadius(ui.dp(ui.cardRadius));
         tile.setBackground(g);
         LinearLayout col = new LinearLayout(ctx);
         col.setOrientation(LinearLayout.VERTICAL);
