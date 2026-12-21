@@ -1020,6 +1020,16 @@ public class HomeActivity extends Activity {
             }
             return;
         }
+        if (requestCode == REQUEST_LOCAL_FOLDER) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri tree = data.getData();
+                // Kept across restarts, so the folder is asked for once.
+                try { getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException ignored) { /* this session only */ }
+                prefs.setLocalFolder(tree.toString());
+                localVideos();
+            }
+            return;
+        }
         if (requestCode == REQUEST_BACKUP_SAVE || requestCode == REQUEST_BACKUP_OPEN) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 if (requestCode == REQUEST_BACKUP_SAVE) writeSetup(data.getData()); else readSetup(data.getData());
@@ -6409,6 +6419,98 @@ public class HomeActivity extends Activity {
     void playElsewhere(String url, String title) {
         Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(url), "video/*").putExtra("title", title);
         if (!startSafely(Intent.createChooser(view, getString(R.string.player_open_elsewhere)))) toast(getString(R.string.player_no_other));
+    }
+
+    // ------------------------------------------------------------ videos on this device
+
+    private static final int REQUEST_LOCAL_FOLDER = 48;
+
+    /** One video file in the chosen folder. */
+    static final class LocalVideo {
+        final String name, address;
+        final long size;
+        LocalVideo(String name, String address, long size) { this.name = name; this.address = address; this.size = size; }
+    }
+
+    /** A file's name as a title: no extension, dots and underscores as spaces. */
+    static String localTitle(String file) {
+        String t = file;
+        int dot = t.lastIndexOf('.');
+        if (dot > 0 && t.length() - dot <= 6) t = t.substring(0, dot);
+        return t.replace('_', ' ').replaceAll("\\.(?=\\S)", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    static boolean localVideoName(String name, String mime) {
+        if (mime != null && mime.startsWith("video/")) return true;
+        String n = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+        for (String ext : new String[]{".mkv", ".mp4", ".m4v", ".avi", ".mov", ".webm", ".ts", ".m2ts", ".wmv", ".mpg", ".mpeg", ".flv"}) if (n.endsWith(ext)) return true;
+        return false;
+    }
+
+    /**
+     * Settings › Sources › Videos on this device. The viewer picks a folder once with Android's
+     * own folder chooser, which is the only thing Phone TV is then allowed to read: no blanket
+     * storage permission is asked for. Its videos, and those one folder down, are listed to play.
+     */
+    void localVideos() {
+        final String folder = prefs.localFolder();
+        if (folder.isEmpty()) { pickLocalFolder(); return; }
+        toast(getString(R.string.local_reading));
+        io.execute(() -> {
+            final List<LocalVideo> found = new ArrayList<>();
+            String problem = null;
+            try {
+                Uri tree = Uri.parse(folder);
+                listLocal(tree, android.provider.DocumentsContract.getTreeDocumentId(tree), "", 0, found);
+            } catch (RuntimeException e) { problem = String.valueOf(e.getMessage()); }
+            java.util.Collections.sort(found, (x, y) -> x.name.compareToIgnoreCase(y.name));
+            final String p = problem;
+            main.post(() -> {
+                if (p != null && found.isEmpty()) { prefs.setLocalFolder(""); toast(getString(R.string.local_gone)); return; }
+                String[] lines = new String[found.size() + 1];
+                for (int i = 0; i < found.size(); i++) lines[i] = found.get(i).name + (found.get(i).size > 0 ? "  ·  " + Addons.sizeLabel(found.get(i).size) : "");
+                lines[found.size()] = getString(R.string.local_change);
+                new Pad.Builder(this, R.style.PhoneTvDialog)
+                        .setTitle(found.isEmpty() ? getString(R.string.local_empty) : getResources().getQuantityString(R.plurals.local_count, found.size(), found.size()))
+                        .setItems(lines, (d, which) -> { if (which == found.size()) pickLocalFolder(); else playLocal(found.get(which)); })
+                        .setNegativeButton(R.string.close, null).show();
+            });
+        });
+    }
+
+    private void pickLocalFolder() {
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(pick, REQUEST_LOCAL_FOLDER); }
+        catch (android.content.ActivityNotFoundException e) { toast(getString(R.string.local_no_picker)); }
+    }
+
+    private void listLocal(Uri tree, String folderId, String prefix, int depth, List<LocalVideo> out) {
+        Uri children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId);
+        String[] want = {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE, android.provider.DocumentsContract.Document.COLUMN_SIZE};
+        List<String[]> folders = new ArrayList<>();
+        try (android.database.Cursor c = getContentResolver().query(children, want, null, null, null)) {
+            while (c != null && c.moveToNext() && out.size() < 500) {
+                String id = c.getString(0), name = c.getString(1), mime = c.getString(2);
+                if (name == null || name.startsWith(".")) continue;
+                if (android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) { if (depth < 2) folders.add(new String[]{id, name}); continue; }
+                if (!localVideoName(name, mime)) continue;
+                out.add(new LocalVideo(prefix + localTitle(name), android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(), c.isNull(3) ? 0 : c.getLong(3)));
+            }
+        }
+        for (String[] f : folders) if (out.size() < 500) listLocal(tree, f[0], prefix + f[1] + " / ", depth + 1, out);
+    }
+
+    private void playLocal(LocalVideo v) {
+        Intent i = new Intent(this, PlayerActivity.class)
+                .putExtra(PlayerActivity.X_URL, v.address).putExtra(PlayerActivity.X_TYPE, "movie")
+                .putExtra(PlayerActivity.X_TITLE, v.name).putExtra(PlayerActivity.X_ADDON, getString(R.string.local_title))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            Bundle onThisScreen = launchOptions();
+            if (onThisScreen != null) startActivityForResult(i, REQUEST_PLAYER, onThisScreen);
+            else startActivityForResult(i, REQUEST_PLAYER);
+        } catch (RuntimeException e) { toast(getString(R.string.player_failed)); }
     }
 
     /** The link that opens the web version with this device's add-ons already in it. */

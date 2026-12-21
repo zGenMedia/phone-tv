@@ -912,6 +912,8 @@ public final class PlayerActivity extends Activity {
         decoders.soundDelayUs = prefs.soundDelay(soundRoute()) * 1000L;
         decoders.plainSound = plainSound;
         filmData = severalConnections && plainFile() ? new ParallelSource.Factory(http, Uri.parse(url), prefs.bufferConnections()) : http;
+        // A video on this device (the local library) is read from storage, not fetched.
+        if (url.startsWith("content:") || url.startsWith("file:")) filmData = new androidx.media3.datasource.DefaultDataSource.Factory(this);
         player = new ExoPlayer.Builder(this, decoders)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(filmData))
                 .setLoadControl(loadControl())
