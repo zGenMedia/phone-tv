@@ -419,6 +419,7 @@ final class SettingsScreen implements Overlay {
 
     private void look() {
         LinearLayout color = group(R.string.set_group_color);
+        themeRow(color);
         accentRow(color);
         toggle(color, "black", R.string.set_black, R.string.set_black_hint, prefs.pureBlack(),
                 () -> { prefs.setPureBlack(!prefs.pureBlack()); apply(EVERYTHING); });
@@ -1128,6 +1129,7 @@ final class SettingsScreen implements Overlay {
         // Support links are for the website edition; stores have their own rules for payments.
         if (!BuildConfig.STORE) action(about, "kofi", a.getString(R.string.settings_donate), a.getString(R.string.set_donate_hint), null,
                 () -> a.openUrl(HomeActivity.KOFI_URL, null));
+        action(about, "report", a.getString(R.string.set_report), a.getString(R.string.set_report_hint), "GitHub", a::reportProblem);
         action(about, "source", a.getString(R.string.set_source), a.getString(R.string.set_source_hint), "GitHub",
                 () -> a.openUrl(SOURCE_URL, null));
         // The actor pages used to say this under every photo; once, here, is enough.
@@ -1276,6 +1278,40 @@ final class SettingsScreen implements Overlay {
     }
 
     /** Accent colors: each chip carries a dot of its own color. */
+    /** A whole look in one press: accent, background, corners and how focus shows. Each can still be changed below. */
+    private static final int[][] THEMES = {
+            // name, accent, pure black (1/0), card corners, focus style
+            {R.string.theme_classic, 0, 0, 2, Ui.FOCUS_BOTH},
+            {R.string.theme_cinema, 0, 1, 1, Ui.FOCUS_OUTLINE},
+            {R.string.theme_neon, 4, 1, 3, Ui.FOCUS_BOTH},
+            {R.string.theme_sunset, 1, 0, 3, Ui.FOCUS_ZOOM},
+            {R.string.theme_deep_sea, 3, 0, 2, Ui.FOCUS_BOTH},
+            {R.string.theme_studio, 5, 1, 0, Ui.FOCUS_OUTLINE},
+    };
+
+    private void themeRow(LinearLayout group) {
+        LinearLayout chips = chipRow(group, a.getString(R.string.set_theme), a.getString(R.string.set_theme_hint));
+        for (int i = 0; i < THEMES.length; i++) {
+            final int[] t = THEMES[i];
+            boolean on = prefs.accent() == t[1] && prefs.pureBlack() == (t[2] == 1) && prefs.cardCorners() == t[3] && prefs.focusStyle() == t[4];
+            SpannableString text = new SpannableString("●  " + a.getString(t[0]));
+            text.setSpan(new ForegroundColorSpan(Ui.PALETTES[t[1]].accent), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            TextView chip = chip(text, 0x1FFFFFFF, Ui.TEXT);
+            if (on) {
+                GradientDrawable chosen = ui.round(0x33FFFFFF, 18);
+                chosen.setStroke(Math.max(2, ui.dp(1.5f)), Ui.PALETTES[t[1]].accent);
+                chip.setBackground(ui.ripple(chosen));
+            }
+            addChip(chips, chip, "theme:" + i, on, () -> {
+                prefs.setAccent(t[1]);
+                prefs.setPureBlack(t[2] == 1);
+                prefs.setCardCorners(t[3]);
+                prefs.setFocusStyle(t[4]);
+                apply(EVERYTHING);
+            });
+        }
+    }
+
     private void accentRow(LinearLayout group) {
         LinearLayout chips = chipRow(group, a.getString(R.string.set_accent), a.getString(R.string.set_accent_hint));
         for (int i = 0; i < Ui.PALETTES.length; i++) {

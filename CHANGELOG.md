@@ -3,6 +3,21 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.50.0 (2026-12-21)
+
+### Added
+- **Themes.** Settings › Look has six ready-made looks: Classic, Cinema,
+  Neon, Sunset, Deep sea and Studio. One press sets the accent, the
+  background, card corners and how focus shows. Every one of those can still
+  be changed by itself afterwards.
+- **Report a problem.** Settings › About opens a new report on Phone TV's
+  GitHub page with the version and device model written in. On a TV it shows
+  a code to scan with a phone. The app sends nothing itself.
+- **A device check in the first-start guide.** The last step before the end
+  measures the internet, free space and memory, and sets picture quality,
+  buffering and picture storage to suit. It can be skipped like every other
+  step, and Settings › System › Check this device runs it again.
+
 ## 0.49.2 (2026-12-21)
 
 ### Changed
