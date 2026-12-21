@@ -271,6 +271,58 @@ public class DesktopApp extends Application {
         return b;
     }
 
+    /**
+     * Continue watching: what was stopped part-way, newest first, and for a finished episode the
+     * one after it. Read from the record the TV app shares, so it is the same row on both.
+     */
+    private void continueRow(VBox column) {
+        List<Progress.Entry> recent = Progress.of(ctx).recent();
+        HBox line = new HBox(10);
+        line.setPadding(new Insets(6, 28, 10, 28));
+        for (Progress.Entry e : recent) {
+            if (line.getChildren().size() >= 20) break;
+            final MediaItem m = e.item();
+            boolean show = "series".equals(e.type) && !e.episodeId.isEmpty();
+            int[] n = show ? CatalogRepository.numbered(e.episodeId) : null;
+            final String episodeId;
+            final int season, episode;
+            String under;
+            if (e.finished()) {
+                if (n == null) continue; // a finished film is finished
+                season = n[0];
+                episode = n[1] + 1;
+                episodeId = e.id + ":" + season + ":" + episode;
+                under = "Next: S" + season + " · E" + episode;
+            } else {
+                season = n == null ? 0 : n[0];
+                episode = n == null ? 0 : n[1];
+                episodeId = show ? e.episodeId : null;
+                long left = Math.max(1, (e.durationMs - e.positionMs) / 60_000);
+                under = (show ? "S" + season + " · E" + episode + "  ·  " : "") + left + " min left";
+            }
+            Button b = card(m, posterWidth());
+            VBox box = (VBox) b.getGraphic();
+            Label note = text(under, "dim");
+            note.setMaxWidth(posterWidth());
+            javafx.scene.control.ProgressBar bar = new javafx.scene.control.ProgressBar(e.finished() ? 0 : e.fraction());
+            bar.setMaxWidth(posterWidth());
+            bar.setPrefHeight(5);
+            box.getChildren().addAll(note, bar);
+            b.setOnAction(x -> sources(m, episodeId, season, episode));
+            line.getChildren().add(b);
+        }
+        if (line.getChildren().isEmpty()) return;
+        ScrollPane across = new ScrollPane(line);
+        across.setFocusTraversable(false);
+        across.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        across.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        across.setFitToHeight(true);
+        across.setMinHeight(posterWidth() * 1.5 + 110);
+        Label name = text("Continue watching", "h2");
+        name.setPadding(new Insets(14, 28, 0, 28));
+        column.getChildren().add(new VBox(name, across));
+    }
+
     private static final double[] POSTER_SIZES = {120, 150, 190};
     private double posterWidth() { return POSTER_SIZES[Math.max(0, Math.min(2, ctx.getSharedPreferences("desktop", 0).getInt("posterSize", 1)))]; }
 
@@ -352,6 +404,7 @@ public class DesktopApp extends Application {
                 Platform.runLater(() -> fillHero(hero, m));
             } catch (Exception ignored) { /* the rows say enough */ }
         });
+        continueRow(column);
         row(column, "Popular movies", () -> CatalogRepository.browse("movie", "top", null, 0));
         row(column, "Popular shows", () -> CatalogRepository.browse("series", "top", null, 0));
         int shown = 0;
@@ -739,7 +792,11 @@ public class DesktopApp extends Application {
         }));
         hider.setCycleCount(javafx.animation.Animation.INDEFINITE);
         hider.play();
-        long resume = places.getLong(key, 0);
+        // Where it stopped: the same record the TV app keeps, so a film started on the TV carries on here
+        // once the setup has come across, and this computer's own note for anything older.
+        final Progress progress = Progress.of(ctx);
+        long fromTv = progress.resumeAt(m.id, episodeId);
+        long resume = fromTv > 0 ? fromTv : places.getLong(key, 0);
         player.open(picture, url, s.headers, resume, new DesktopPlayer.Events() {
             @Override public void playing() { opening.setVisible(false); pause.setText("Pause"); }
             @Override public void time(long ms, long len) {
@@ -747,7 +804,20 @@ public class DesktopApp extends Application {
                 clock.setText(DesktopApp.time(ms));
                 length.setText(len > 0 ? DesktopApp.time(len) : "");
                 if (!dragging && len > 0) line.setValue(ms / (double) len);
-                if (ms > 60_000 && ms % 10_000 < 1_000) places.edit().putLong(key, len > 0 && ms > len * 0.95 ? 0 : ms).apply();
+                if (ms > 60_000 && ms % 10_000 < 1_000) {
+                    places.edit().putLong(key, len > 0 && ms > len * 0.95 ? 0 : ms).apply();
+                    Progress.Entry at = new Progress.Entry();
+                    at.id = m.id;
+                    at.type = m.isShow() || episodeId != null ? "series" : "movie";
+                    at.episodeId = episodeId == null ? "" : episodeId;
+                    at.title = m.title;
+                    at.episodeLabel = episodeId == null ? "" : "S" + season + " · E" + episode;
+                    at.posterRef = m.posterRef == null ? "" : m.posterRef;
+                    at.backdropRef = m.backdropRef == null ? "" : m.backdropRef;
+                    at.positionMs = ms;
+                    at.durationMs = len;
+                    progress.update(at);
+                }
                 // Two minutes in counts as watched, as on the TV app.
                 if (!logged && ms > 120_000) { logged = true; library.watched(m, episodeId == null ? "" : "S" + season + " · E" + episode, "Phone TV"); }
             }
