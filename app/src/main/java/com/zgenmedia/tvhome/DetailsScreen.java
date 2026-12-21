@@ -837,6 +837,33 @@ final class DetailsScreen implements Overlay {
         fillCast();
     }
 
+    private final java.util.Set<String> facesAsked = new java.util.HashSet<>();
+    private static final int FACES_LOOKED_UP = 12;
+
+    /**
+     * The first of the cast who came without a photo get one looked up by name. What is
+     * already known is put in at once; the rest are asked for off the main thread, and the
+     * shelf is filled again when they are in.
+     */
+    private void findFaces(List<Library.Person> cast) {
+        final List<String> ask = new ArrayList<>();
+        for (int i = 0; i < cast.size() && i < FACES_LOOKED_UP; i++) {
+            Library.Person p = cast.get(i);
+            if (p.photo != null && !p.photo.isEmpty()) continue;
+            Library.Person known = a.people.cachedFace(p.name);
+            if (known != null) {
+                p.photo = known.photo;
+                if (p.id == null) p.id = known.id;
+            } else if (facesAsked.add(p.name)) ask.add(p.name);
+        }
+        if (ask.isEmpty()) return;
+        new Thread(() -> {
+            boolean any = false;
+            for (String name : ask) any |= !a.people.face(name).photo.isEmpty();
+            if (any) a.main.post(this::fillCast);
+        }, "phonetv-faces").start();
+    }
+
     /** Fills the cast shelf from the catalog's names and whatever Wikidata has added so far. */
     private void fillCast() {
         if (castShelf == null || details == null) return;
@@ -844,6 +871,7 @@ final class DetailsScreen implements Overlay {
         int at = focused == null || !HomeActivity.isInside(focused, castShelf) ? -1 : castShelf.indexOfChild((View) focused.getParent());
         castShelf.removeAllViews();
         List<Library.Person> cast = People.billed(details.cast, knownCast, 60);
+        findFaces(cast);
         int show = cast.isEmpty() ? View.GONE : View.VISIBLE;
         castHeading.setVisibility(show);
         ((View) castShelf.getParent()).setVisibility(show);

@@ -48,6 +48,11 @@ final class PictureSource {
             out.add("https://" + other + ".metahub.space/" + kind + "/" + size + "/" + id + "/img");
             out.add("https://" + host + ".metahub.space/" + kind + "/" + otherSize + "/" + id + "/img");
             if (!kind.equals("logo")) out.add("tmdb:" + kind + ":" + id);
+            // No wide picture anywhere (small films often have none): the poster is better than a blank.
+            if (kind.equals("background")) {
+                out.add("https://images.metahub.space/poster/medium/" + id + "/img");
+                out.add("https://live.metahub.space/poster/medium/" + id + "/img");
+            }
         } else {
             // A catalog's own poster address: when it names the title, the picture service has one too.
             Matcher id = IMDB.matcher(url);
