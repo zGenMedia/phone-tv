@@ -462,6 +462,10 @@ final class Prefs {
     /** Trakt username whose public watch history is shown in the Library; empty when unused. */
     // Built-in player
     static final String PLAY_HERE = "here";
+    /** The intro shown while the home page loads on a fresh start. On unless switched off. */
+    boolean introScreen() { return sp.getBoolean("introScreen", true); }
+    void setIntroScreen(boolean v) { sp.edit().putBoolean("introScreen", v).apply(); }
+
     /** The viewer set up the Home button service from the TV itself and wants it kept on. */
     boolean keeperWanted() { return sp.getBoolean("keeperWanted", false); }
     void setKeeperWanted(boolean v) { sp.edit().putBoolean("keeperWanted", v).apply(); }

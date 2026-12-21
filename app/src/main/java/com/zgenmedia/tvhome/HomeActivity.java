@@ -311,6 +311,10 @@ public class HomeActivity extends Activity {
         apps.seedFavorites(STREMIO_PACKAGE, TVMATE_HINT, PlexClient.PACKAGE, "netflix", "youtube", "primevideo", "disney", "kodi");
         catalog.loadCached();
         render();
+        // A fresh start opens on the intro, which stays until the home page has rows to show.
+        // Coming back from another app, or a redraw after a rotation, goes straight to the page.
+        if (state == null && prefs.introScreen() && root != null)
+            Intro.show(root, ui, getString(R.string.app_name), getString(R.string.intro_line), () -> !catalog.isEmpty() || !catalog.isFetching());
         if (state == null && Profiles.several(this) && Profiles.askOnStart(this)) showProfiles();
         if (state == null && !cameBack && SetupGuide.wanted(this)) main.post(() -> showPage(new SetupGuide(this, true)));
         if (cameBack) main.post(() -> toast(getString(R.string.keep_came_back)));
@@ -1215,7 +1219,7 @@ public class HomeActivity extends Activity {
         return setup.toString();
     }
 
-    /** Settings › Your setup › Google Drive: set it up, sign in, then save or load. */
+    /** Settings › System › Your setup › Google Drive: set it up, sign in, then save or load. */
     void googleDrive() {
         final GoogleDrive drive = new GoogleDrive(prefs);
         if (!drive.hasClient()) { editDriveClient(drive, this::googleDrive); return; }
@@ -6702,7 +6706,7 @@ public class HomeActivity extends Activity {
     }
 
     /**
-     * Settings › Your setup › Open on the web: a code for a phone's camera that opens Phone TV's
+     * Settings › System › Your setup › Open on the web: a code for a phone's camera that opens Phone TV's
      * web version with this device's add-ons in it. Nothing is uploaded: the add-ons ride in the
      * link itself, after the "#", which a browser keeps to itself.
      */
@@ -6914,7 +6918,7 @@ public class HomeActivity extends Activity {
      * takes the old one's place in the list.
      */
     /**
-     * Settings › About › Report a problem: a new issue on Phone TV's GitHub page with the version
+     * Settings › System › About › Report a problem: a new issue on Phone TV's GitHub page with the version
      * and the kind of device already written in. A TV has no keyboard worth typing on, so the
      * page is offered as a code to scan with a phone as well. The app itself sends nothing.
      */

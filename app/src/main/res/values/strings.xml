@@ -137,6 +137,9 @@
     <string name="keeper_title">Replace the TV home screen</string>
     <string name="keeper_body">Android TV and Google TV don\'t let you choose a Home app. Phone TV can step in front of the stock home screen whenever it appears, including when you press the Home button.\n\nTurn on \"Phone TV home\" under Accessibility:\n• Shield and Android TV: Settings › Device Preferences › Accessibility\n• Google TV: Settings › System › Accessibility\n\nPhone TV only checks which app is on screen; it never reads what\'s on it.\n\nIf your box has no Accessibility menu, use ADB instead:\nadb shell settings put secure enabled_accessibility_services %1$s\nadb shell settings put secure accessibility_enabled 1\n\nExperimental: system updates can block this. Turn it off the same way.</string>
     <string name="keeper_body_fire">Fire TV doesn\'t let you choose a Home app. Phone TV can step in front of the Fire TV home screen whenever it appears, including when you press the Home button.\n\nFire TV hides the Accessibility menu this needs, so turn it on with ADB (Settings › My Fire TV › Developer options › ADB debugging):\nadb shell settings put secure enabled_accessibility_services %1$s\nadb shell settings put secure accessibility_enabled 1\n\nPhone TV only checks which app is on screen; it never reads what\'s on it.\n\nExperimental: system updates can block this. Turn it off the same way.</string>
+    <string name="intro_line">Movies, shows, live TV and your apps</string>
+    <string name="set_intro">Intro screen</string>
+    <string name="set_intro_hint">Phone TV\'s mark and a loading ring while the home page gets ready on a fresh start</string>
     <string name="self_setup_title">Set up on this TV, no computer</string>
     <string name="self_setup_hint">The TV runs the setup commands on itself. For TVs where the setting won\'t switch on.</string>
     <string name="self_setup_body">Phone TV can make itself the Home button by sending the setup commands to this TV\'s own debugging service. Nothing leaves the TV.\n\n1. Settings › System › About: press \"Android TV OS build\" seven times.\n2. Settings › System › Developer options: switch on Wireless debugging (or USB/network debugging on a Shield or Fire TV).\n3. If the TV has Wireless debugging, open \"Pair device with pairing code\" and leave it showing. Then on your phone open the page from \"Use my phone\" and type the 6 digits there.\n\nOn a Shield, Fire TV or a TV you have paired before, just press Try now.</string>
@@ -463,7 +466,7 @@
     <plurals name="local_count"><item quantity="one">%1$d video</item><item quantity="other">%1$d videos</item></plurals>
     <string name="set_ai_key">Subtitle translation (your AI key)</string>
     <string name="set_ai_key_hint">With your own key, the player can put an add-on\'s subtitles into your subtitle language</string>
-    <string name="ai_key_help">Your own key from OpenAI, or from another service that takes the same format (OpenRouter, Groq, Google, a local Ollama). The service charges your account for what it translates, a few cents a film at most. Leave empty to switch this off. Easier from a phone: Settings › Set up from your phone.</string>
+    <string name="ai_key_help">Your own key from OpenAI, or from another service that takes the same format (OpenRouter, Groq, Google, a local Ollama). The service charges your account for what it translates, a few cents a film at most. Leave empty to switch this off. Easier from a phone: Settings › System › Set up from a phone or computer.</string>
     <string name="set_ai_base">Translation service address</string>
     <string name="set_ai_base_hint">Leave empty for OpenAI</string>
     <string name="ai_base_help">The address of the service, ending in /v1. Empty means https://api.openai.com/v1.</string>
@@ -501,7 +504,7 @@
     <string name="drive_signed_out">Signed out of Google on this device</string>
     <string name="drive_signed_in">Signed in to Google</string>
     <string name="drive_client_id">Your Google client ID</string>
-    <string name="drive_client_help">Phone TV uses a Google client that is yours alone. At console.cloud.google.com open APIs &amp; Services, switch on the Google Drive API, then make an OAuth client of the type \"TVs and Limited Input devices\". Type its client ID here. It is easier from a phone: Settings › Set up from your phone.</string>
+    <string name="drive_client_help">Phone TV uses a Google client that is yours alone. At console.cloud.google.com open APIs &amp; Services, switch on the Google Drive API, then make an OAuth client of the type \"TVs and Limited Input devices\". Type its client ID here. It is easier from a phone: Settings › System › Set up from a phone or computer.</string>
     <string name="drive_client_secret">Its client secret</string>
     <string name="drive_secret_help">The client secret shown beside the client ID on the same page.</string>
     <string name="drive_signin_title">Sign in to Google</string>

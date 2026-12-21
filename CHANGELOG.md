@@ -3,6 +3,29 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.54.0 (2026-12-21)
+
+### Added
+- **Intro screen.** A fresh start opens on Phone TV's mark, its name and a
+  loading ring, in the accent colour, and fades to the home page as soon as
+  the page has rows to show (never sooner than it can be seen, never longer
+  than six seconds). Coming back from another app goes straight to the page.
+  Settings › Look › Intro screen switches it off. It leaves on time on TVs
+  with animations switched off as well.
+
+### Corrected in these notes
+- Earlier notes gave three places in Settings wrongly. Google Drive and Open
+  on the web are under Settings › System › Your setup, and Report a problem
+  is under Settings › System › About. Two hints inside the app pointed to
+  "Set up from your phone"; the entry is called Set up from a phone or
+  computer, under Settings › System.
+
+### Not yet confirmed on real devices
+These were built and pass their tests, but have not been tried on every kind
+of TV, and some on none: **Send to a TV (Chromecast)**, **setup in Google
+Drive**, **subtitle translation**, and **Set up on this TV, no computer**.
+Reports are welcome through Settings › System › About › Report a problem.
+
 ## 0.53.0 (2026-12-21)
 
 ### Added
@@ -77,12 +100,12 @@ version is shown in the app's footer and at the top of Settings.
   TV fetches the video itself, so sources from a download service or a
   direct link can be sent; a torrent playing inside Phone TV can't. In the
   Windows and Mac app the sources page has "Playing on".
-- **Your setup in Google Drive.** Settings › Your setup › Google Drive saves
+- **Your setup in Google Drive.** Settings › System › Your setup › Google Drive saves
   the setup to your own Drive and loads it on any device. It uses a Google
   client that is yours (type "TVs and Limited Input devices"); sign-in is a
   code typed at google.com/device. Phone TV can read only the one file it
   saves. Also in the Windows and Mac app, and the client ID can be typed
-  from a phone with Set up from your phone.
+  from a phone with Set up from a phone or computer.
 - **Profile PINs and kids profiles.** Hold a profile to set a 4 to 8 digit
   PIN or make it a kids profile. A kids profile shows only titles marked
   Family, Kids or Children, and animation that isn't also horror or crime,
@@ -96,7 +119,7 @@ version is shown in the app's footer and at the top of Settings.
 - **Videos on this device.** Settings › Sources: pick a folder once with
   Android's folder chooser and play its videos. No storage permission is
   asked for. The Windows and Mac app has Videos on this computer.
-- **Open on the web.** Settings › Your setup shows a code that opens the web
+- **Open on the web.** Settings › System › Your setup shows a code that opens the web
   version on a phone with this device's add-ons already in it.
 
 ### Added (Windows, Mac and web)
@@ -115,7 +138,7 @@ version is shown in the app's footer and at the top of Settings.
   Neon, Sunset, Deep sea and Studio. One press sets the accent, the
   background, card corners and how focus shows. Every one of those can still
   be changed by itself afterwards.
-- **Report a problem.** Settings › About opens a new report on Phone TV's
+- **Report a problem.** Settings › System › About opens a new report on Phone TV's
   GitHub page with the version and device model written in. On a TV it shows
   a code to scan with a phone. The app sends nothing itself.
 - **A device check in the first-start guide.** The last step before the end
