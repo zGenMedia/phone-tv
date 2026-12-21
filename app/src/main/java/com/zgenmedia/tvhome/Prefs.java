@@ -462,6 +462,10 @@ final class Prefs {
     /** Trakt username whose public watch history is shown in the Library; empty when unused. */
     // Built-in player
     static final String PLAY_HERE = "here";
+    /** The folder picked for Videos on this device, as Android names it. Empty until one is picked. */
+    String localFolder() { return sp.getString("localFolder", ""); }
+    void setLocalFolder(String v) { sp.edit().putString("localFolder", v == null ? "" : v).apply(); }
+
     /** The viewer's own AI service for translating subtitles: its key, address and model. Empty key = off. */
     String aiKey() { return sp.getString("ai.key", ""); }
     void setAiKey(String v) { sp.edit().putString("ai.key", v == null ? "" : v.trim()).apply(); }

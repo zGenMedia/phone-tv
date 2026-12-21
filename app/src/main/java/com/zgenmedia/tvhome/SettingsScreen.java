@@ -856,6 +856,7 @@ final class SettingsScreen implements Overlay {
     private void sources() {
         if (partOff(Features.MOVIES)) return;
         LinearLayout plexGroup = group(R.string.set_group_plex);
+        action(plexGroup, "localVideos", a.getString(R.string.local_title), a.getString(R.string.local_hint), null, a::localVideos);
         if (a.plex.isLinked()) {
             String profile = prefs.plexProfileName().isEmpty() ? a.getString(R.string.plex_profile_owner) : prefs.plexProfileName();
             action(plexGroup, "plexProfile", a.getString(R.string.set_plex_profile), a.getString(R.string.set_plex_profile_hint), profile, a::choosePlexProfile);

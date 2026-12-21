@@ -281,6 +281,7 @@ public class DesktopApp extends Application {
         line.setPadding(new Insets(6, 28, 10, 28));
         for (Progress.Entry e : recent) {
             if (line.getChildren().size() >= 20) break;
+            if (e.id == null || e.id.startsWith("local:")) continue; // a file on one computer isn't on the next
             final MediaItem m = e.item();
             boolean show = "series".equals(e.type) && !e.episodeId.isEmpty();
             int[] n = show ? CatalogRepository.numbered(e.episodeId) : null;
@@ -642,6 +643,73 @@ public class DesktopApp extends Application {
         });
     }
 
+    /** Videos on this computer: a folder picked once, its videos and those in its subfolders listed to play. */
+    private void localVideos() {
+        final android.content.SharedPreferences own = ctx.getSharedPreferences("desktop", 0);
+        String kept = own.getString("localFolder", "");
+        File folder = kept.isEmpty() ? null : new File(kept);
+        if (folder == null || !folder.isDirectory()) {
+            javafx.stage.DirectoryChooser pick = new javafx.stage.DirectoryChooser();
+            pick.setTitle("Where are your videos?");
+            File movies = new File(System.getProperty("user.home"), System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac") ? "Movies" : "Videos");
+            if (movies.isDirectory()) pick.setInitialDirectory(movies);
+            folder = pick.showDialog(stage);
+            if (folder == null) return;
+            own.edit().putString("localFolder", folder.getPath()).apply();
+        }
+        final File root = folder;
+        VBox column = new VBox(8);
+        column.setPadding(new Insets(22, 28, 30, 28));
+        Label status = text("Reading " + root.getPath() + "…", "dim");
+        VBox list = new VBox(8);
+        column.getChildren().addAll(text("Videos on this computer", "h2"), status,
+                new HBox(10, pill("Choose another folder", () -> { own.edit().putString("localFolder", "").apply(); back(); localVideos(); }), pill("Back", this::back)), list);
+        push(scroller(column));
+        io.execute(() -> {
+            final List<File> found = new ArrayList<>();
+            gather(root, 0, found);
+            found.sort((x, y) -> x.getName().compareToIgnoreCase(y.getName()));
+            Platform.runLater(() -> {
+                status.setText(found.isEmpty() ? "No videos in " + root.getPath() : found.size() + (found.size() == 1 ? " video in " : " videos in ") + root.getPath());
+                for (File f : found) {
+                    String title = HomeTitles.of(f.getName());
+                    Label detail = text(Addons.sizeLabel(f.length()) + (f.getParentFile().equals(root) ? "" : "  ·  " + f.getParentFile().getName()), "dim");
+                    Button line = watchFocus(new Button());
+                    line.setGraphic(new VBox(2, text(title, null), detail));
+                    line.setMaxWidth(Double.MAX_VALUE);
+                    line.getStyleClass().add("rowline");
+                    line.setOnAction(e -> {
+                        MediaItem m = MediaItem.catalog("local:" + Integer.toHexString(f.getPath().hashCode()), "movie", title, "");
+                        openPlayer(m, null, 0, 0, f.toURI().toString().replaceFirst("^file:/(?!/)", "file:///"), new Addons.Stream());
+                    });
+                    list.getChildren().add(line);
+                }
+                if (!found.isEmpty()) list.getChildren().get(0).requestFocus();
+            });
+        });
+    }
+
+    private static void gather(File dir, int depth, List<File> out) {
+        File[] all = dir.listFiles();
+        if (all == null) return;
+        for (File f : all) {
+            if (out.size() >= 2000 || f.getName().startsWith(".")) continue;
+            if (f.isDirectory()) { if (depth < 3) gather(f, depth + 1, out); continue; }
+            String n = f.getName().toLowerCase(Locale.ROOT);
+            for (String ext : new String[]{".mkv", ".mp4", ".m4v", ".avi", ".mov", ".webm", ".ts", ".m2ts", ".wmv", ".mpg", ".mpeg", ".flv"}) if (n.endsWith(ext)) { out.add(f); break; }
+        }
+    }
+
+    /** A file's name as a title: no extension, dots and underscores as spaces. */
+    static final class HomeTitles {
+        static String of(String file) {
+            String t = file;
+            int dot = t.lastIndexOf('.');
+            if (dot > 0 && t.length() - dot <= 6) t = t.substring(0, dot);
+            return t.replace('_', ' ').replaceAll("\\.(?=\\S)", " ").replaceAll("\\s+", " ").trim();
+        }
+    }
+
     /** The Chromecast sources are sent to, or null to play them here. */
     private Cast.Device castTo;
     private Cast.Session casting;
@@ -978,6 +1046,7 @@ public class DesktopApp extends Application {
                 new HBox(10, pill("Check for updates", () -> checkForUpdate(true)), pill("Website", () -> getHostServices().showDocument(SITE)),
                         pill("Open the setup folder", () -> getHostServices().showDocument(dataDir().toURI().toString())),
                         pill("Report a problem", this::reportProblem)));
+        column.getChildren().add(2, new HBox(10, pill("Videos on this computer", this::localVideos)));
         return scroller(column);
     }
 

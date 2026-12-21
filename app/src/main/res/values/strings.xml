@@ -422,6 +422,14 @@
     <string name="first_lights_body">The room can dim when something plays, come up a little on pause, and go back as it was at the end.</string>
     <string name="first_lights_hue">Finds the bridge; you press its button and pick the room.</string>
     <string name="first_lights_ha">Paste a token from your phone, then pick the room.</string>
+    <string name="local_title">Videos on this device</string>
+    <string name="local_hint">Pick a folder once, on the device, a USB drive or a card, and play its videos with Phone TV\'s player</string>
+    <string name="local_reading">Reading the folder…</string>
+    <string name="local_gone">That folder can\'t be read any more. Pick it again.</string>
+    <string name="local_empty">No videos in this folder</string>
+    <string name="local_change">Choose another folder…</string>
+    <string name="local_no_picker">This device has no folder chooser, so Phone TV can\'t list a folder on it.</string>
+    <plurals name="local_count"><item quantity="one">%1$d video</item><item quantity="other">%1$d videos</item></plurals>
     <string name="set_ai_key">Subtitle translation (your AI key)</string>
     <string name="set_ai_key_hint">With your own key, the player can put an add-on\'s subtitles into your subtitle language</string>
     <string name="ai_key_help">Your own key from OpenAI, or from another service that takes the same format (OpenRouter, Groq, Google, a local Ollama). The service charges your account for what it translates, a few cents a film at most. Leave empty to switch this off. Easier from a phone: Settings › Set up from your phone.</string>
