@@ -6409,6 +6409,44 @@ public class HomeActivity extends Activity {
         if (!startSafely(Intent.createChooser(view, getString(R.string.player_open_elsewhere)))) toast(getString(R.string.player_no_other));
     }
 
+    /** The link that opens the web version with this device's add-ons already in it. */
+    static String webSetupLink(JSONArray addons) throws JSONException {
+        String json = new JSONObject().put("addons", addons).toString();
+        return "https://zgenmedia.github.io/phone-tv/app/#/import/"
+                + android.util.Base64.encodeToString(json.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+    }
+
+    /**
+     * Settings › Your setup › Open on the web: a code for a phone's camera that opens Phone TV's
+     * web version with this device's add-ons in it. Nothing is uploaded: the add-ons ride in the
+     * link itself, after the "#", which a browser keeps to itself.
+     */
+    void webSetup() {
+        final String page;
+        try { page = webSetupLink(Addons.of(this).exportList()); }
+        catch (JSONException e) { toast(getString(R.string.setup_failed, e.getMessage())); return; }
+        android.graphics.Bitmap code = QrCode.of(page, ui.dp(260));
+        if (code == null) {
+            // More add-ons than one code can hold.
+            new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.web_setup_title)
+                    .setView(dialogForm(dialogText(getString(R.string.web_setup_too_many)))).setPositiveButton(R.string.close, null).show();
+            return;
+        }
+        ImageView qr = new ImageView(this);
+        qr.setImageBitmap(code);
+        qr.setBackgroundColor(0xFFFFFFFF);
+        qr.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        LinearLayout qrRow = new LinearLayout(this);
+        qrRow.setGravity(Gravity.CENTER);
+        qrRow.addView(qr, new LinearLayout.LayoutParams(ui.dp(240), ui.dp(240)));
+        final Intent browse = new Intent(Intent.ACTION_VIEW, Uri.parse(page));
+        Pad.Builder b = new Pad.Builder(this, R.style.PhoneTvDialog);
+        b.setTitle(R.string.web_setup_title).setView(dialogForm(dialogText(getString(R.string.web_setup_help)), qrRow)).setNegativeButton(R.string.close, null);
+        if (!tvDevice && browse.resolveActivity(getPackageManager()) != null)
+            b.setPositiveButton(R.string.addon_configure_here, (d, w) -> { if (!startSafely(browse)) toast(getString(R.string.report_no_browser)); });
+        b.show();
+    }
+
     /** A long press on a source: play it in another app, or send it to a TV. */
     void sourceMenu(final String url, final String title, final String poster) {
         String[] lines = {getString(R.string.player_open_elsewhere), getString(R.string.cast_send)};
