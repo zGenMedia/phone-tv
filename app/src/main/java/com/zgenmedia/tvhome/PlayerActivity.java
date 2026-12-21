@@ -1746,7 +1746,7 @@ public final class PlayerActivity extends Activity {
 
     /**
      * On a channel with nothing showing, a swipe up is the next channel and a swipe down the one
-     * before: what Up and Down are on a remote. Swipes that start at the very top or bottom are
+     * before: what Up and Down are on a remote. With the row showing they are Up and Down there. Swipes that start at the very top or bottom are
      * left alone, those are the phone's own.
      */
     private boolean swipedChannel(android.view.MotionEvent e) {
@@ -1754,7 +1754,7 @@ public final class PlayerActivity extends Activity {
         if (what == android.view.MotionEvent.ACTION_DOWN) {
             float edge = getResources().getDisplayMetrics().density * 48;
             swipeX = e.getX(); swipeY = e.getY();
-            swipeOn = liveKey != null && live != null && live.state() == LiveControls.HIDDEN && bar.getVisibility() != View.VISIBLE
+            swipeOn = liveKey != null && live != null && live.state() != LiveControls.GUIDE && bar.getVisibility() != View.VISIBLE
                     && swipeY > edge && swipeY < root.getHeight() - edge;
             return false;
         }
@@ -1767,7 +1767,8 @@ public final class PlayerActivity extends Activity {
         off.setAction(android.view.MotionEvent.ACTION_CANCEL);
         super.dispatchTouchEvent(off);
         off.recycle();
-        stepChannel(dy < 0 ? 1 : -1);
+        // With the row up the swipe moves between it, the playback buttons and the menu; with nothing up it is the channel.
+        if (!live.swiped(dy < 0)) stepChannel(dy < 0 ? 1 : -1);
         return true;
     }
 
