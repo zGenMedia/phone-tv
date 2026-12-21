@@ -21,6 +21,8 @@ final class MediaItem {
     String year = "";
     String rating = "";
     String genres = "";
+    /** Every genre the catalog gave, lower case, for deciding what a kids profile shows. {@link #genres} is the first two, for reading. */
+    String allGenres = "";
     int progressPercent;  // Plex resume position, 0 when unwatched
     long viewOffsetMs;    // same position in milliseconds, passed to Plex when resuming
     long savedAt;         // when the user added it to their library, 0 if they haven't

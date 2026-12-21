@@ -24,6 +24,10 @@ final class Profiles {
     static final class Profile {
         String id = "", name = "";
         int color = COLORS[0];
+        /** The PIN, scrambled, or empty when the profile opens without one. */
+        String pin = "";
+        /** A kids profile shows family titles only. */
+        boolean kids;
     }
 
     private Profiles() {}
@@ -47,6 +51,8 @@ final class Profiles {
                 p.id = o.optString("id");
                 p.name = o.optString("name");
                 p.color = o.optInt("color", COLORS[i % COLORS.length]);
+                p.pin = o.optString("pin", "");
+                p.kids = o.optBoolean("kids", false);
                 out.add(p);
             }
         } catch (JSONException ignored) { /* start over with the default below */ }
@@ -97,6 +103,63 @@ final class Profiles {
         save(c, list);
     }
 
+    /** The PIN as it is kept: scrambled together with the profile it belongs to, never the digits themselves. */
+    static String scramble(String id, String pin) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(("phonetv:" + id + ":" + pin).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder b = new StringBuilder();
+            for (byte x : d) b.append(String.format("%02x", x));
+            return b.toString();
+        } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+
+    /** Sets a profile's PIN; an empty one takes it off. Four to eight digits. False when it isn't that. */
+    static boolean setPin(Context c, String id, String pin) {
+        if (!pin.isEmpty() && !pin.matches("\\d{4,8}")) return false;
+        List<Profile> list = all(c);
+        for (Profile p : list) if (p.id.equals(id)) p.pin = pin.isEmpty() ? "" : scramble(id, pin);
+        save(c, list);
+        return true;
+    }
+
+    static boolean opens(Profile p, String typed) { return p.pin.isEmpty() || p.pin.equals(scramble(p.id, typed == null ? "" : typed.trim())); }
+
+    static void setKids(Context c, String id, boolean kids) {
+        List<Profile> list = all(c);
+        for (Profile p : list) if (p.id.equals(id)) p.kids = kids;
+        save(c, list);
+    }
+
+    /** A grown-up's PIN: any profile that isn't a kids one and has a PIN. Null when no such profile exists. */
+    static Profile grownUpFor(Context c, String typed) {
+        for (Profile p : all(c)) if (!p.kids && !p.pin.isEmpty() && opens(p, typed)) return p;
+        return null;
+    }
+
+    static boolean anyGrownUpPin(Context c) {
+        for (Profile p : all(c)) if (!p.kids && !p.pin.isEmpty()) return true;
+        return false;
+    }
+
+    /**
+     * Whether a kids profile shows this title: it has to be marked Family, Kids or Children, or
+     * be animation that isn't also horror, crime or the like. A title with no genres at all is
+     * left out: not knowing is not the same as suitable.
+     */
+    static boolean forKids(MediaItem m) {
+        String g = (m.allGenres == null || m.allGenres.isEmpty() ? String.valueOf(m.genres) : m.allGenres).toLowerCase(java.util.Locale.ROOT);
+        if (g.isEmpty()) return false;
+        for (String no : new String[]{"horror", "thriller", "crime", "war", "adult", "erotic", "reality"}) if (g.contains(no)) return false;
+        return g.contains("family") || g.contains("kids") || g.contains("children") || g.contains("animation");
+    }
+
+    /** The titles a kids profile shows, of these. */
+    static List<MediaItem> forKids(List<MediaItem> items) {
+        List<MediaItem> out = new ArrayList<>();
+        for (MediaItem m : items) if (forKids(m)) out.add(m);
+        return out;
+    }
+
     /** Removes a profile and its files. The first profile can't be removed. */
     static void remove(Context c, String id) {
         if (id.isEmpty()) return;
@@ -118,7 +181,7 @@ final class Profiles {
     private static void save(Context c, List<Profile> list) {
         JSONArray arr = new JSONArray();
         try {
-            for (Profile p : list) arr.put(new JSONObject().put("id", p.id).put("name", p.name).put("color", p.color));
+            for (Profile p : list) arr.put(new JSONObject().put("id", p.id).put("name", p.name).put("color", p.color).put("pin", p.pin).put("kids", p.kids));
         } catch (JSONException ignored) { /* plain values only */ }
         sp(c).edit().putString(K_LIST, arr.toString()).apply();
     }
