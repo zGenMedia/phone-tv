@@ -18,3 +18,13 @@
 
 # The second engine's native half (a plug-in) calls back into this class by name.
 -keep class dev.jdtech.mpv.** { *; }
+
+# The on-device setup (site edition): found by name from SelfSetup, and its library reads classes by name too.
+-keep class com.zgenmedia.tvhome.AdbLink { *; }
+-keep class io.github.muntashirakon.adb.** { *; }
+-keep class org.lsposed.hiddenapibypass.** { *; }
+-dontwarn org.bouncycastle.**
+-dontwarn org.conscrypt.**
+-dontwarn javax.naming.**
+-dontwarn android.sun.**
+-dontwarn sun.**

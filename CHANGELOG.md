@@ -3,6 +3,25 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.53.0 (2026-12-21)
+
+### Added
+- **Set up on this TV, no computer** (site edition, Settings › Home screen).
+  The commands that make Phone TV the Home button used to need a computer
+  with ADB. Phone TV now sends them to the TV's own debugging service.
+  - Android 11 and later: switch on Wireless debugging, open "Pair device
+    with pairing code", and type its six digits on the phone page (Set up
+    from your phone). The pairing port is found by itself.
+  - Shield, Fire TV and older TVs with network debugging: press Try now and
+    answer "Allow debugging?" on the TV.
+  - It lifts Android's hold on the setting for apps installed from a file,
+    switches Phone TV home on beside any other accessibility service already
+    on, and asks the TV to make Phone TV the Home app where the TV allows it.
+  - Nothing leaves the TV: the connection is to this device only.
+- After that setup Phone TV may switch its own Home button service back on,
+  so it stays on when an update of the app or the TV drops it.
+- The "It didn't turn on" help offers this setup first.
+
 ## 0.52.2 (2026-12-21)
 
 ### Fixed

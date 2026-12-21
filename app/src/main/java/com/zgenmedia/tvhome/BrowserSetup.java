@@ -162,6 +162,8 @@ final class BrowserSetup {
                 + (message == null ? "" : "<div class=\"msg" + (good ? " ok" : "") + "\">" + esc(message) + "</div>")
                 + "<form method=\"post\" action=\"/\">"
                 + "<label>Code on the TV<input name=\"code\" inputmode=\"numeric\" autocomplete=\"off\" required placeholder=\"6 digits\"></label>"
+                + "<label>TV pairing code<small>Only for making Phone TV the Home button on this TV. On the TV: Settings, Developer options, Wireless debugging, Pair device with pairing code. Type the 6 digits it shows. Leave empty otherwise.</small><input name=\"adbcode\" inputmode=\"numeric\" autocomplete=\"off\" placeholder=\"6 digits from the TV's popup\"></label>"
+                + "<label>Pairing port<small>Optional. The number after the colon on the same popup, if the TV asks for it or the code alone doesn't work.</small><input name=\"adbport\" inputmode=\"numeric\" autocomplete=\"off\"></label>"
                 + "<label>Add-on links<small>One per line. Stremio add-on (manifest) links work.</small><textarea name=\"addons\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"></textarea></label>"
                 + "<label>TMDB key<small>Optional. The \"API Key\" from themoviedb.org.</small><input name=\"tmdb\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
                 + "<label>AI key for subtitle translation<small>Optional. Your own key from OpenAI or another service that speaks the same format. Its address and model are in Settings.</small><input name=\"aikey\" autocapitalize=\"off\" autocorrect=\"off\"></label>"

@@ -462,6 +462,10 @@ final class Prefs {
     /** Trakt username whose public watch history is shown in the Library; empty when unused. */
     // Built-in player
     static final String PLAY_HERE = "here";
+    /** The viewer set up the Home button service from the TV itself and wants it kept on. */
+    boolean keeperWanted() { return sp.getBoolean("keeperWanted", false); }
+    void setKeeperWanted(boolean v) { sp.edit().putBoolean("keeperWanted", v).apply(); }
+
     /** How the Live TV tab is laid out: one guide with every group down its side, or the older cards. */
     static final int LIVE_GUIDE = 0, LIVE_CARDS = 1;
     int liveLayout() { return sp.getInt("liveLayout", LIVE_GUIDE) == LIVE_CARDS ? LIVE_CARDS : LIVE_GUIDE; }
