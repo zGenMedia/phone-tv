@@ -3,6 +3,19 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.52.2 (2026-12-21)
+
+### Fixed
+- **Replace the TV home screen on newer Google TV.** Android 13 and later
+  hold Accessibility back from an app installed from a file. On a TV the
+  system asks "Use Phone TV home?" and then does nothing when OK is pressed.
+  Phone TV now notices on the way back that the setting is still off, says
+  why, opens App info (where some devices have "Allow restricted
+  settings"), and shows the one ADB command that allows it, with a second
+  that switches it on directly. When it does turn on, it says so.
+- The check for whether Phone TV home is on also reads the short form of
+  the service's name that some TV builds write.
+
 ## 0.52.1 (2026-12-21)
 
 ### Fixed
