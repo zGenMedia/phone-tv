@@ -3,6 +3,47 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.51.0 (2026-12-21)
+
+### Added
+- **Send to a TV (Chromecast).** Long-press a source and choose Send to a TV.
+  Phone TV finds Chromecasts and TVs with Chromecast built in on the same
+  network and plays the source there, with pause and stop from this device.
+  It talks to the TV directly and needs no Google apps on this device. The
+  TV fetches the video itself, so sources from a download service or a
+  direct link can be sent; a torrent playing inside Phone TV can't. In the
+  Windows and Mac app the sources page has "Playing on".
+- **Your setup in Google Drive.** Settings › Your setup › Google Drive saves
+  the setup to your own Drive and loads it on any device. It uses a Google
+  client that is yours (type "TVs and Limited Input devices"); sign-in is a
+  code typed at google.com/device. Phone TV can read only the one file it
+  saves. Also in the Windows and Mac app, and the client ID can be typed
+  from a phone with Set up from your phone.
+- **Profile PINs and kids profiles.** Hold a profile to set a 4 to 8 digit
+  PIN or make it a kids profile. A kids profile shows only titles marked
+  Family, Kids or Children, and animation that isn't also horror or crime,
+  in rows and in search. From a kids profile, Settings and the grown-ups'
+  profiles ask for a grown-up's PIN.
+- **Subtitle translation with your own AI key.** With a key in Settings ›
+  Playback, the subtitles menu offers Translate to your language. It takes a
+  subtitle from an add-on, sends only the words to your service, and
+  switches to the result when it is ready, about a minute for a film. Works
+  with OpenAI and services that take the same format.
+- **Videos on this device.** Settings › Sources: pick a folder once with
+  Android's folder chooser and play its videos. No storage permission is
+  asked for. The Windows and Mac app has Videos on this computer.
+- **Open on the web.** Settings › Your setup shows a code that opens the web
+  version on a phone with this device's add-ons already in it.
+
+### Added (Windows, Mac and web)
+- **Continue watching**, with the next episode after a finished one. It is
+  the TV app's own record: a film started on the TV carries on at the same
+  place once the setup has come across, and the other way round.
+
+### Changed
+- More connections are kept open and reused, so rows of pictures from two or
+  three servers don't open a new connection for each picture.
+
 ## 0.50.0 (2026-12-21)
 
 ### Added

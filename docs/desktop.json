@@ -1,5 +1,5 @@
 {
- "version": "0.50.0",
- "page": "https://github.com/zGenMedia/phone-tv/releases/tag/desktop-v0.50.0",
- "notes": "Phone TV 0.50.0 for computers. Same app as 0.49.2, numbered to match the TV and phone release."
+ "version": "0.51.0",
+ "page": "https://github.com/zGenMedia/phone-tv/releases/tag/desktop-v0.51.0",
+ "notes": "Phone TV 0.51.0 for computers adds Continue watching, sending a source to a Chromecast, Google Drive for your setup, and a folder of your own videos."
 }
