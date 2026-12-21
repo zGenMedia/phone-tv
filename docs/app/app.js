@@ -22,6 +22,7 @@
     if (!s.library || typeof s.library !== 'object') s.library = {};
     if (!Array.isArray(s.library.titles)) s.library.titles = [];
     if (!Array.isArray(s.library.watched)) s.library.watched = [];
+    if (!Array.isArray(s.progress)) s.progress = []; // where things were stopped, in the TV app's own form
     return s;
   }
   function keep() {
@@ -128,6 +129,10 @@
       if (had) { // opened over an existing setup: nothing already here is lost
         had.addons.forEach(function (a) { if (setup.addons.map(baseOf).indexOf(baseOf(a)) < 0) setup.addons.push(a); });
         had.library.titles.forEach(function (t) { if (!saved(t.id)) setup.library.titles.push(t); });
+        had.progress.forEach(function (p) { // whichever side stopped later wins
+          var mine = setup.progress.filter(function (x) { return x.id === p.id; })[0];
+          if (!mine) setup.progress.push(p); else if ((p.updated || 0) > (mine.updated || 0)) setup.progress[setup.progress.indexOf(mine)] = p;
+        });
       }
       keep();
       notice('Your setup is in', setup.addons.length + ' add-ons and ' + setup.library.titles.length + ' saved titles. Sign-ins aren\u2019t kept in a setup file, so services signed in on the TV stay there.');
@@ -140,6 +145,33 @@
     out.version = out.version || 'web';
     var a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
     a.download = 'phone-tv-setup.json'; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  // Continue watching: what was stopped part-way, newest first, and after a finished episode the next one.
+  // The list is the TV app's own, so a setup file brings it along and takes it back.
+  function continueRow(into) {
+    var list = setup.progress.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); }), box = el('section'), line = el('div', 'row');
+    list.slice(0, 20).forEach(function (p) {
+      if (!p.id || !/^tt/.test(p.id)) return;
+      var done = p.duration > 0 && p.position / p.duration >= 0.9, ep = /^(tt\d+):(\d+):(\d+)$/.exec(p.episodeId || ''), to, under;
+      if (done) {
+        if (!ep) return; // a finished film is finished
+        to = ep[1] + ':' + ep[2] + ':' + (Number(ep[3]) + 1);
+        under = 'Next: S' + ep[2] + ' \u00b7 E' + (Number(ep[3]) + 1);
+      } else {
+        to = ep ? p.episodeId : p.id;
+        under = (ep ? 'S' + ep[2] + ' \u00b7 E' + ep[3] + '  \u00b7  ' : '') + Math.max(1, Math.round((p.duration - p.position) / 60000)) + ' min left';
+      }
+      var m = item({ id: p.id, type: p.type, name: p.title, poster: p.poster, background: p.backdrop }, p.type);
+      var b = card(m), fresh = b.cloneNode(true); // the copy drops the card's own "open the title page" press
+      fresh.querySelector('img').onerror = function () { this.removeAttribute('src'); };
+      fresh.addEventListener('click', function () { go('#/watch/' + (ep ? 'series' : p.type || 'movie') + '/' + encodeURIComponent(to)); });
+      fresh.appendChild(el('span', 'dim one', under));
+      if (!done && p.duration > 0) { var bar = el('span', 'bar'), fill = el('span'); fill.style.width = Math.round(100 * p.position / p.duration) + '%'; bar.appendChild(fill); fresh.appendChild(bar); }
+      line.appendChild(fresh);
+    });
+    if (!line.children.length) return;
+    box.appendChild(el('h2', 'rowtitle', 'Continue watching')); box.appendChild(line); into.appendChild(box);
   }
 
   function home() {
@@ -157,6 +189,7 @@
       acts.appendChild(button('pill', 'Details', function () { go('#/title/movie/' + m.id); }));
       w.appendChild(acts); hero.appendChild(w);
     }).catch(function () { hero.remove(); });
+    continueRow(page);
     row(page, 'Popular movies', function () { return catalog(CINEMETA, 'movie', 'top'); });
     row(page, 'Popular shows', function () { return catalog(CINEMETA, 'series', 'top'); });
     var shown = 0;
@@ -318,6 +351,25 @@
     } else video.src = url;
     var mark = function () { if (video.currentTime > 120 && seen[idOf()]) { video.removeEventListener('timeupdate', mark); var t = seen[idOf()]; setup.library.watched.push({ id: t.id, type: t.type, title: t.title, year: t.year || '', episode: '', via: 'Phone TV web', at: Date.now(), times: 1 }); keep(); } };
     function idOf() { return decodeURIComponent((location.hash.split('/')[3] || '')).split(':')[0]; }
+    // Where it stopped, kept the way the TV app keeps it: picked up here, and carried in a setup file.
+    var whole = decodeURIComponent(location.hash.split('/')[3] || ''), isEp = /^tt\d+:\d+:\d+$/.test(whole), lastKept = 0;
+    function mine() { return setup.progress.filter(function (x) { return x.id === idOf(); })[0]; }
+    video.addEventListener('loadedmetadata', function () {
+      var p = mine();
+      if (p && (p.episodeId || '') === (isEp ? whole : '') && p.duration > 0 && p.position / p.duration < 0.9 && p.position > 60000) video.currentTime = p.position / 1000;
+    });
+    video.addEventListener('timeupdate', function () {
+      if (!/^tt/.test(idOf()) || video.currentTime < 60 || Date.now() - lastKept < 10000 || !isFinite(video.duration)) return;
+      lastKept = Date.now();
+      var t = seen[idOf()] || {}, parts = whole.split(':'), p = mine();
+      if (!p) { p = { id: idOf() }; setup.progress.push(p); }
+      p.type = isEp ? 'series' : (t.type || 'movie'); p.episodeId = isEp ? whole : ''; p.title = t.title || name || p.title || '';
+      p.episodeLabel = isEp ? 'S' + parts[1] + ' \u00b7 E' + parts[2] : ''; p.poster = t.poster || p.poster || ''; p.backdrop = t.backdrop || p.backdrop || '';
+      p.logo = p.logo || ''; p.url = ''; p.addon = s.addon || ''; p.headers = {};
+      p.position = Math.round(video.currentTime * 1000); p.duration = Math.round(video.duration * 1000); p.updated = Date.now();
+      if (setup.progress.length > 60) setup.progress.splice(0, setup.progress.length - 60);
+      keep();
+    });
     video.addEventListener('timeupdate', mark);
     video.focus();
   }
