@@ -3,6 +3,12 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.56.3 (2026-12-21)
+
+### Fixed
+- **About opened the wrong page.** Settings › System › About went to the
+  zGenMedia front page. It now opens the Phone TV page.
+
 ## 0.56.2 (2026-12-21)
 
 ### Changed
