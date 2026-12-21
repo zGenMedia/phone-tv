@@ -81,6 +81,8 @@ public final class PlayerActivity extends Activity {
     static final int RESULT_HOME = 5;
     /** Other sources for the same film, in order (bundles of X_URL, X_ADDON, X_HEADERS), to move on to if this one fails. */
     static final String X_SPARES = "spares";
+    /** With any result: how far in the viewer was on leaving, or -1 if nothing ever played. */
+    static final String X_LEFT_AT = "leftAt";
     /** With RESULT_OPEN_TITLE: the title chosen from the suggestions. */
     static final String X_OPEN_ID = "openId", X_OPEN_TYPE = "openType", X_OPEN_TITLE = "openTitle";
     private static final long SEEK_MS = 10_000, BAR_HIDE_MS = 4_000, SAVE_EVERY_MS = 10_000;
@@ -1735,7 +1737,38 @@ public final class PlayerActivity extends Activity {
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {
         remote = false;
+        if (swipedChannel(e)) return true;
         return super.dispatchTouchEvent(e);
+    }
+
+    private float swipeX, swipeY;
+    private boolean swipeOn;
+
+    /**
+     * On a channel with nothing showing, a swipe up is the next channel and a swipe down the one
+     * before: what Up and Down are on a remote. Swipes that start at the very top or bottom are
+     * left alone, those are the phone's own.
+     */
+    private boolean swipedChannel(android.view.MotionEvent e) {
+        int what = e.getActionMasked();
+        if (what == android.view.MotionEvent.ACTION_DOWN) {
+            float edge = getResources().getDisplayMetrics().density * 48;
+            swipeX = e.getX(); swipeY = e.getY();
+            swipeOn = liveKey != null && live != null && live.state() == LiveControls.HIDDEN && bar.getVisibility() != View.VISIBLE
+                    && swipeY > edge && swipeY < root.getHeight() - edge;
+            return false;
+        }
+        if (!swipeOn || what != android.view.MotionEvent.ACTION_UP) return false;
+        swipeOn = false;
+        float dx = e.getX() - swipeX, dy = e.getY() - swipeY, far = getResources().getDisplayMetrics().density * 70;
+        if (Math.abs(dy) < far || Math.abs(dy) < Math.abs(dx) * 1.5f) return false;
+        // The views saw the finger go down; tell them it came to nothing, so the swipe isn't a tap as well.
+        android.view.MotionEvent off = android.view.MotionEvent.obtain(e);
+        off.setAction(android.view.MotionEvent.ACTION_CANCEL);
+        super.dispatchTouchEvent(off);
+        off.recycle();
+        stepChannel(dy < 0 ? 1 : -1);
+        return true;
     }
 
     // ================================================================== live channels
@@ -2263,6 +2296,7 @@ public final class PlayerActivity extends Activity {
                 .putExtra(X_PLEX_NEXT, result == RESULT_NEXT ? plexNextKey : null)
                 .putExtra(X_LABEL, result == RESULT_NEXT ? nextLabel : label)
                 .putExtra(X_ADDON, addon)
+                .putExtra(X_LEFT_AT, hasPlayed && player != null ? player.getCurrentPosition() : -1L)
                 .putExtra(X_BY_ITSELF, result == RESULT_NEXT && nextByItself);
         setResult(result, data);
         finish();

@@ -1053,6 +1053,7 @@ public class HomeActivity extends Activity {
             return;
         }
         if (requestCode == REQUEST_PLAYER) {
+            sceneAfterPlayer(data);
             renderPreservingScroll(); // Continue watching changed
             for (Overlay page : pages) if (page instanceof DetailsScreen) ((DetailsScreen) page).refreshScenes(); // a scene may have been saved
             if (resultCode == PlayerActivity.RESULT_HOME) { plexInPlayer = null; playerItem = null; goHome(); focusFirstRow(); return; }
@@ -4842,14 +4843,33 @@ public class HomeActivity extends Activity {
         String ep = episodeId == null || episodeId.isEmpty() ? null : episodeId;
         sceneKey = m.id + "|" + ep;
         sceneAt = Math.max(1, atMs);
+        sceneStays = true;
         showStreams(m, ep, true);
     }
 
-    /** Where a scene asked to start, once; 0 when no scene was asked for this. */
+    /** True while the sources page being opened belongs to the scene asked for, so it keeps its moment. */
+    private boolean sceneStays;
+    /** Watched this far past the scene's moment, the scene has been seen: after that a new source picks up where the viewer is. */
+    private static final long SCENE_SEEN_MS = 60_000;
+
+    /**
+     * Where a scene asked to start; 0 when no scene was asked for this. It is kept until the
+     * scene has been watched, so a source that fails, or the next one tried after it, still
+     * starts at the scene and not at the begining.
+     */
     long sceneStart(String id, String episodeId) {
         if (sceneKey == null || !sceneKey.equals(id + "|" + episodeId)) return 0;
-        sceneKey = null;
         return sceneAt;
+    }
+
+    /** Back from the player: the scene is done with once it was watched, and kept for the next source if it wasn't. */
+    private void sceneAfterPlayer(Intent data) {
+        if (sceneKey == null) return;
+        long leftAt = data == null ? -1 : data.getLongExtra(PlayerActivity.X_LEFT_AT, -1);
+        if (leftAt >= sceneAt + SCENE_SEEN_MS) { sceneKey = null; return; }
+        // Kept for the sources page this return may open, and no longer than that.
+        sceneStays = true;
+        main.post(() -> sceneStays = false);
     }
 
     /** Shares a title's top 10: the list in the message, and a link that opens it in Phone TV (and posts it, when that's on). */
@@ -6468,6 +6488,9 @@ public class HomeActivity extends Activity {
 
     /** @param mayAutoPlay false when the viewer wants to choose, whatever "Play the first source" says */
     void showStreams(MediaItem m, String episodeId, boolean mayAutoPlay) {
+        // Sources opened for anything but the scene just asked for: that scene is over with.
+        if (!sceneStays) sceneKey = null;
+        sceneStays = false;
         if (!hasStreamAddon()) {
             showNotice(getString(R.string.sources_no_addons_title), getString(R.string.sources_no_addons_body),
                     new String[]{getString(R.string.sources_open_addons), getString(R.string.cancel)},

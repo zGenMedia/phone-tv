@@ -3,6 +3,25 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.56.0 (2026-12-21)
+
+### Added
+- **Live TV by touch.** On a phone or tablet, watching a channel now does with
+  a finger what a remote does with its arrows:
+  - Swipe up for the next channel, down for the one before.
+  - Tap the picture for the playback buttons and the menu together; tap again
+    to put them away.
+  - In the TV guide, drag up and down through the channels and sideways
+    through the hours, with a flick carrying on a little. Drag the list of
+    groups the same way. Tap the picture in the corner to go back to the whole
+    screen.
+
+### Fixed
+- **A scene lost when a source failed.** Playing from a saved scene, if the
+  source didn't play and another was picked, the film started from the
+  begining. The scene's moment is now kept until it has been watched for a
+  minute, so the next source starts there too.
+
 ## 0.55.0 (2026-12-21)
 
 ### Added
