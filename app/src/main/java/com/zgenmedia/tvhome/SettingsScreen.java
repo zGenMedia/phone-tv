@@ -490,6 +490,7 @@ final class SettingsScreen implements Overlay {
             boolean on = a.homeKeeperEnabled();
             action(homeGroup, "keeper", a.getString(on ? R.string.settings_keeper_on : R.string.settings_keeper_off),
                     a.getString(R.string.set_keeper_hint), null, a::explainHomeKeeper);
+            if (!on && SelfSetup.available()) action(homeGroup, "keeperSelf", a.getString(R.string.self_setup_title), a.getString(R.string.self_setup_hint), null, a::selfSetup);
             if (on) {
                 action(homeGroup, "keeperPause", a.getString(R.string.settings_keeper_pause), null, null, () -> {
                     prefs.pauseKeeper(System.currentTimeMillis() + 60_000);

@@ -24,8 +24,8 @@ android {
         // 25 = Android 7.1, which covers Fire OS 6 devices (Fire TV Stick 4K 1st gen, Cube)
         minSdk 25
         targetSdk 35
-        versionCode 103
-        versionName '0.52.2'
+        versionCode 104
+        versionName '0.53.0'
     }
 
     // Two editions from the same code:
@@ -143,4 +143,10 @@ dependencies {
     implementation "org.libtorrent4j:libtorrent4j-android-x86:2.1.0-39"
     // Draws the QR code a TV shows for a share, so a phone can pick the link up. Apache-2.0; only the encoder is kept.
     implementation "com.google.zxing:core:3.5.3"
+    // Site edition only: lets a TV finish its own Home button setup with no computer, by talking to the TV's
+    // own debugging service (see AdbLink). The library is GPL-3.0-or-later; BouncyCastle (MIT) makes its identity.
+    siteImplementation "com.github.MuntashirAkon:libadb-android:3.0.0"
+    siteImplementation "org.bouncycastle:bcprov-jdk15to18:1.78"
+    // Pairing reads one value from the TLS session that Android keeps off the public list. Apache-2.0.
+    siteImplementation "org.lsposed.hiddenapibypass:hiddenapibypass:4.3"
 }

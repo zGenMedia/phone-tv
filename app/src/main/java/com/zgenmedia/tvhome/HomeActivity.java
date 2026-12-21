@@ -330,6 +330,7 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         applySystemBars();
+        keepKeeperOn();
         if (keeperAsked) {
             keeperAsked = false;
             if (homeKeeperEnabled()) { toast(getString(R.string.keeper_now_on)); if (overlay instanceof SettingsScreen) overlay.rebuild(); }
@@ -889,6 +890,67 @@ public class HomeActivity extends Activity {
         }
     }
 
+    // ------------------------------------------------------------ Home button setup on the TV itself
+
+    /** Phone TV may switch its own Home button service on: given once by the on-device setup. */
+    private boolean maySetSecure() {
+        return checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
+     * Puts the Home button service back when the TV has dropped it (an update of the app or of
+     * the TV can), for a viewer who set it up and hasn't switched it off in Settings since.
+     */
+    private void keepKeeperOn() {
+        if (!prefs.keeperWanted() || homeKeeperEnabled() || !maySetSecure()) return;
+        try {
+            String service = new android.content.ComponentName(this, HomeKeeperService.class).flattenToString();
+            String now = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            Settings.Secure.putString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, SelfSetup.withService(now, service));
+            Settings.Secure.putInt(getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+        } catch (RuntimeException refused) { /* the TV took the permission back; Settings shows it as off */ }
+    }
+
+    /** Settings › Home screen › Set up on this TV: the steps, and the ways to start. */
+    void selfSetup() {
+        if (!SelfSetup.available()) { explainHomeKeeper(); return; }
+        final Intent developer = new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+        boolean pairing = Build.VERSION.SDK_INT >= 30;
+        showNotice(getString(R.string.self_setup_title), getString(pairing ? R.string.self_setup_body : R.string.self_setup_body_old),
+                new String[]{getString(R.string.self_setup_try), getString(R.string.self_setup_phone), getString(R.string.self_setup_developer), getString(R.string.close)},
+                new Runnable[]{() -> runSelfSetup(0, null), this::setupFromBrowser,
+                        () -> { if (developer.resolveActivity(getPackageManager()) == null || !startSafely(developer)) toast(getString(R.string.self_setup_no_developer)); }, null});
+    }
+
+    private boolean selfSetupRunning;
+
+    /** Runs the setup in the background and says how it went, here or over whatever is on screen. */
+    void runSelfSetup(final int pairPort, final String pairCode) {
+        if (selfSetupRunning) return;
+        selfSetupRunning = true;
+        toast(getString(R.string.self_setup_working));
+        new Thread(() -> {
+            final String said = SelfSetup.run(this, pairPort, pairCode, step -> {
+                if ("allow-on-tv".equals(step)) main.post(() -> toast(getString(R.string.self_setup_allow)));
+            });
+            main.post(() -> {
+                selfSetupRunning = false;
+                if (said == null) {
+                    prefs.setKeeperWanted(true);
+                    keeperAsked = false;
+                    android.widget.Toast.makeText(getApplicationContext(), R.string.keeper_now_on, android.widget.Toast.LENGTH_LONG).show();
+                    if (overlay instanceof SettingsScreen) overlay.rebuild();
+                } else if (SelfSetup.NEEDS_CODE.equals(said)) {
+                    showNotice(getString(R.string.self_setup_title), getString(R.string.self_setup_needs_code),
+                            new String[]{getString(R.string.self_setup_phone), getString(R.string.close)}, new Runnable[]{this::setupFromBrowser, null});
+                } else {
+                    android.widget.Toast.makeText(getApplicationContext(), getString(R.string.self_setup_failed, said), android.widget.Toast.LENGTH_LONG).show();
+                    if (hasWindowFocus()) showNotice(getString(R.string.self_setup_title), getString(R.string.self_setup_failed, said), new String[]{getString(R.string.close)}, new Runnable[]{null});
+                }
+            });
+        }, "phonetv-self-setup").start();
+    }
+
     /** Set when the Accessibility screen was opened from here, so coming back without the service on can be explained. */
     private boolean keeperAsked;
 
@@ -903,7 +965,8 @@ public class HomeActivity extends Activity {
                 .setView(dialogForm(dialogText(getString(restrictedSettings() ? R.string.keeper_blocked_body : R.string.keeper_blocked_maybe)), dialogText(allow), dialogText(getString(R.string.keeper_blocked_or)), dialogText(direct)))
                 .setNegativeButton(R.string.close, null);
         if (info.resolveActivity(getPackageManager()) != null) b.setPositiveButton(R.string.keeper_app_info, (d, w) -> startSafely(info));
-        b.setNeutralButton(R.string.keeper_open_settings, (d, w) -> openAccessibility());
+        if (SelfSetup.available()) b.setNeutralButton(R.string.self_setup_title, (d, w) -> selfSetup());
+        else b.setNeutralButton(R.string.keeper_open_settings, (d, w) -> openAccessibility());
         b.show();
     }
 
@@ -1593,6 +1656,12 @@ public class HomeActivity extends Activity {
             if (line.startsWith("http://") || line.startsWith("https://") || line.startsWith("stremio://")) links.add(line);
         }
         if (!links.isEmpty()) { installAddons(links); did.add(getResources().getQuantityString(R.plurals.browser_setup_addons, links.size(), links.size())); }
+        String adbCode = f.get("adbcode");
+        if (adbCode != null && adbCode.replaceAll("\\D", "").length() == 6) {
+            int adbPort = 0;
+            try { adbPort = Integer.parseInt(String.valueOf(f.get("adbport")).replaceAll("\\D", "")); } catch (NumberFormatException none) { adbPort = 0; }
+            if (SelfSetup.available()) { runSelfSetup(adbPort, adbCode); did.add(getString(R.string.self_setup_title)); }
+        }
         String aiKey = f.get("aikey");
         if (aiKey != null && aiKey.trim().length() >= 8) { prefs.setAiKey(aiKey); did.add(getString(R.string.set_ai_key)); }
         String gdId = f.get("gdid"), gdSecret = f.get("gdsecret");
