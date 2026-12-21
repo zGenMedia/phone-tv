@@ -3,6 +3,27 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.49.2 (2026-12-21)
+
+### Changed
+- **Pictures come from more than one place.** A poster or backdrop that one
+  picture server is slow with, or doesn't have, is asked of the next: the
+  server's second host, its other size, and TMDB when your own TMDB key is
+  in Settings. A server that just failed is tried last for a few minutes so
+  it doesn't hold up a whole row. Add-on posters that name the title get the
+  same fallbacks.
+
+### Changed (Windows and Mac)
+- Pictures are kept on the computer after the first look (up to 300 MB, the
+  oldest let go first) and are fetched eight at a time, newest first.
+
+### Fixed (Windows and Mac)
+- Some posters stayed blank: they only come as WebP, which the app could not
+  draw. It now asks for a JPEG copy first and reads WebP when that is all
+  there is.
+- The update notice opened the Android download. It now downloads the
+  installer for your computer.
+
 ## 0.49.1 (2026-12-17)
 
 ### Added (Windows and Mac)

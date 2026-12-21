@@ -309,16 +309,11 @@ final class ImageLoader {
 
     /** Downloads and decodes one picture at the size it will be shown. Null when there is none to show. */
     private static Bitmap download(String url, int width, boolean keepAlpha) {
-        byte[] data;
-        try {
-            data = Http.get(url, new HashMap<String, String>(), FETCH_TIMEOUT_MS);
-        } catch (Http.StatusException gone) {
-            return null; // 404 and friends: not every title has a logo or a backdrop
-        } catch (IOException slow) {
-            // A stalled connection: one more try is usually all it takes.
-            try { data = Http.get(url, new HashMap<String, String>(), FETCH_TIMEOUT_MS); }
-            catch (IOException e) { return null; }
-        }
+        // Each place that can have this picture is asked in turn (see PictureSource), then the
+        // whole round once more: a stalled connection usually clears on the second go.
+        byte[] data = PictureSource.fetch(url, FETCH_TIMEOUT_MS);
+        if (data == null) data = PictureSource.fetch(url, FETCH_TIMEOUT_MS);
+        if (data == null) return null; // nowhere has it: not every title has a logo or a backdrop
         try {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;

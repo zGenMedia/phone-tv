@@ -1,5 +1,5 @@
 {
- "version": "0.49.1",
- "page": "https://github.com/zGenMedia/phone-tv/releases/tag/desktop-v0.49.1",
- "notes": "Phone TV 0.49.1 for computers brings your setup over from a TV or phone on the same Wi-Fi, opens and saves setup files, and adds poster size. Download it from the site and install it over this one; your setup stays."
+ "version": "0.49.2",
+ "page": "https://github.com/zGenMedia/phone-tv/releases/tag/desktop-v0.49.2",
+ "notes": "Phone TV 0.49.2 for computers loads posters faster, keeps them on the computer, and shows the ones that were missing."
 }
