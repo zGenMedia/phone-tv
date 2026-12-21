@@ -3,6 +3,18 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.56.2 (2026-12-21)
+
+### Changed
+- **Live TV: the row is back, with the new parts either side of it.** OK on a
+  remote, or a tap on a phone, brings the row as it was before 0.55: Pause, TV
+  guide, History, Options and the channels of the group. From the row there
+  are two ways on:
+  - Up (or a swipe up) for the playback buttons.
+  - Down (or a swipe down) for the fuller menu: Search channels, TV guide,
+    History, subtitles, sound, picture, Add to Favorites, Options.
+  The other direction, or Back, returns to the row. Nothing was taken out.
+
 ## 0.56.1 (2026-12-21)
 
 ### Fixed

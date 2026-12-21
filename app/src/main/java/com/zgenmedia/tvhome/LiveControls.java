@@ -72,7 +72,7 @@ final class LiveControls {
     static final int CAPTIONS = 0, SOUND = 1, PICTURE = 2;
 
     /** TRANSPORT is the playback buttons (Up from the banner); ROW is the menu and the channels (Down). */
-    static final int HIDDEN = 0, BANNER = 1, ROW = 2, GUIDE = 3, TRANSPORT = 4;
+    static final int HIDDEN = 0, BANNER = 1, ROW = 2, GUIDE = 3, TRANSPORT = 4, MENU = 5;
     /** What {@link #onKey} did with a key. */
     static final int NOT_MINE = 0, USED = 1, FOR_VIEWS = 2;
     /** Two OKs this close together are a double press. */
@@ -95,9 +95,10 @@ final class LiveControls {
     private LinearLayout tags;
     private Bar showBar, timeline;
     private HorizontalScrollView tileStrip;
-    private View guideTile, historyTile;
+    private TextView guideTile, historyTile, playTile;
+    private HorizontalScrollView menuStrip;
+    private LinearLayout menu;
     private TextView capsWord, soundWord, pictureWord;
-    private int menuCount;
     private LinearLayout transport;
     private ImageView pauseButton;
     private boolean showingHistory;
@@ -216,6 +217,15 @@ final class LiveControls {
         tileStrip.addView(tiles);
         banner.addView(tileStrip, new LinearLayout.LayoutParams(-1, -2));
 
+        // The fuller menu, one step down from the row: signs with a word under each.
+        menu = new LinearLayout(a);
+        menu.setPadding(0, ui.dp(12), 0, ui.dp(6));
+        menuStrip = new HorizontalScrollView(a);
+        menuStrip.setHorizontalScrollBarEnabled(false);
+        menuStrip.addView(menu);
+        menuStrip.setVisibility(View.GONE);
+        banner.addView(menuStrip, new LinearLayout.LayoutParams(-1, -2));
+
         // The playback buttons, under the same line: the channel before, back a little, pause, on a little, the channel after.
         transport = new LinearLayout(a);
         transport.setGravity(Gravity.CENTER);
@@ -311,9 +321,52 @@ final class LiveControls {
         item.setTag(label);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(104), ui.dp(92));
         lp.rightMargin = ui.dp(6);
-        tiles.addView(item, lp);
-        menuCount++;
+        menu.addView(item, lp);
         return item;
+    }
+
+    /** One of the action tiles: a sign over a word, white under the remote like every button. */
+    private TextView actionTile(String sign, String word, Runnable action) {
+        TextView t = ui.label(tileText(sign, word), 14, Color.WHITE, Ui.BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setLineSpacing(ui.dp(4), 1f);
+        t.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+        ui.roundButton(t, 12, (Ui.SURFACE & 0x00FFFFFF) | 0xD9000000);
+        t.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(128), ui.dp(92));
+        lp.rightMargin = ui.dp(12);
+        tiles.addView(t, lp);
+        return t;
+    }
+
+    /** The sign big, the word under it. */
+    private static CharSequence tileText(String sign, String word) {
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(sign);
+        b.setSpan(new android.text.style.RelativeSizeSpan(1.9f), 0, sign.length(), 0);
+        return b.append('\n').append(word);
+    }
+
+    /** The fuller menu's items, made afresh each time it opens so its words are right for this channel. */
+    private void fillMenu() {
+        menu.removeAllViews();
+        final Iptv.Channel now0 = Iptv.of(a).channel(host.playing());
+        menuItem(Glyph.SEARCH, a.getString(R.string.live_search), this::searchChannels);
+        menuItem(Glyph.LIST, a.getString(R.string.live_tv_guide), () -> show(GUIDE));
+        menuItem(Glyph.HISTORY, a.getString(R.string.live_history), this::openHistory);
+        capsWord = (TextView) menuItem(Glyph.CAPTIONS, host.label(CAPTIONS), () -> { show(HIDDEN); host.pick(CAPTIONS); }).getTag();
+        soundWord = (TextView) menuItem(Glyph.SOUND, host.label(SOUND), () -> { show(HIDDEN); host.pick(SOUND); }).getTag();
+        pictureWord = (TextView) menuItem(Glyph.PICTURE, host.label(PICTURE), () -> { show(HIDDEN); host.pick(PICTURE); }).getTag();
+        final boolean fav = now0 != null && Iptv.of(a).favorite(now0);
+        final View[] star = {null};
+        star[0] = menuItem(fav ? Glyph.STAR_ON : Glyph.STAR, a.getString(fav ? R.string.live_in_favorites : R.string.live_add_favorite), () -> {
+            if (now0 == null) return;
+            Iptv.of(a).setFavorite(now0, !fav);
+            int at = menu.indexOfChild(star[0]);
+            boolean held = star[0].isFocused();
+            fillMenu();
+            if (held && at >= 0 && at < menu.getChildCount()) menu.getChildAt(at).requestFocus();
+        });
+        menuItem(Glyph.GEAR, a.getString(R.string.live_options), () -> { show(HIDDEN); host.showOptions(); });
     }
 
     /** Find a channel by name, from inside the player. */
@@ -406,30 +459,14 @@ final class LiveControls {
         View had = tiles.findFocus();
         rowFocusAt = had == null ? -1 : tiles.indexOfChild(had);
         tiles.removeAllViews();
-        menuCount = 0;
-        final Iptv.Channel now0 = Iptv.of(a).channel(host.playing());
-        menuItem(Glyph.SEARCH, a.getString(R.string.live_search), this::searchChannels);
-        guideTile = menuItem(Glyph.LIST, a.getString(R.string.live_tv_guide), () -> show(GUIDE));
-        historyTile = menuItem(Glyph.HISTORY, a.getString(showingHistory ? R.string.live_this_group : R.string.live_history), () -> {
+        playTile = actionTile(host.paused() ? "▶" : "❚❚", a.getString(host.paused() ? R.string.live_resume : R.string.live_pause), () -> { host.togglePlay(); fill(); });
+        guideTile = actionTile("▦", a.getString(R.string.live_tv_guide), () -> show(GUIDE));
+        historyTile = actionTile("↺", a.getString(showingHistory ? R.string.live_this_group : R.string.live_history), () -> {
             showingHistory = !showingHistory;
             fillTiles(true);
             if (historyTile != null) historyTile.requestFocus();
         });
-        capsWord = (TextView) menuItem(Glyph.CAPTIONS, host.label(CAPTIONS), () -> { show(HIDDEN); host.pick(CAPTIONS); }).getTag();
-        soundWord = (TextView) menuItem(Glyph.SOUND, host.label(SOUND), () -> { show(HIDDEN); host.pick(SOUND); }).getTag();
-        pictureWord = (TextView) menuItem(Glyph.PICTURE, host.label(PICTURE), () -> { show(HIDDEN); host.pick(PICTURE); }).getTag();
-        final boolean fav = now0 != null && Iptv.of(a).favorite(now0);
-        final View[] star = {null};
-        star[0] = menuItem(fav ? Glyph.STAR_ON : Glyph.STAR, a.getString(fav ? R.string.live_in_favorites : R.string.live_add_favorite), () -> {
-            if (now0 == null) return;
-            Iptv.of(a).setFavorite(now0, !fav);
-            int at = tiles.indexOfChild(star[0]);
-            fillTiles(true);
-            if (at >= 0 && at < tiles.getChildCount()) tiles.getChildAt(at).requestFocus();
-        });
-        menuItem(Glyph.GEAR, a.getString(R.string.live_options), () -> { show(HIDDEN); host.showOptions(); });
-        // A little air beetween the menu and the channels that follow it.
-        if (tiles.getChildCount() > 0) ((LinearLayout.LayoutParams) tiles.getChildAt(tiles.getChildCount() - 1).getLayoutParams()).rightMargin = ui.dp(22);
+        actionTile("⋯", a.getString(R.string.live_options), () -> { show(HIDDEN); host.showOptions(); });
         tileLine = showingHistory ? Iptv.of(a).recent() : host.lineUp();
         // The group starts at the channel playing and goes round, so the ones after it are a
         // press away and the guide and history tiles stay in sight.
@@ -474,8 +511,8 @@ final class LiveControls {
     private void openHistory() {
         showingHistory = true;
         if (state != ROW) show(ROW); else fillTiles();
-        // The menu first, then the history: this channel, then the one before it.
-        int previous = menuCount + (tileLine.size() > 1 && tileLine.get(0).key.equals(host.playing()) ? 1 : 0);
+        // Action tiles first (four), then the history: this channel, then the one before it.
+        int previous = 4 + (tileLine.size() > 1 && tileLine.get(0).key.equals(host.playing()) ? 1 : 0);
         View pick = tiles.getChildCount() > previous ? tiles.getChildAt(previous) : historyTile;
         if (pick != null) pick.requestFocus();
         stillThere();
@@ -532,6 +569,7 @@ final class LiveControls {
         if (!c.logo.isEmpty()) images.load(logo, c.logo, ui.dp(128), true, null);
         else logo.setImageDrawable(null);
         logo.setVisibility(c.logo.isEmpty() ? View.GONE : View.VISIBLE);
+        if (playTile != null) playTile.setText(tileText(host.paused() ? "▶" : "❚❚", a.getString(host.paused() ? R.string.live_resume : R.string.live_pause)));
         if (pauseButton != null) {
             boolean lit = pauseButton.isFocused();
             pauseButton.setImageDrawable(new Glyph(host.paused() ? Glyph.PLAY : Glyph.PAUSE, lit ? 0xFF14161B : Color.WHITE));
@@ -572,19 +610,25 @@ final class LiveControls {
             banner.setVisibility(View.GONE);
             openGuide();
         } else {
-            boolean row = to == ROW, buttons = to == TRANSPORT;
-            timeline.setVisibility(row || buttons ? View.VISIBLE : View.GONE);
-            timeline.setFocusable(row); // with the buttons up it is only a line
+            boolean row = to == ROW, buttons = to == TRANSPORT, more = to == MENU;
+            timeline.setVisibility(row || buttons || more ? View.VISIBLE : View.GONE);
+            timeline.setFocusable(false); // Up from the row is the playback buttons now; a tap on it still pauses
             tileStrip.setVisibility(row ? View.VISIBLE : View.GONE);
-            transport.setVisibility(buttons || (row && byTouch) ? View.VISIBLE : View.GONE);
+            transport.setVisibility(buttons ? View.VISIBLE : View.GONE);
+            menuStrip.setVisibility(more ? View.VISIBLE : View.GONE);
+            if (more) { fillMenu(); menuStrip.scrollTo(0, 0); }
             if (row && (was != ROW || tiles.getChildCount() == 0)) fillTiles();
             banner.animate().cancel();
             if (banner.getVisibility() != View.VISIBLE) { banner.setAlpha(0f); banner.setVisibility(View.VISIBLE); }
             banner.animate().alpha(1f).setDuration(Motion.FAST).start();
             fill();
-            if (row && was != ROW && guideTile != null && !byTouch) guideTile.requestFocus();
-            if (buttons && was != TRANSPORT) pauseButton.requestFocus();
-            if (!row && !buttons) root.requestFocus();
+            if (row && guideTile != null && !byTouch) {
+                // Back from the buttons or the menu, the remote lands where it left the row.
+                if (was == TRANSPORT || was == MENU) focusRow(); else if (was != ROW) guideTile.requestFocus();
+            }
+            if (buttons && was != TRANSPORT && !byTouch) pauseButton.requestFocus();
+            if (more && !byTouch && menu.getChildCount() > 0) menu.getChildAt(0).requestFocus();
+            if (!row && !buttons && !more) root.requestFocus();
             stillThere();
         }
         main.removeCallbacks(ticker);
@@ -595,7 +639,7 @@ final class LiveControls {
     void stillThere() {
         main.removeCallbacks(hide);
         if (state == BANNER) main.postDelayed(hide, BANNER_MS);
-        else if ((state == ROW || state == TRANSPORT) && !host.paused()) main.postDelayed(hide, ROW_MS);
+        else if ((state == ROW || state == TRANSPORT || state == MENU) && !host.paused()) main.postDelayed(hide, ROW_MS);
     }
 
     /** A new channel is playing: say what it is, briefly. */
@@ -603,6 +647,7 @@ final class LiveControls {
         if (state == GUIDE) { if (grid != null) { grid.invalidate(); focusInfo(); } return; }
         if (state == ROW) { fillTiles(); fill(); stillThere(); return; }
         if (state == TRANSPORT) { fill(); stillThere(); return; }
+        if (state == MENU) { fillMenu(); fill(); stillThere(); return; }
         show(BANNER);
     }
 
@@ -616,17 +661,29 @@ final class LiveControls {
 
     /** The player started or stopped: the pause tile and the timeline say which. */
     void playingChanged() {
-        if (state == BANNER || state == ROW || state == TRANSPORT) { fill(); stillThere(); }
+        if (state == BANNER || state == ROW || state == TRANSPORT || state == MENU) { fill(); stillThere(); }
     }
 
     /** A tap on the picture: the row for a finger (it has every control), or away if it's up. */
-    /**
-     * A finger has no Up and Down to choose with, so a tap brings the lot at once: the playback
-     * buttons and the menu under them. A second tap on the picture puts them away.
-     */
+    /** A tap on the picture brings the row, as OK does on a remote; a second tap puts everything away. */
     void tapped() {
         byTouch = true;
         show(state == HIDDEN ? ROW : HIDDEN);
+    }
+
+    /**
+     * A swipe up or down while the row is showing, which is Up or Down on a remote: up for the
+     * playback buttons, down for the fuller menu, and the other way to come back to the row.
+     *
+     * @return false when nothing is showing, so the swipe can change the channel instead
+     */
+    boolean swiped(boolean up) {
+        if (state == HIDDEN || state == GUIDE) return false;
+        byTouch = true;
+        if (state == TRANSPORT) { if (!up) show(ROW); }
+        else if (state == MENU) { if (up) show(ROW); }
+        else show(up ? TRANSPORT : MENU);
+        return true;
     }
 
     /**
@@ -656,14 +713,15 @@ final class LiveControls {
                     show(ROW);
                     return USED;
                 }
-                // Up: the playback buttons. Down (above): the menu and the channels.
-                if (code == KeyEvent.KEYCODE_DPAD_UP) { show(TRANSPORT); return USED; }
+                if (code == KeyEvent.KEYCODE_DPAD_UP) { show(HIDDEN); return USED; }
                 if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) { stillThere(); return USED; }
                 return NOT_MINE;
             case TRANSPORT: {
                 stillThere();
-                if (back || code == KeyEvent.KEYCODE_DPAD_UP) { show(HIDDEN); return USED; }
-                if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MENU) { show(ROW); return USED; }
+                // One step up from the row: Down or Back is the row again.
+                if (back || code == KeyEvent.KEYCODE_DPAD_DOWN) { show(ROW); return USED; }
+                if (code == KeyEvent.KEYCODE_DPAD_UP) return USED;
+                if (code == KeyEvent.KEYCODE_MENU) { show(MENU); return USED; }
                 boolean side = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
                 View on = transport.findFocus();
                 if ((side || ok) && on == null) { pauseButton.requestFocus(); return USED; }
@@ -681,9 +739,9 @@ final class LiveControls {
                 if (back) { show(HIDDEN); return USED; }
                 // The second of two quick OKs that opened the row: the history, not the tile under the remote.
                 if (ok && e.getEventTime() - lastOkAt < TWICE_MS) { lastOkAt = 0; openHistory(); return USED; }
-                if (code == KeyEvent.KEYCODE_DPAD_UP && timeline.isFocused()) { show(BANNER); return USED; }
-                if (timeline.isFocused() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) return USED;
-                if (code == KeyEvent.KEYCODE_DPAD_DOWN && !timeline.isFocused()) return USED; // nothing below the row
+                // From the row there are two ways on: Up for the playback buttons, Down for the fuller menu.
+                if (code == KeyEvent.KEYCODE_DPAD_UP) { show(TRANSPORT); return USED; }
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_MENU) { show(MENU); return USED; }
                 boolean moving = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
                         || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
                 // The remote is never left with nothing under it (the row may have been rebuilt beneath it):
@@ -694,6 +752,22 @@ final class LiveControls {
                 if (code == KeyEvent.KEYCODE_BUTTON_A) { held.performClick(); return USED; }
                 if (moving || ok) return FOR_VIEWS;
                 return NOT_MINE;
+            case MENU: {
+                stillThere();
+                // One step down from the row: Up or Back is the row again.
+                if (back || code == KeyEvent.KEYCODE_DPAD_UP) { show(ROW); return USED; }
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) return USED;
+                boolean side = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
+                View on = menu.findFocus();
+                if ((side || ok) && on == null) { if (menu.getChildCount() > 0) menu.getChildAt(0).requestFocus(); return USED; }
+                if (side) {
+                    int at = menu.indexOfChild(on) + (code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                    if (at >= 0 && at < menu.getChildCount()) menu.getChildAt(at).requestFocus();
+                    return USED;
+                }
+                if (ok) { on.performClick(); return USED; }
+                return NOT_MINE;
+            }
             case GUIDE:
                 if (back) { show(HIDDEN); return USED; }
                 if (inGroups && pane != null) { if (pane.key(code)) { focusInfo(); return USED; } }
