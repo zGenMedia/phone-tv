@@ -78,6 +78,8 @@ final class LiveTv {
         refreshStale();
 
         LinearLayout bar = a.rowContainer(column);
+        final boolean asGuide = a.prefs.liveLayout() == Prefs.LIVE_GUIDE;
+        if (asGuide) addChip(bar, a.getString(R.string.live_open_guide), "live:guide", () -> openGuide(null));
         addChip(bar, a.getString(R.string.live_search), "live:search", () -> a.showPage(new LiveScreen(a, this, LiveScreen.SEARCH, "")));
         addChip(bar, a.getString(R.string.live_playlists), "live:playlists", this::playlists);
         int hidden = tv.hiddenCount();
@@ -94,6 +96,11 @@ final class LiveTv {
 
         List<Iptv.Group> groups = tv.groups(false);
         if (groups.isEmpty()) return;
+        if (asGuide) {
+            // The groups are in the guide itself, down its left side. Here they are one chip away, for hiding and locking.
+            addChip(bar, a.getString(R.string.live_groups, groups.size()), "live:groups", () -> manageGroups(groups));
+            return;
+        }
         column.addView(a.rowTitle(a.getString(R.string.live_groups, groups.size())));
         int[] plan = a.gridPlan(a.cardWidth(a.land() ? 188 : 160));
         List<View> cells = new ArrayList<>();
@@ -305,6 +312,46 @@ final class LiveTv {
                 .show();
     }
 
+    /**
+     * Opens the guide: every group down the left, the channel playing in the corner, and the
+     * group's channels against time. It starts on the channel watched last, or the first of the
+     * group asked for.
+     */
+    void openGuide(String group) {
+        Iptv tv = Iptv.of(a);
+        Iptv.Channel start = null;
+        String in = group;
+        if (group != null) {
+            List<Iptv.Channel> list = tv.inGroup(group);
+            if (!list.isEmpty()) start = list.get(0);
+        } else {
+            List<Iptv.Channel> recent = tv.recent();
+            // The one watched last, in its own group, so the guide opens where the viewer left off.
+            for (Iptv.Channel c : recent) if (!tv.locked(c.group)) { start = c; in = c.group; break; }
+            if (start == null) for (Iptv.Group g : tv.groups(false)) if (!g.locked && !g.channels.isEmpty()) { start = g.channels.get(0); in = g.name; break; }
+        }
+        if (start == null) { a.toast(a.getString(R.string.live_guide_nothing)); return; }
+        play(a, start, in, true);
+    }
+
+    /** The groups as a plain list: pick one to open it in the guide, or to hide or lock it. */
+    private void manageGroups(final List<Iptv.Group> groups) {
+        String[] names = new String[groups.size()];
+        for (int i = 0; i < names.length; i++) names[i] = (groups.get(i).locked ? "\uD83D\uDD12  " : "") + groups.get(i).name + "  ·  " + groups.get(i).channels.size();
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(a.getString(R.string.live_groups, groups.size()))
+                .setItems(names, (d, which) -> {
+                    final Iptv.Group g = groups.get(which);
+                    a.showNotice(g.name, a.getResources().getQuantityString(R.plurals.live_channels, g.channels.size(), g.channels.size()),
+                            new String[]{a.getString(R.string.live_open_guide), a.getString(R.string.live_hide_group), a.getString(g.locked ? R.string.live_unlock : R.string.live_lock),
+                                    a.getString(R.string.live_keep_only), a.getString(R.string.cancel)},
+                            new Runnable[]{() -> { if (g.locked) withPin(() -> openGuide(g.name)); else openGuide(g.name); },
+                                    () -> { Iptv.of(a).hideGroup(g.name, true); a.renderPreservingScroll(); },
+                                    () -> withPin(() -> { Iptv.of(a).lock(g.name, !g.locked); a.renderPreservingScroll(); }),
+                                    this::keepOnly, null});
+                })
+                .setNegativeButton(R.string.close, null).show();
+    }
+
     void openGroup(String name, boolean locked) {
         Runnable open = () -> a.showPage(new LiveScreen(a, this, LiveScreen.GROUP, name));
         if (locked) withPin(open); else open.run();
@@ -483,7 +530,10 @@ final class LiveTv {
     // ------------------------------------------------------------ playing
 
     /** Plays a channel in Phone TV's player; up and down there step through {@code group}. */
-    static void play(HomeActivity a, Iptv.Channel c, String group) {
+    static void play(HomeActivity a, Iptv.Channel c, String group) { play(a, c, group, false); }
+
+    /** As above; {@code guide} opens the player on its guide instead of on the picture alone. */
+    static void play(HomeActivity a, Iptv.Channel c, String group, boolean guide) {
         Iptv.of(a).watched(c);
         Bundle h = new Bundle();
         for (Map.Entry<String, String> e : c.headerMap().entrySet()) h.putString(e.getKey(), e.getValue());
@@ -499,6 +549,7 @@ final class LiveTv {
                 .putExtra(PlayerActivity.X_TITLE, c.name).putExtra(PlayerActivity.X_TYPE, "live")
                 .putExtra(PlayerActivity.X_LABEL, c.group).putExtra(PlayerActivity.X_LOGO, c.logo)
                 .putExtra(PlayerActivity.X_LIVE, c.key).putExtra(PlayerActivity.X_LIVE_GROUP, group == null ? c.group : group)
+                .putExtra(PlayerActivity.X_LIVE_GUIDE, guide)
                 .putParcelableArrayListExtra(PlayerActivity.X_SPARES, others);
         try { a.startActivityForResult(i, REQUEST_LIVE); }
         catch (RuntimeException e) { a.toast(a.getString(R.string.player_failed)); }

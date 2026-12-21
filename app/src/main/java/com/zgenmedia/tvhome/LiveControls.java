@@ -46,7 +46,11 @@ final class LiveControls {
     interface Host {
         String playing();
         List<Iptv.Channel> lineUp();
+        /** The line-up's own name: a provider's group, or the favorites or recents. */
+        String group();
         void tune(Iptv.Channel c);
+        /** Plays a channel picked from another group; up and down then step through that group. */
+        void tune(Iptv.Channel c, String group);
         void togglePlay();
         boolean paused();
         /** HD, 30 FPS, STEREO: what the picture and sound are, as short tags. */
@@ -521,7 +525,8 @@ final class LiveControls {
                 return NOT_MINE;
             case GUIDE:
                 if (back) { show(HIDDEN); return USED; }
-                if (grid != null && grid.key(code)) { focusInfo(); return USED; }
+                if (inGroups && pane != null) { if (pane.key(code)) { focusInfo(); return USED; } }
+                else if (grid != null && grid.key(code)) { focusInfo(); return USED; }
                 return code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || code == KeyEvent.KEYCODE_MEDIA_PLAY || code == KeyEvent.KEYCODE_MEDIA_PAUSE ? NOT_MINE : USED;
             default:
                 return NOT_MINE;
@@ -535,6 +540,8 @@ final class LiveControls {
         guide.setVisibility(View.VISIBLE);
         guide.setAlpha(0f);
         guide.animate().alpha(1f).setDuration(Motion.FAST).start();
+        inGroups = false;
+        pane.start();
         grid.start();
         guide.post(this::placePreview);
         focusInfo();
@@ -544,6 +551,12 @@ final class LiveControls {
     private FrameLayout top;
     private View frame;
     private Shade shade;
+    private LinearLayout guideColumn;
+    private Pane pane;
+    /** True while the remote is in the list of groups rather than the grid. */
+    private boolean inGroups;
+    /** The group whose channels the grid lists: the one playing to begin with, another once one is picked on the left. */
+    private String browse = "";
 
     private void buildGuide() {
         guide = new FrameLayout(a);
@@ -557,7 +570,10 @@ final class LiveControls {
         column.addView(top, new LinearLayout.LayoutParams(-1, 0, 42));
         grid = new Grid(a);
         column.addView(grid, new LinearLayout.LayoutParams(-1, 0, 58));
+        guideColumn = column;
         guide.addView(column, new FrameLayout.LayoutParams(-1, -1));
+        pane = new Pane(a);
+        guide.addView(pane, new FrameLayout.LayoutParams(0, -1));
 
         frame = new View(a);
         GradientDrawable edge = new GradientDrawable();
@@ -610,6 +626,25 @@ final class LiveControls {
         if (gw == 0 || gh == 0) { guide.post(this::placePreview); return; }
         boolean upright = gh > gw;
         int pad = ui.dp(18);
+        // The groups go down the left, the whole height. Held upright there is no room beside the grid:
+        // the list comes over the grid when it's asked for (left from a channel) and goes when one is picked.
+        int paneW = upright ? 0 : Math.min(ui.dp(330), (int) (gw * 0.24f));
+        FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) guideColumn.getLayoutParams();
+        FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) pane.getLayoutParams();
+        int paneTop = upright ? top.getBottom() : 0, wantW = upright ? gw : paneW;
+        boolean paneOn = !upright || inGroups;
+        if (plp.width != wantW || plp.topMargin != paneTop || (pane.getVisibility() == View.VISIBLE) != paneOn) {
+            plp.width = wantW;
+            plp.topMargin = paneTop;
+            pane.setLayoutParams(plp);
+            pane.setVisibility(paneOn ? View.VISIBLE : View.GONE);
+        }
+        if (clp.leftMargin != paneW) {
+            clp.leftMargin = paneW;
+            guideColumn.setLayoutParams(clp);
+            guideColumn.post(this::placePreview);
+            return;
+        }
         LinearLayout.LayoutParams tlp = (LinearLayout.LayoutParams) top.getLayoutParams();
         int pw, ph;
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(-1, -1);
@@ -660,7 +695,17 @@ final class LiveControls {
     private void focusInfo() {
         if (grid == null) return;
         Iptv.Channel c = grid.channel();
-        if (c == null) return;
+        if (c == null) {
+            // A group with nothing listed: a locked one, before its PIN.
+            if (pane == null || pane.lines.isEmpty()) return;
+            gChannel.setText("");
+            gTitle.setText(pane.lines.get(pane.at).name);
+            gTimes.setText(a.getString(R.string.live_group_locked));
+            gBar.setVisibility(View.GONE);
+            gLeft.setText("");
+            gAbout.setText("");
+            return;
+        }
         LiveGuide.Show s = grid.show();
         long now = System.currentTimeMillis();
         String number = c.number > 0 ? c.number + "  " : "";
@@ -738,7 +783,21 @@ final class LiveControls {
 
         /** Opens on the channel playing, at now. */
         void start() {
+            browse = host.group();
             rows = host.lineUp();
+            settle();
+        }
+
+        /** Lists another group's channels, without changing what is playing. */
+        void list(String group, List<Iptv.Channel> channels) {
+            browse = group;
+            rows = channels;
+            logos.clear();
+            asked.clear();
+            settle();
+        }
+
+        private void settle() {
             row = 0;
             for (int i = 0; i < rows.size(); i++) if (rows.get(i).key.equals(host.playing())) row = i;
             long now = System.currentTimeMillis();
@@ -762,12 +821,17 @@ final class LiveControls {
 
         private long span() { return getWidth() > getHeight() * 1.4f ? 4 * HALF_HOUR : 3 * HALF_HOUR; }
 
-        private int nameW() { return getWidth() > getHeight() * 1.4f ? (int) (getWidth() * 0.27f) : (int) (getWidth() * 0.26f); }
+        private int nameW() { return getWidth() > getHeight() * 1.4f ? (int) (getWidth() * 0.34f) : (int) (getWidth() * 0.26f); }
 
         boolean key(int code) {
-            if (rows.isEmpty()) return false;
+            // An empty group (a locked one, before its PIN) has nothing to move through: only the way back to the groups.
+            if (rows.isEmpty()) { if (code == KeyEvent.KEYCODE_DPAD_LEFT) { toGroups(); return true; } return false; }
             LiveGuide.Show s = show();
             long now = System.currentTimeMillis();
+            // Left from what is on now goes to the groups. Shows already over are still a key away: rewind steps back through them.
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT && focusAt <= now + 60_000L && (s == null || s.start <= now)) { toGroups(); return true; }
+            if (code == KeyEvent.KEYCODE_MEDIA_REWIND) code = KeyEvent.KEYCODE_DPAD_LEFT;
+            if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) code = KeyEvent.KEYCODE_DPAD_RIGHT;
             switch (code) {
                 case KeyEvent.KEYCODE_DPAD_UP: return moveRow(-1);
                 case KeyEvent.KEYCODE_DPAD_DOWN: return moveRow(1);
@@ -805,8 +869,9 @@ final class LiveControls {
             Iptv.Channel c = channel();
             if (c == null) return;
             if (c.key.equals(host.playing())) { LiveControls.this.show(HIDDEN); return; }
-            host.tune(c);
+            host.tune(c, browse);
             invalidate();
+            if (pane != null) pane.invalidate();
         }
 
         private boolean moveRow(int by) {
@@ -830,6 +895,7 @@ final class LiveControls {
             float x = e.getX();
             long t = x <= nameW() ? System.currentTimeMillis() : from + (long) ((x - nameW()) / (getWidth() - nameW()) * span());
             boolean same = r == row && (show() == null || show().on(t));
+            if (inGroups) { inGroups = false; pane.invalidate(); placePreview(); }
             row = r;
             focusAt = Math.max(t, System.currentTimeMillis() - 2 * 60 * 60_000L);
             if (same) choose();
@@ -876,7 +942,7 @@ final class LiveControls {
                 Iptv.Channel ch = rows.get(base + i);
                 int y = (int) (headH + i * rowH - shift);
                 lastY = y + rowH;
-                boolean focused = base + i == row, playing = ch.key.equals(host.playing());
+                boolean focused = base + i == row && !inGroups, playing = ch.key.equals(host.playing());
                 drawName(c, ch, y, names, playing, focused);
                 c.save();
                 c.clipRect(left, headH, w, h);
@@ -928,7 +994,8 @@ final class LiveControls {
                 c.drawRoundRect(box, ui.dp(8), ui.dp(8), fill);
             }
             android.graphics.Bitmap mark = logo(ch);
-            int textX = pad + logoW + ui.dp(12);
+            // A channel with no logo gives its name the logo's room.
+            int textX = ch.logo.isEmpty() ? pad : pad + logoW + ui.dp(12);
             if (mark != null) {
                 float scale = Math.min(logoW / (float) mark.getWidth(), (rowH - ui.dp(16)) / (float) mark.getHeight());
                 float bw = mark.getWidth() * scale, bh = mark.getHeight() * scale;
@@ -1006,6 +1073,202 @@ final class LiveControls {
                 }
             });
             return null;
+        }
+    }
+
+    private void toGroups() {
+        if (pane == null || pane.lines.isEmpty()) return;
+        inGroups = true;
+        pane.invalidate();
+        grid.invalidate();
+        placePreview();
+    }
+
+    /** A group in the list on the left: what it's called, how many channels, and the channels themselves. */
+    private static final class Line {
+        String id, name;
+        List<Iptv.Channel> channels;
+        boolean locked;
+    }
+
+    /**
+     * The groups, down the left of the guide: favorites and the channels watched lately first,
+     * then the provider's groups in its own order, each with how many channels it has. Moving
+     * through the list shows each group's channels in the grid beside it straight away; right or
+     * OK goes into them. Nothing changes on the picture until a channel is picked.
+     */
+    final class Pane extends View {
+        final List<Line> lines = new ArrayList<>();
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), name = new Paint(Paint.ANTI_ALIAS_FLAG), count = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF box = new android.graphics.RectF();
+        private final java.util.Set<String> opened = new java.util.HashSet<>();
+        private final int rowH = ui.dp(46);
+        private int at, first;
+        private float shownFirst;
+        private android.animation.ValueAnimator glider;
+
+        Pane(Context c) {
+            super(c);
+            TextView probe = new TextView(a);
+            ui.text(probe, 16);
+            name.setTextSize(probe.getTextSize());
+            name.setTypeface(Ui.MEDIUM);
+            ui.text(probe, 14);
+            count.setTextSize(probe.getTextSize());
+            count.setTypeface(Ui.MEDIUM);
+            count.setTextAlign(Paint.Align.RIGHT);
+        }
+
+        /** Reads the groups afresh and puts the list on the one being watched. */
+        void start() {
+            lines.clear();
+            Iptv tv = Iptv.of(a);
+            add(LiveTv.FAVORITES, tv.favorites(), false);
+            add(LiveTv.RECENT, tv.recent(), false);
+            for (Iptv.Group g : tv.groups(false)) {
+                Line l = new Line();
+                l.id = l.name = g.name;
+                l.channels = g.channels;
+                l.locked = g.locked;
+                lines.add(l);
+            }
+            String on = host.group();
+            opened.add(LiveTv.groupName(a, on)); // already being watched: its PIN was given on the way in
+            at = 0;
+            for (int i = 0; i < lines.size(); i++) if (lines.get(i).id.equals(on) || lines.get(i).name.equals(LiveTv.groupName(a, on))) at = i;
+            first = Math.max(0, at - 3);
+            shownFirst = first;
+            invalidate();
+        }
+
+        private void add(String id, List<Iptv.Channel> channels, boolean locked) {
+            if (channels.isEmpty()) return;
+            Line l = new Line();
+            l.id = id;
+            l.name = LiveTv.groupName(a, id);
+            l.channels = channels;
+            l.locked = locked;
+            lines.add(l);
+        }
+
+        private boolean shut(Line l) { return l.locked && !opened.contains(l.name); }
+
+        private int visible() { return Math.max(1, getHeight() / rowH); }
+
+        /** Shows the group under the remote in the grid. A locked one shows nothing until its PIN is given. */
+        private void preview() {
+            Line l = lines.get(at);
+            grid.list(l.id, shut(l) ? new ArrayList<Iptv.Channel>() : l.channels);
+        }
+
+        boolean key(int code) {
+            if (lines.isEmpty()) return false;
+            switch (code) {
+                case KeyEvent.KEYCODE_DPAD_UP: return move(-1);
+                case KeyEvent.KEYCODE_DPAD_DOWN: return move(1);
+                case KeyEvent.KEYCODE_CHANNEL_UP: case KeyEvent.KEYCODE_PAGE_UP: return move(-visible());
+                case KeyEvent.KEYCODE_CHANNEL_DOWN: case KeyEvent.KEYCODE_PAGE_DOWN: return move(visible());
+                case KeyEvent.KEYCODE_DPAD_LEFT: return true; // nothing further left
+                case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_NUMPAD_ENTER: case KeyEvent.KEYCODE_BUTTON_A:
+                    enter();
+                    return true;
+                default: return false;
+            }
+        }
+
+        private boolean move(int by) {
+            int to = Math.max(0, Math.min(lines.size() - 1, at + by));
+            if (to == at) return true;
+            at = to;
+            int seen = visible();
+            if (at <= first && first > 0) first = Math.max(0, at - 1);
+            if (at >= first + seen - 1) first = Math.min(Math.max(0, lines.size() - seen), at - seen + 2);
+            first = Math.max(0, first);
+            preview();
+            final float from = shownFirst, target = first;
+            if (glider != null) glider.cancel();
+            if (from == target) { invalidate(); return true; }
+            glider = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            glider.setDuration(150);
+            glider.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+            glider.addUpdateListener(v -> { shownFirst = from + (target - from) * (float) v.getAnimatedValue(); invalidate(); });
+            glider.start();
+            return true;
+        }
+
+        /** Into the group's channels. A locked group asks for the PIN first. */
+        private void enter() {
+            final Line l = lines.get(at);
+            if (shut(l)) {
+                final android.widget.EditText pin = new android.widget.EditText(a);
+                pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+                pin.setHint(R.string.live_pin_hint);
+                FrameLayout frame = new FrameLayout(a);
+                frame.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0);
+                frame.addView(pin);
+                new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_pin_enter).setView(frame)
+                        .setPositiveButton(android.R.string.ok, (d, w) -> {
+                            if (!pin.getText().toString().trim().equals(Iptv.of(a).pin())) { android.widget.Toast.makeText(a, R.string.live_pin_wrong, android.widget.Toast.LENGTH_SHORT).show(); return; }
+                            opened.add(l.name);
+                            preview();
+                            enter();
+                        })
+                        .setNegativeButton(R.string.cancel, null).show();
+                return;
+            }
+            if (l.channels.isEmpty()) return;
+            if (!l.id.equals(browse)) preview();
+            inGroups = false;
+            invalidate();
+            grid.invalidate();
+            placePreview();
+            focusInfo();
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            if (e.getAction() != MotionEvent.ACTION_UP) return true;
+            int r = (int) Math.floor(shownFirst) + (int) (e.getY() / rowH);
+            if (r < 0 || r >= lines.size()) return true;
+            at = r;
+            preview();
+            enter();
+            focusInfo();
+            return true;
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
+            if (w == 0) return;
+            fill.setColor(0xFF101217); // its own surface, a shade off the guide's, so the list reads as a column
+            c.drawRect(0, 0, w, h, fill);
+            int base = (int) Math.floor(shownFirst);
+            float shift = (shownFirst - base) * rowH;
+            String playingIn = LiveTv.groupName(a, host.group());
+            for (int i = 0; i <= visible() && base + i < lines.size(); i++) {
+                if (base + i < 0) continue;
+                Line l = lines.get(base + i);
+                float y = i * rowH - shift;
+                boolean under = base + i == at, lit = under && inGroups, here = l.name.equals(playingIn);
+                box.set(ui.dp(8), y + ui.dp(3), w - ui.dp(8), y + rowH - ui.dp(3));
+                if (lit) { fill.setColor(Ui.ACCENT); c.drawRoundRect(box, ui.dp(9), ui.dp(9), fill); }
+                else if (under) { fill.setColor(0x26FFFFFF); c.drawRoundRect(box, ui.dp(9), ui.dp(9), fill); }
+                int ink = lit ? Ui.ON_ACCENT : here ? Ui.ACCENT : Color.WHITE;
+                name.setColor(ink);
+                count.setColor(lit ? Ui.ON_ACCENT : Ui.TEXT_DIM);
+                String n = shut(l) ? "\uD83D\uDD12" : String.valueOf(l.channels.size());
+                float mid = y + rowH / 2f, countW = count.measureText(n);
+                c.drawText(n, w - ui.dp(22), mid + count.getTextSize() * 0.35f, count);
+                String shown = l.name;
+                float room = w - ui.dp(22) - ui.dp(22) - countW - ui.dp(12);
+                if (name.measureText(shown) > room) {
+                    int fits = name.breakText(shown, true, Math.max(0, room - name.measureText("…")), null);
+                    shown = fits <= 0 ? "" : shown.substring(0, fits).trim() + "…";
+                }
+                c.drawText(shown, ui.dp(22), mid + name.getTextSize() * 0.35f, name);
+            }
         }
     }
 

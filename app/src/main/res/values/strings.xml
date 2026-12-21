@@ -554,6 +554,13 @@
     <string name="live_field_guide">TV guide link (optional, XMLTV)</string>
     <string name="live_need_link">That doesn\'t look like a link. It starts with http:// or https://.</string>
     <string name="live_need_login">An Xtream login needs the username and the password.</string>
+    <string name="live_group_locked">Locked. Press OK and type the PIN to see its channels.</string>
+    <string name="live_open_guide">TV guide</string>
+    <string name="live_guide_nothing">No channel to open the guide on yet</string>
+    <string name="set_live_layout">Live TV layout</string>
+    <string name="set_live_layout_hint">Guide: every group down the left, the channel playing in the corner, and channels against time. Cards: a card for each group.</string>
+    <string name="live_layout_guide">Guide</string>
+    <string name="live_layout_cards">Cards</string>
     <string name="live_search">Search channels</string>
     <string name="live_search_hint">Channel name</string>
     <string name="live_search_none">No channel by that name.</string>

@@ -3,6 +3,28 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.52.0 (2026-12-21)
+
+### Changed
+- **Live TV is one guide.** The groups are a list down the left of the
+  guide, each with how many channels it has, favorites and the channels
+  watched lately first. The channel playing is at the top with what's on,
+  and the group's channels are listed against time below it. Moving through
+  the groups shows each one's channels straight away, and nothing changes on
+  the picture until a channel is picked. Left from a channel goes to the
+  groups; right or OK goes into a group. A locked group asks for its PIN.
+  Held upright on a phone, the groups come over the grid when asked for.
+- The Live TV tab has a **TV guide** button that opens it on the channel
+  watched last. Groups are hidden, locked and kept from the Groups button
+  beside it.
+- In the guide, rewind and fast forward step through earlier and later
+  shows. Channel names have more room, and a channel with no logo uses the
+  logo's room for its name.
+
+### Added
+- Settings › Sources › **Live TV layout**: Guide (the default) or Cards, the
+  layout from before, with a card for each group.
+
 ## 0.51.0 (2026-12-21)
 
 ### Added
