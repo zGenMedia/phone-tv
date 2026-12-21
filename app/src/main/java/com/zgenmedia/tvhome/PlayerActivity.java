@@ -1440,6 +1440,13 @@ public final class PlayerActivity extends Activity {
                         .setOverrideForType(new TrackSelectionOverride(group, index)).build()));
             }
         }
+        // With the viewer's own AI key in Settings, subtitles from an add-on can be put into their language.
+        final Prefs prefs = new Prefs(this);
+        final List<Addons.Subtitle> known = knownSubtitles;
+        if (trackType == C.TRACK_TYPE_TEXT && !prefs.aiKey().isEmpty() && known != null && !known.isEmpty() && !translating) {
+            labels.add(getString(R.string.sub_translate, language(prefs.subtitleLanguage())));
+            picks.add(() -> translateSubtitles(prefs, known));
+        }
         if (labels.isEmpty() || (trackType == C.TRACK_TYPE_TEXT && labels.size() == 1)) {
             status.setText(trackType == C.TRACK_TYPE_TEXT ? R.string.player_no_subtitles : R.string.player_no_audio);
             main.postDelayed(() -> status.setText(""), 2500);
@@ -1449,6 +1456,63 @@ public final class PlayerActivity extends Activity {
                 .setTitle(trackType == C.TRACK_TYPE_TEXT ? R.string.player_subtitles : R.string.player_audio)
                 .setSingleChoiceItems(labels.toArray(new String[0]), Math.max(0, chosen), (d, which) -> { picks.get(which).run(); d.dismiss(); })
                 .show();
+    }
+
+    private volatile boolean translating;
+
+    /**
+     * Translates one of the add-on subtitles into the viewer's language and switches to it. The
+     * film keeps playing meanwhile; when the translation is ready the player is started again at
+     * the same spot with the new subtitle in its list.
+     */
+    private void translateSubtitles(final Prefs prefs, final List<Addons.Subtitle> known) {
+        final String to = prefs.subtitleLanguage();
+        // English is what services translate from best; failing that, whatever comes first that isn't already the language wanted.
+        Addons.Subtitle from = null;
+        for (Addons.Subtitle s : known) if (s.lang != null && s.lang.toLowerCase(Locale.ROOT).startsWith("en") && !"AI".equals(s.addon)) { from = s; break; }
+        if (from == null) for (Addons.Subtitle s : known) if (!"AI".equals(s.addon) && (s.lang == null || !s.lang.toLowerCase(Locale.ROOT).startsWith(to))) { from = s; break; }
+        if (from == null) { status.setText(R.string.sub_translate_none); main.postDelayed(() -> status.setText(""), 3000); return; }
+        final Addons.Subtitle source = from;
+        translating = true;
+        status.setText(getString(R.string.sub_translate_progress, 0));
+        new Thread(() -> {
+            String problem = null;
+            byte[] made = null;
+            try {
+                byte[] raw = Streaming.Subtitles.fetch(source.url);
+                List<SubTranslate.Cue> cues = SubTranslate.parse(new String(raw, java.nio.charset.StandardCharsets.UTF_8));
+                if (cues.isEmpty()) problem = getString(R.string.sub_translate_unreadable);
+                else {
+                    SubTranslate.translate(cues, java.util.Locale.forLanguageTag(to).getDisplayLanguage(java.util.Locale.ENGLISH), prefs.aiBase(), prefs.aiKey(), prefs.aiModel(),
+                            (done, of) -> main.post(() -> { if (!isFinishing()) status.setText(getString(R.string.sub_translate_progress, done * 100 / Math.max(1, of))); }));
+                    made = SubTranslate.toVtt(cues).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                problem = e.getMessage() == null ? CatalogRepository.describe(e) : e.getMessage();
+            }
+            final String p = problem;
+            final byte[] vtt = made;
+            main.post(() -> {
+                translating = false;
+                if (isFinishing() || player == null) return;
+                if (p != null) { status.setText(getString(R.string.sub_translate_failed, p)); main.postDelayed(() -> status.setText(""), 6000); return; }
+                Addons.Subtitle done = new Addons.Subtitle();
+                done.id = "ai-" + to + "-" + Integer.toHexString(source.url.hashCode());
+                done.url = "https://translated.phonetv.invalid/" + done.id + ".vtt";
+                done.lang = to;
+                done.addon = "AI";
+                Streaming.Subtitles.keep(done.url, vtt);
+                List<Addons.Subtitle> list = new ArrayList<>();
+                list.add(done); // first, so it is inside the forty the player takes
+                for (Addons.Subtitle s : known) if (!done.id.equals(s.id)) list.add(s);
+                knownSubtitles = list;
+                status.setText("");
+                startOverForSubtitles();
+                // The new one is the first in the viewer's language, which is what the player picks by itself.
+                if (player != null) player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).clearOverridesOfType(C.TRACK_TYPE_TEXT).setPreferredTextLanguage(to).build());
+            });
+        }, "phonetv-sub-translate").start();
     }
 
     private String trackName(Format f, int trackType) {
