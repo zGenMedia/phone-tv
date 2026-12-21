@@ -421,6 +421,7 @@ final class SettingsScreen implements Overlay {
         LinearLayout color = group(R.string.set_group_color);
         themeRow(color);
         accentRow(color);
+        toggle(color, "intro", R.string.set_intro, R.string.set_intro_hint, prefs.introScreen(), () -> { prefs.setIntroScreen(!prefs.introScreen()); apply(PANE); });
         toggle(color, "black", R.string.set_black, R.string.set_black_hint, prefs.pureBlack(),
                 () -> { prefs.setPureBlack(!prefs.pureBlack()); apply(EVERYTHING); });
 
