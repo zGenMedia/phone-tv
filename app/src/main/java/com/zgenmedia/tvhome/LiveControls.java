@@ -101,6 +101,8 @@ final class LiveControls {
     private LinearLayout transport;
     private ImageView pauseButton;
     private boolean showingHistory;
+    /** The last thing used was a finger, not a remote. */
+    private boolean byTouch;
 
     private FrameLayout guide;
     private Grid grid;
@@ -226,7 +228,7 @@ final class LiveControls {
         round(Glyph.FORWARD, 54, R.string.live_on_a_little, () -> wind(15_000L));
         round(Glyph.NEXT, 54, R.string.live_next_channel, () -> stepChannel(1));
         transport.setVisibility(View.GONE);
-        banner.addView(transport, new LinearLayout.LayoutParams(-1, -2));
+        banner.addView(transport, banner.indexOfChild(tileStrip), new LinearLayout.LayoutParams(-1, -2));
 
         root.addView(banner, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
     }
@@ -574,13 +576,13 @@ final class LiveControls {
             timeline.setVisibility(row || buttons ? View.VISIBLE : View.GONE);
             timeline.setFocusable(row); // with the buttons up it is only a line
             tileStrip.setVisibility(row ? View.VISIBLE : View.GONE);
-            transport.setVisibility(buttons ? View.VISIBLE : View.GONE);
+            transport.setVisibility(buttons || (row && byTouch) ? View.VISIBLE : View.GONE);
             if (row && (was != ROW || tiles.getChildCount() == 0)) fillTiles();
             banner.animate().cancel();
             if (banner.getVisibility() != View.VISIBLE) { banner.setAlpha(0f); banner.setVisibility(View.VISIBLE); }
             banner.animate().alpha(1f).setDuration(Motion.FAST).start();
             fill();
-            if (row && was != ROW && guideTile != null) guideTile.requestFocus();
+            if (row && was != ROW && guideTile != null && !byTouch) guideTile.requestFocus();
             if (buttons && was != TRANSPORT) pauseButton.requestFocus();
             if (!row && !buttons) root.requestFocus();
             stillThere();
@@ -618,7 +620,14 @@ final class LiveControls {
     }
 
     /** A tap on the picture: the row for a finger (it has every control), or away if it's up. */
-    void tapped() { show(state == HIDDEN ? ROW : HIDDEN); }
+    /**
+     * A finger has no Up and Down to choose with, so a tap brings the lot at once: the playback
+     * buttons and the menu under them. A second tap on the picture puts them away.
+     */
+    void tapped() {
+        byTouch = true;
+        show(state == HIDDEN ? ROW : HIDDEN);
+    }
 
     /**
      * @return {@link #USED} if the key was handled here, {@link #FOR_VIEWS} if it should go to
@@ -626,6 +635,7 @@ final class LiveControls {
      */
     int onKey(KeyEvent e) {
         int code = e.getKeyCode();
+        byTouch = false;
         // A game controller's A is OK too, everywhere here.
         boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
                 || code == KeyEvent.KEYCODE_BUTTON_A;
@@ -728,6 +738,8 @@ final class LiveControls {
         LinearLayout column = new LinearLayout(a);
         column.setOrientation(LinearLayout.VERTICAL);
         top = new FrameLayout(a);
+        // A tap on the picture in the corner is back to the whole screen, as Back is on a remote.
+        top.setOnClickListener(v -> show(HIDDEN));
         column.addView(top, new LinearLayout.LayoutParams(-1, 0, 42));
         grid = new Grid(a);
         column.addView(grid, new LinearLayout.LayoutParams(-1, 0, 58));
@@ -1054,9 +1066,60 @@ final class LiveControls {
             return true;
         }
 
+        /** A finger on the guide: where it went down, where the guide was then, and whether it has moved enough to be a drag. */
+        private float downX, downY, firstThen;
+        private double fromThen;
+        private boolean dragging;
+        private android.view.VelocityTracker speed;
+
+        private float lastRow() { return Math.max(0, rows.size() - visible()); }
+
+        /**
+         * Drag up and down through the channels and sideways through the hours, with a flick
+         * carrying on a little after the finger lifts. A plain tap picks a programme, and a
+         * second tap on the same one plays its channel.
+         */
         @Override
         public boolean onTouchEvent(MotionEvent e) {
-            if (e.getAction() != MotionEvent.ACTION_UP) return true;
+            int what = e.getActionMasked();
+            if (what == MotionEvent.ACTION_DOWN) {
+                if (glider != null) glider.cancel();
+                downX = e.getX(); downY = e.getY();
+                firstThen = shownFirst; fromThen = shownFrom;
+                dragging = false;
+                if (speed != null) speed.recycle();
+                speed = android.view.VelocityTracker.obtain();
+                speed.addMovement(e);
+                return true;
+            }
+            if (speed != null) speed.addMovement(e);
+            if (what == MotionEvent.ACTION_MOVE) {
+                float dx = e.getX() - downX, dy = e.getY() - downY;
+                int slop = android.view.ViewConfiguration.get(a).getScaledTouchSlop();
+                if (!dragging && Math.abs(dx) < slop && Math.abs(dy) < slop) return true;
+                if (!dragging) { dragging = true; getParent().requestDisallowInterceptTouchEvent(true); }
+                shownFirst = Math.max(0, Math.min(lastRow(), firstThen - dy / rowH));
+                if (downX > nameW()) shownFrom = hours(fromThen - dx / perMs());
+                invalidate();
+                return true;
+            }
+            if (what == MotionEvent.ACTION_CANCEL) { dragging = false; return true; }
+            if (what != MotionEvent.ACTION_UP) return true;
+            if (dragging) {
+                dragging = false;
+                speed.computeCurrentVelocity(1000);
+                // A flick goes on for about a third of a second's worth of its speed.
+                float on = -speed.getYVelocity() * 0.3f / rowH;
+                first = Math.round(Math.max(0, Math.min(lastRow(), shownFirst + on)));
+                double to = downX > nameW() ? hours(shownFrom + speed.getXVelocity() * -0.3f / perMs()) : shownFrom;
+                from = Math.round(to / HALF_HOUR) * HALF_HOUR;
+                // The row under the remote comes along, so a remote picked up next starts from what is on screen.
+                if (row < first || row >= first + visible()) row = Math.min(rows.size() - 1, first);
+                if (focusAt < from || focusAt >= from + span()) focusAt = Math.max(from, System.currentTimeMillis() - 2 * 60 * 60_000L);
+                glide(Math.abs(on) > 2 ? 420 : 170);
+                focusInfo();
+                return true;
+            }
             int r = first + (int) ((e.getY() - headH) / rowH);
             if (e.getY() < headH || r < 0 || r >= rows.size()) return true;
             float x = e.getX();
@@ -1135,14 +1198,24 @@ final class LiveControls {
             }
         }
 
-        /** Moves what is drawn toward where the remote has put it, quickly and without a jump. */
-        private void glide() {
+        private float perMs() { return (getWidth() - nameW() - ui.dp(16)) / (float) span(); }
+
+        /** Keeps the start of the hours inside what the guide covers: two hours back, thirteen on. */
+        private double hours(double t) {
+            long now = System.currentTimeMillis(), floor = now - now % HALF_HOUR - 2 * 60 * 60_000L;
+            return Math.max(floor, Math.min(now + 13 * 60 * 60_000L - span(), t));
+        }
+
+        private void glide() { glide(170); }
+
+        /** Moves what is drawn toward where the remote or the finger has put it, quickly and without a jump. */
+        private void glide(int ms) {
             final float r0 = shownFirst, r1 = first;
             final double f0 = shownFrom, f1 = from;
             if (glider != null) glider.cancel();
             if (r0 == r1 && f0 == f1) { invalidate(); return; }
             glider = android.animation.ValueAnimator.ofFloat(0f, 1f);
-            glider.setDuration(170);
+            glider.setDuration(ms);
             glider.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
             glider.addUpdateListener(v -> {
                 float p = (float) v.getAnimatedValue();
@@ -1397,9 +1470,33 @@ final class LiveControls {
             focusInfo();
         }
 
+        private float downY, firstThen;
+        private boolean dragging;
+
+        /** Drag through the groups; a tap opens one. */
         @Override
         public boolean onTouchEvent(MotionEvent e) {
-            if (e.getAction() != MotionEvent.ACTION_UP) return true;
+            int what = e.getActionMasked();
+            if (what == MotionEvent.ACTION_DOWN) {
+                if (glider != null) glider.cancel();
+                downY = e.getY(); firstThen = shownFirst; dragging = false;
+                return true;
+            }
+            if (what == MotionEvent.ACTION_MOVE) {
+                float dy = e.getY() - downY;
+                if (!dragging && Math.abs(dy) < android.view.ViewConfiguration.get(a).getScaledTouchSlop()) return true;
+                dragging = true;
+                shownFirst = Math.max(0, Math.min(Math.max(0, lines.size() - visible()), firstThen - dy / rowH));
+                invalidate();
+                return true;
+            }
+            if (what != MotionEvent.ACTION_UP) { dragging = false; return true; }
+            if (dragging) {
+                dragging = false;
+                shownFirst = first = Math.round(shownFirst);
+                invalidate();
+                return true;
+            }
             int r = (int) Math.floor(shownFirst) + (int) ((e.getY() - insetY) / rowH);
             if (r < 0 || r >= lines.size()) return true;
             at = r;
