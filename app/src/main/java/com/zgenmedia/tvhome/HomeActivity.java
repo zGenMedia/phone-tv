@@ -330,6 +330,11 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         applySystemBars();
+        if (keeperAsked) {
+            keeperAsked = false;
+            if (homeKeeperEnabled()) { toast(getString(R.string.keeper_now_on)); if (overlay instanceof SettingsScreen) overlay.rebuild(); }
+            else keeperDidNotTurnOn();
+        }
         if (homeOnReturn) { homeOnReturn = false; goHome(); focusFirstRow(); }
         if (!plex.isLinked() && prefs.plexPendingPin() != 0 && !plexLinking) pollPlexPin(prefs.plexPendingPin(), null);
         boolean appsChanged = apps.reload();
@@ -862,7 +867,44 @@ public class HomeActivity extends Activity {
 
     boolean homeKeeperEnabled() {
         String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        return enabled != null && enabled.contains(getPackageName() + "/" + HomeKeeperService.class.getName());
+        if (enabled == null) return false;
+        // Android writes the service's name in full; some TV builds write it short ("package/.Service").
+        return enabled.contains(getPackageName() + "/" + HomeKeeperService.class.getName())
+                || enabled.contains(getPackageName() + "/." + HomeKeeperService.class.getSimpleName());
+    }
+
+    /**
+     * Android 13 and later hold back some settings, Accessibility among them, from an app that
+     * was installed from a file instead of a store. The system's own screen then asks "Use Phone
+     * TV home?" and, on a TV, does nothing when OK is pressed. True when this install is held back.
+     */
+    boolean restrictedSettings() {
+        if (Build.VERSION.SDK_INT < 33) return false;
+        try {
+            android.app.AppOpsManager ops = (android.app.AppOpsManager) getSystemService(APP_OPS_SERVICE);
+            int mode = ops.unsafeCheckOpNoThrow("android:access_restricted_settings", android.os.Process.myUid(), getPackageName());
+            return mode == android.app.AppOpsManager.MODE_ERRORED || mode == android.app.AppOpsManager.MODE_IGNORED;
+        } catch (RuntimeException unknownHere) {
+            return false;
+        }
+    }
+
+    /** Set when the Accessibility screen was opened from here, so coming back without the service on can be explained. */
+    private boolean keeperAsked;
+
+    /** Back from the system's screen with the service still off: say why, and the ways round it. */
+    private void keeperDidNotTurnOn() {
+        String pkg = getPackageName();
+        String allow = "adb shell appops set " + pkg + " ACCESS_RESTRICTED_SETTINGS allow";
+        String direct = "adb shell settings put secure enabled_accessibility_services " + pkg + "/" + HomeKeeperService.class.getName()
+                + "\nadb shell settings put secure accessibility_enabled 1";
+        final Intent info = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+        AlertDialog.Builder b = new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.keeper_blocked_title)
+                .setView(dialogForm(dialogText(getString(restrictedSettings() ? R.string.keeper_blocked_body : R.string.keeper_blocked_maybe)), dialogText(allow), dialogText(getString(R.string.keeper_blocked_or)), dialogText(direct)))
+                .setNegativeButton(R.string.close, null);
+        if (info.resolveActivity(getPackageManager()) != null) b.setPositiveButton(R.string.keeper_app_info, (d, w) -> startSafely(info));
+        b.setNeutralButton(R.string.keeper_open_settings, (d, w) -> openAccessibility());
+        b.show();
     }
 
     /**
@@ -5358,6 +5400,7 @@ public class HomeActivity extends Activity {
      * so the TV settings app is asked for it by name, then its main screen, then any settings at all.
      */
     void openAccessibility() {
+        keeperAsked = true;
         Intent[] ways = {
                 new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
                 new Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.accessibility.AccessibilityActivity"),
