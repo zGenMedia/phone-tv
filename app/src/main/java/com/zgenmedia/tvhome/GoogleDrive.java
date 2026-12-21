@@ -49,8 +49,17 @@ final class GoogleDrive {
 
     GoogleDrive(Prefs prefs) { sp = prefs.store(); }
 
-    String clientId() { return sp.getString(K_ID, ""); }
-    String clientSecret() { return sp.getString(K_SECRET, ""); }
+    /**
+     * Phone TV's own Google client, for signing in with nothing to set up. Empty until zGenMedia
+     * registers one; a client the viewer typed in is used ahead of it either way.
+     */
+    static final String OWN_ID = "", OWN_SECRET = "";
+
+    /** True when signing in needs nothing typed first. */
+    static boolean ready() { return !OWN_ID.isEmpty() && !OWN_SECRET.isEmpty(); }
+
+    String clientId() { String mine = sp.getString(K_ID, ""); return mine.isEmpty() ? OWN_ID : mine; }
+    String clientSecret() { String mine = sp.getString(K_SECRET, ""); return mine.isEmpty() || sp.getString(K_ID, "").isEmpty() ? OWN_SECRET : mine; }
     boolean hasClient() { return !clientId().isEmpty() && !clientSecret().isEmpty(); }
     boolean signedIn() { return !sp.getString(K_REFRESH, "").isEmpty(); }
     long savedAt() { return sp.getLong(K_SAVED, 0); }
@@ -68,7 +77,7 @@ final class GoogleDrive {
 
     /** This device's own Google details, to put back after a loaded setup has replaced the settings. */
     String[] keep() {
-        return new String[]{clientId(), clientSecret(), sp.getString(K_REFRESH, ""), sp.getString(K_ACCESS, ""), String.valueOf(sp.getLong(K_UNTIL, 0)), String.valueOf(savedAt())};
+        return new String[]{sp.getString(K_ID, ""), sp.getString(K_SECRET, ""), sp.getString(K_REFRESH, ""), sp.getString(K_ACCESS, ""), String.valueOf(sp.getLong(K_UNTIL, 0)), String.valueOf(savedAt())};
     }
 
     void putBack(String[] kept) {
