@@ -559,7 +559,9 @@ public class DesktopApp extends Application {
         column.setPadding(new Insets(22, 28, 30, 28));
         Label status = text("Asking your add-ons…", "dim");
         VBox list = new VBox(8);
-        column.getChildren().addAll(text(m.title + (episodeId == null ? "" : "  ·  S" + season + " E" + episode), "h2"), status, list);
+        Button where = pill(castTo == null ? "Playing on: this computer" : "Playing on: " + castTo.name, null);
+        where.setOnAction(e -> pickTv(where));
+        column.getChildren().addAll(text(m.title + (episodeId == null ? "" : "  ·  S" + season + " E" + episode), "h2"), where, status, list);
         Node page = scroller(column);
         push(page);
         final String type = episodeId == null && !m.isShow() ? "movie" : "series";
@@ -587,6 +589,73 @@ public class DesktopApp extends Application {
         });
     }
 
+    /** The Chromecast sources are sent to, or null to play them here. */
+    private Cast.Device castTo;
+    private Cast.Session casting;
+
+    private void pickTv(Button where) {
+        where.setText("Looking for Chromecasts…");
+        io.execute(() -> {
+            final List<Cast.Device> found = Cast.find(4000);
+            Platform.runLater(() -> {
+                where.setText(castTo == null ? "Playing on: this computer" : "Playing on: " + castTo.name);
+                List<Object> buttons = new ArrayList<>();
+                buttons.add("This computer");
+                buttons.add((Runnable) () -> { castTo = null; where.setText("Playing on: this computer"); });
+                for (Cast.Device d : found) { buttons.add(d.name); buttons.add((Runnable) () -> { castTo = d; where.setText("Playing on: " + d.name); }); }
+                notice("Where should it play?", found.isEmpty() ? "No Chromecast found. The TV has to be on and on the same network as this computer."
+                        : "Pick a TV and the next source you choose plays there. Sources from a download service or a direct link can be sent.", buttons.toArray());
+            });
+        });
+    }
+
+    private void sendToTv(MediaItem m, String url) {
+        final Cast.Device dev = castTo;
+        VBox column = new VBox(12);
+        column.setPadding(new Insets(22, 28, 30, 28));
+        Label status = text("Sending to " + dev.name + "…", "dim");
+        Button pause = pill("Pause", null);
+        pause.setDisable(true);
+        column.getChildren().addAll(text(m.title, "h2"), status, new HBox(10, pause,
+                pill("Stop on the TV", () -> { Cast.Session s = casting; casting = null; if (s != null) io.execute(s::stop); back(); }), pill("Back", this::back)));
+        push(scroller(column));
+        Thread t = new Thread(() -> {
+            Cast.Session s = null;
+            String problem = null;
+            try {
+                String address = Cast.forTv(url);
+                if (address == null) problem = "This source plays from inside Phone TV, so a TV can't fetch it.";
+                else {
+                    Cast.Session old = casting;
+                    if (old != null) old.close();
+                    s = new Cast.Session(dev);
+                    s.play(address, Cast.mime(address), m.title, m.poster(342), 0);
+                }
+            } catch (Exception e) {
+                problem = e.getMessage() == null ? CatalogRepository.describe(e) : e.getMessage();
+                if (s != null) s.close();
+                s = null;
+            }
+            final Cast.Session live = s;
+            final String p = problem;
+            Platform.runLater(() -> {
+                if (p != null) { status.setText("Couldn't send it: " + p); return; }
+                casting = live;
+                status.setText("Playing on " + dev.name + ". You can go back and it keeps playing.");
+                pause.setDisable(false);
+                pause.setOnAction(e -> io.execute(() -> { try { if ("PAUSED".equals(live.state)) live.resume(); else live.pause(); } catch (Exception ignored) { } }));
+            });
+            while (live != null && live.tick()) {
+                final String state = live.state;
+                Platform.runLater(() -> pause.setText("PAUSED".equals(state) ? "Resume" : "Pause"));
+                if ("IDLE".equals(state) && "FINISHED".equals(live.idleReason)) { live.stop(); break; }
+            }
+            if (live != null) Platform.runLater(() -> { if (casting == live) casting = null; status.setText("Finished on " + dev.name + "."); pause.setDisable(true); });
+        }, "phonetv-cast");
+        t.setDaemon(true);
+        t.start();
+    }
+
     private void play(MediaItem m, String episodeId, int season, int episode, Addons.Stream s) {
         if (s.externalUrl != null && !s.playable() && s.infoHash == null) { getHostServices().showDocument(s.externalUrl); return; }
         if (s.ytId != null && !s.playable()) { getHostServices().showDocument("https://www.youtube.com/watch?v=" + s.ytId); return; }
@@ -602,6 +671,7 @@ public class DesktopApp extends Application {
             final String address = url, trouble = problem;
             Platform.runLater(() -> {
                 if (address == null) { notice("Can't play this source", trouble); return; }
+                if (castTo != null) { sendToTv(m, address); return; }
                 openPlayer(m, episodeId, season, episode, address, s);
             });
         });
