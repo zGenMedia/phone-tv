@@ -73,7 +73,7 @@ public final class PlayerActivity extends Activity {
             X_RESUME = "resume", X_ADDON = "addon", X_NEXT_EPISODE = "nextEpisode", X_NEXT_LABEL = "nextLabel",
             X_PLEX = "plex", X_EPISODES = "episodes";
     /** A channel from the viewer's own playlist (its key in {@link Iptv}), and the group it was chosen from, for changing channel. */
-    static final String X_LIVE = "live", X_LIVE_GROUP = "liveGroup";
+    static final String X_LIVE = "live", X_LIVE_GROUP = "liveGroup", X_LIVE_GUIDE = "liveGuide";
     /** With RESULT_NEXT from a Plex title: the next episode's key on the server, when the server has it. */
     static final String X_PLEX_NEXT = "plexNext";
     static final int RESULT_NEXT = 2, RESULT_OTHER_SOURCE = 3, RESULT_OPEN_TITLE = 4;
@@ -1816,7 +1816,9 @@ public final class PlayerActivity extends Activity {
         live = new LiveControls(this, ui, root, new LiveControls.Host() {
             @Override public String playing() { return liveKey; }
             @Override public List<Iptv.Channel> lineUp() { return PlayerActivity.this.lineUp(); }
+            @Override public String group() { return liveGroup; }
             @Override public void tune(Iptv.Channel c) { PlayerActivity.this.tune(c); }
+            @Override public void tune(Iptv.Channel c, String group) { liveGroup = group == null ? "" : group; PlayerActivity.this.tune(c); }
             @Override public void togglePlay() { PlayerActivity.this.togglePlay(); }
             @Override public boolean paused() { return player != null && !player.getPlayWhenReady(); }
             @Override public List<String> facts() { return liveFacts(); }
@@ -1824,6 +1826,8 @@ public final class PlayerActivity extends Activity {
             @Override public void videoIn(android.graphics.Rect frame) { placeVideo(frame); }
         });
         LiveGuide.of(this).refresh(() -> { if (live != null && !isFinishing()) live.guideChanged(); });
+        // Opened from the Live TV tab's guide: the guide is the first thing seen, with the channel playing in its corner.
+        if (getIntent().getBooleanExtra(X_LIVE_GUIDE, false)) root.post(() -> { if (live != null && !isFinishing()) live.show(LiveControls.GUIDE); });
     }
 
     /** HD, 30 FPS, Stereo: what the channel is sending, as the banner's tags. */

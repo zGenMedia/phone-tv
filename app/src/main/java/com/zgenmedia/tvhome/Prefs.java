@@ -462,6 +462,11 @@ final class Prefs {
     /** Trakt username whose public watch history is shown in the Library; empty when unused. */
     // Built-in player
     static final String PLAY_HERE = "here";
+    /** How the Live TV tab is laid out: one guide with every group down its side, or the older cards. */
+    static final int LIVE_GUIDE = 0, LIVE_CARDS = 1;
+    int liveLayout() { return sp.getInt("liveLayout", LIVE_GUIDE) == LIVE_CARDS ? LIVE_CARDS : LIVE_GUIDE; }
+    void setLiveLayout(int v) { sp.edit().putInt("liveLayout", v).apply(); }
+
     /** The folder picked for Videos on this device, as Android names it. Empty until one is picked. */
     String localFolder() { return sp.getString("localFolder", ""); }
     void setLocalFolder(String v) { sp.edit().putString("localFolder", v == null ? "" : v).apply(); }

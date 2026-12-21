@@ -868,6 +868,8 @@ final class SettingsScreen implements Overlay {
 
         // The viewer's own TV guide: it feeds the "what's on" rows and puts real schedules on Channels.
         LinearLayout tv = group(R.string.set_group_tv_guide);
+        choice(tv, "liveLayout", R.string.set_live_layout, R.string.set_live_layout_hint, names(R.string.live_layout_guide, R.string.live_layout_cards),
+                prefs.liveLayout(), i -> { prefs.setLiveLayout(i); apply(HOME_SCREEN); });
         action(tv, "guideAddress", a.getString(R.string.set_tv_guide_address), a.getString(R.string.set_tv_guide_address_hint),
                 a.guide.status(), () -> a.guide.editAddress(() -> apply(HOME_SCREEN)));
         if (a.guide.ready()) {
