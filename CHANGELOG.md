@@ -3,6 +3,35 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.55.0 (2026-12-21)
+
+### Added
+- **Playback buttons on a channel.** With the channel banner up, Up brings a
+  row of round buttons under the programme line: the channel before, back 15
+  seconds, pause or play, on 15 seconds, the channel after. Back and on work
+  on channels that keep what they have sent; on the rest the buttons say so
+  and pause still works.
+- **A menu on a channel.** Down from the banner is now a row of signs with a
+  word under each: Search channels, TV guide, History, subtitles, sound,
+  picture, Add to Favorites, Options. The subtitles, sound and picture items
+  show what is on now (the language, Stereo or 5.1, the picture size) and open
+  the choice. The star adds the channel to Favorite channels or takes it out.
+  The channels of the group still follow the menu on the same row.
+
+### Changed
+- Pause, which was the first tile of the old row, is now the middle playback
+  button (Up from the banner). The play/pause key on a remote works as before.
+
+### Fixed
+- **TV guide cut off at the left on some TVs.** A TV that hides the edge of
+  its picture lost the first letters of the group names. On a TV the guide now
+  keeps a margin clear all the way round. Phones, tablets and windows are
+  unchanged.
+
+### Not there yet
+- Recording, multiview and other versions of a channel are not in Phone TV,
+  so the menu has no buttons for them.
+
 ## 0.54.0 (2026-12-21)
 
 ### Added

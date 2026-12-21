@@ -1824,10 +1824,43 @@ public final class PlayerActivity extends Activity {
             @Override public List<String> facts() { return liveFacts(); }
             @Override public void showOptions() { showBar(); }
             @Override public void videoIn(android.graphics.Rect frame) { placeVideo(frame); }
+            @Override public String label(int what) { return liveLabel(what); }
+            @Override public void pick(int what) {
+                pickTrack(what == LiveControls.CAPTIONS ? C.TRACK_TYPE_TEXT : what == LiveControls.SOUND ? C.TRACK_TYPE_AUDIO : C.TRACK_TYPE_VIDEO);
+            }
+            @Override public boolean canSeek() { return player != null && player.isCurrentMediaItemSeekable() && player.getDuration() > 30_000; }
+            @Override public void seekBy(long ms) {
+                if (player == null) return;
+                long to = player.getCurrentPosition() + ms, end = player.getDuration();
+                // On past what has been sent is the live edge itself.
+                if (ms > 0 && end > 0 && to >= end - 4_000) player.seekToDefaultPosition(); else player.seekTo(Math.max(0, to));
+            }
         });
         LiveGuide.of(this).refresh(() -> { if (live != null && !isFinishing()) live.guideChanged(); });
         // Opened from the Live TV tab's guide: the guide is the first thing seen, with the channel playing in its corner.
         if (getIntent().getBooleanExtra(X_LIVE_GUIDE, false)) root.post(() -> { if (live != null && !isFinishing()) live.show(LiveControls.GUIDE); });
+    }
+
+    /** The word under a menu sign: the subtitles on now, the sound, or the picture's size. */
+    private String liveLabel(int what) {
+        if (player == null) return "";
+        if (what == LiveControls.PICTURE) {
+            Format v = player.getVideoFormat();
+            return v != null && v.width > 0 && v.height > 0 ? v.width + " × " + v.height : getString(R.string.live_picture);
+        }
+        if (what == LiveControls.SOUND) {
+            Format au = player.getAudioFormat();
+            if (au == null || au.channelCount <= 0) return getString(R.string.live_sound);
+            return au.channelCount >= 6 ? (au.channelCount - 1) + ".1" : au.channelCount == 2 ? getString(R.string.live_stereo) : au.channelCount == 1 ? getString(R.string.live_mono) : au.channelCount + " ch";
+        }
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_TEXT || !g.isSelected()) continue;
+            for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i)) {
+                String lang = g.getTrackFormat(i).language;
+                return lang == null || lang.isEmpty() || "und".equals(lang) ? getString(R.string.live_subs_on) : new Locale(lang).getDisplayLanguage();
+            }
+        }
+        return getString(R.string.live_subs_off);
     }
 
     /** HD, 30 FPS, Stereo: what the channel is sending, as the banner's tags. */
