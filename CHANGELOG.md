@@ -3,6 +3,16 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.56.1 (2026-12-21)
+
+### Fixed
+- **Small films with no cast photos.** A film or TV movie that neither cast
+  source lists showed its actors as initials. Each of the first twelve names
+  without a photo is now looked up by name (Wikidata, then TVmaze), and the
+  answer is kept on the device.
+- **Small films with a blank top picture.** When no wide picture exists for a
+  title, its page now shows the poster there instead of nothing.
+
 ## 0.56.0 (2026-12-21)
 
 ### Added

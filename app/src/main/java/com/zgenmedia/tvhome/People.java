@@ -277,6 +277,70 @@ final class People {
         }
     }
 
+    /**
+     * A face for a name the title's own cast list came without. Small films and TV movies are
+     * often in neither cast source, so the catalog's few names would stay as initials; each is
+     * looked up by its exact name instead: Wikidata first (which also gives the id their page
+     * opens with), then TVmaze's people search. The answer, a miss included, is kept on disk.
+     *
+     * @return the person with whatever was found; photo is empty when nobody has a picture
+     */
+    Library.Person face(String name) {
+        Library.Person known = cachedFace(name);
+        if (known != null) return known;
+        Library.Person p = new Library.Person();
+        p.name = name.trim();
+        boolean answered = false;
+        try {
+            Library.Person w = find(name);
+            answered = true;
+            if (w != null) { p.id = w.id; p.photo = w.photo == null ? "" : w.photo; }
+        } catch (IOException | JSONException e) { /* the other source may still know */ }
+        if (p.photo.isEmpty()) {
+            try {
+                JSONArray hits = new JSONArray(tvmaze("/search/people?q=" + Uri.encode(name.trim())));
+                answered = true;
+                for (int i = 0; i < hits.length(); i++) {
+                    JSONObject person = hits.getJSONObject(i).optJSONObject("person");
+                    JSONObject image = person == null ? null : person.optJSONObject("image");
+                    if (image == null || !plain(person.optString("name")).equals(plain(name))) continue;
+                    p.photo = image.optString("medium", image.optString("original", "")).replaceFirst("^http:", "https:");
+                    break;
+                }
+            } catch (IOException | JSONException e) { /* stays without a face */ }
+        }
+        // Nobody could be asked at all (no network): don't write that down as "has no picture".
+        if (answered) {
+            try { write(faceCache(name), new JSONObject().put("id", p.id == null ? "" : p.id).put("photo", p.photo).toString()); }
+            catch (JSONException e) { /* not kept; asked again next time */ }
+        }
+        return p;
+    }
+
+    /** What {@link #face} found last time, or null if it hasn't been asked lately. */
+    Library.Person cachedFace(String name) {
+        try {
+            File f = faceCache(name);
+            String json = read(f);
+            if (json == null) return null;
+            JSONObject o = new JSONObject(json);
+            // A miss is asked again after a week; pictures do get added.
+            if (o.optString("photo").isEmpty() && System.currentTimeMillis() - f.lastModified() > FRESH_MS) return null;
+            Library.Person p = new Library.Person();
+            p.name = name.trim();
+            p.id = o.optString("id").isEmpty() ? null : o.optString("id");
+            p.photo = o.optString("photo");
+            return p;
+        } catch (IOException | JSONException e) {
+            return null;
+        }
+    }
+
+    private File faceCache(String name) {
+        String key = plain(name).replaceAll("[^a-z0-9]", "");
+        return new File(dir, "face-" + (key.isEmpty() ? Integer.toHexString(name.hashCode()) : key) + ".json");
+    }
+
     boolean castStale(String imdbId) { return System.currentTimeMillis() - castCache(imdbId).lastModified() > FRESH_MS; }
 
     /** Who is in a title, with photos and the parts they play, in one request. Updates the cache. */
