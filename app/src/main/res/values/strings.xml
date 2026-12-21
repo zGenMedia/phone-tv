@@ -422,6 +422,17 @@
     <string name="first_lights_body">The room can dim when something plays, come up a little on pause, and go back as it was at the end.</string>
     <string name="first_lights_hue">Finds the bridge; you press its button and pick the room.</string>
     <string name="first_lights_ha">Paste a token from your phone, then pick the room.</string>
+    <string name="cast_send">Send to a TV (Chromecast)</string>
+    <string name="cast_looking">Looking for Chromecasts on this network…</string>
+    <string name="cast_none">No Chromecast found. The TV has to be on and on the same Wi-Fi as this device.</string>
+    <string name="cast_pick">Which TV?</string>
+    <string name="cast_sending">Sending to %1$s…</string>
+    <string name="cast_playing">%1$s is playing on %2$s. You can close this and it keeps playing.</string>
+    <string name="cast_failed">Couldn\'t send it: %1$s</string>
+    <string name="cast_not_this">This source plays from inside Phone TV, so a TV can\'t fetch it. Sources from a download service or a direct link can be sent.</string>
+    <string name="cast_pause">Pause</string>
+    <string name="cast_resume">Resume</string>
+    <string name="cast_stop">Stop on the TV</string>
     <string name="drive_title">Google Drive</string>
     <string name="drive_hint">Save your setup to your own Google Drive and load it on any device signed in to the same Google account</string>
     <string name="drive_never">not saved yet</string>

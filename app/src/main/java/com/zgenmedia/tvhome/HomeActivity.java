@@ -6409,6 +6409,97 @@ public class HomeActivity extends Activity {
         if (!startSafely(Intent.createChooser(view, getString(R.string.player_open_elsewhere)))) toast(getString(R.string.player_no_other));
     }
 
+    /** A long press on a source: play it in another app, or send it to a TV. */
+    void sourceMenu(final String url, final String title, final String poster) {
+        String[] lines = {getString(R.string.player_open_elsewhere), getString(R.string.cast_send)};
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(title)
+                .setItems(lines, (d, which) -> { if (which == 0) playElsewhere(url, title); else castVideo(url, title, poster); })
+                .setNegativeButton(R.string.close, null).show();
+    }
+
+    private Cast.Session casting;
+
+    /** Finds Chromecasts on the network, sends the video to the one picked, and stays up as its remote. */
+    void castVideo(final String url, final String title, final String poster) {
+        final TextView status = dialogText(getString(R.string.cast_looking));
+        final LinearLayout found = new LinearLayout(this);
+        found.setOrientation(LinearLayout.VERTICAL);
+        final AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.cast_send)
+                .setView(dialogForm(status, found))
+                .setNeutralButton(R.string.cast_pause, null)
+                .setPositiveButton(R.string.cast_stop, null)
+                .setNegativeButton(R.string.close, null).create();
+        dialog.show();
+        final android.widget.Button pause = dialog.getButton(AlertDialog.BUTTON_NEUTRAL), stop = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        pause.setVisibility(View.GONE);
+        stop.setVisibility(View.GONE);
+        final Cast.Session[] session = {null};
+        pause.setOnClickListener(v -> {
+            final Cast.Session s = session[0];
+            if (s == null) return;
+            final boolean paused = "PAUSED".equals(s.state);
+            io.execute(() -> { try { if (paused) s.resume(); else s.pause(); } catch (IOException | JSONException ignored) { /* the watcher notices a lost TV */ } });
+        });
+        stop.setOnClickListener(v -> { final Cast.Session s = session[0]; if (s != null) io.execute(s::stop); casting = null; dialog.dismiss(); });
+        new Thread(() -> {
+            final List<Cast.Device> devices = Cast.find(4000);
+            main.post(() -> {
+                if (!dialog.isShowing()) return;
+                if (devices.isEmpty()) { status.setText(R.string.cast_none); return; }
+                status.setText(R.string.cast_pick);
+                for (final Cast.Device dev : devices) {
+                    TextView line = ui.label(dev.name, 16, Ui.TEXT, Ui.MEDIUM);
+                    line.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
+                    line.setFocusable(true);
+                    line.setBackground(ui.ripple(ui.round(0x1FFFFFFF, 10)));
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+                    lp.topMargin = ui.dp(8);
+                    line.setOnClickListener(v -> {
+                        found.removeAllViews();
+                        status.setText(getString(R.string.cast_sending, dev.name));
+                        new Thread(() -> {
+                            String problem = null;
+                            Cast.Session s = null;
+                            try {
+                                String address = Cast.forTv(url);
+                                if (address == null) problem = getString(R.string.cast_not_this);
+                                else {
+                                    Cast.Session old = casting;
+                                    if (old != null) old.close();
+                                    s = new Cast.Session(dev);
+                                    s.play(address, Cast.mime(address), title, poster, 0);
+                                }
+                            } catch (IOException | JSONException | RuntimeException e) {
+                                problem = e.getMessage() == null ? CatalogRepository.describe(e) : e.getMessage();
+                                if (s != null) s.close();
+                                s = null;
+                            }
+                            final Cast.Session live = s;
+                            final String p = problem;
+                            main.post(() -> {
+                                if (p != null) { status.setText(getString(R.string.cast_failed, p)); return; }
+                                session[0] = casting = live;
+                                status.setText(getString(R.string.cast_playing, title, dev.name));
+                                pause.setVisibility(View.VISIBLE);
+                                stop.setVisibility(View.VISIBLE);
+                                pause.requestFocus();
+                            });
+                            // Keeps the link to the TV alive for as long as it plays, with the remote open or closed.
+                            while (live != null && live.tick()) {
+                                final String state = live.state;
+                                main.post(() -> { if (dialog.isShowing()) pause.setText("PAUSED".equals(state) ? R.string.cast_resume : R.string.cast_pause); });
+                                if ("IDLE".equals(state) && "FINISHED".equals(live.idleReason)) { live.stop(); break; }
+                            }
+                            if (live != null) main.post(() -> { if (casting == live) casting = null; if (dialog.isShowing() && session[0] == live) dialog.dismiss(); });
+                        }, "phonetv-cast").start();
+                    });
+                    found.addView(line, lp);
+                }
+                if (found.getChildCount() > 0) found.getChildAt(0).requestFocus();
+            });
+        }, "phonetv-cast-find").start();
+    }
+
     /** Settings, opened on one section. */
     void showSettingsAt(int section) { openOverlay(new SettingsScreen(this, section)); }
 

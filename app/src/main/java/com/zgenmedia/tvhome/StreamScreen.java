@@ -446,7 +446,7 @@ final class StreamScreen implements Overlay {
                 TextUtils.join(", ", facts.extras), facts.name, TextUtils.join(", ", from), note == null ? "" : note)));
 
         card.setOnClickListener(v -> choose(s));
-        card.setOnLongClickListener(v -> { if (s.playable()) a.playElsewhere(s.url, item.title); return true; });
+        card.setOnLongClickListener(v -> { if (s.playable()) a.sourceMenu(s.url, item.title, item.poster(342)); return true; });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = ui.dp(8);
         card.setLayoutParams(lp);
