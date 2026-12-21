@@ -26,7 +26,9 @@ final class SetupGuide implements Overlay {
     static boolean offer = true;
 
     private static final String PARTS = "parts", BRING = "bring", ADDONS = "addons", SERVICE = "service",
-            TRAKT = "trakt", PLEX = "plex", LIVE = "live", LIGHTS = "lights", DONE = "done";
+            TRAKT = "trakt", PLEX = "plex", LIVE = "live", LIGHTS = "lights", CHECK = "check", DONE = "done";
+    /** What the last check on the Check page found, in a line, so the page can say it was done. */
+    private String checked = "";
 
     private final HomeActivity a;
     private final Ui ui;
@@ -81,6 +83,7 @@ final class SetupGuide implements Overlay {
         if (Features.on(a, Features.MOVIES)) { p.add(ADDONS); p.add(SERVICE); p.add(TRAKT); p.add(PLEX); }
         if (Features.on(a, Features.LIVE)) p.add(LIVE);
         if (Features.on(a, Features.HOME)) p.add(LIGHTS);
+        p.add(CHECK);
         p.add(DONE);
         return p;
     }
@@ -206,6 +209,7 @@ final class SetupGuide implements Overlay {
             case PLEX: return R.string.first_plex_title;
             case LIVE: return R.string.first_live_title;
             case LIGHTS: return R.string.first_lights_title;
+            case CHECK: return R.string.first_check_title;
             case DONE: return R.string.first_done_title;
             default: return R.string.first_parts_title;
         }
@@ -220,6 +224,7 @@ final class SetupGuide implements Overlay {
             case PLEX: return R.string.first_plex_body;
             case LIVE: return R.string.first_live_body;
             case LIGHTS: return R.string.first_lights_body;
+            case CHECK: return R.string.first_check_body;
             case DONE: return R.string.first_done_body;
             default: return R.string.first_parts_body;
         }
@@ -252,6 +257,7 @@ final class SetupGuide implements Overlay {
                 if (HomeAssistant.of(a).connected()) return "Home Assistant";
                 return Lights.of(a).connected() ? "Philips Hue · " + Lights.of(a).roomName() : "";
             }
+            case CHECK: return checked;
             default: return "";
         }
     }
@@ -301,6 +307,12 @@ final class SetupGuide implements Overlay {
             case LIGHTS:
                 offer(column, "Philips Hue", a.getString(R.string.first_lights_hue), () -> LightsSetup.start(a, this::build));
                 offer(column, "Home Assistant", a.getString(R.string.first_lights_ha), () -> HomeAssistantSetup.start(a));
+                break;
+            case CHECK:
+                // The same check Settings has. It sets picture quality, buffering and picture storage to suit this device.
+                offer(column, R.string.set_device_check, R.string.first_check_run, () -> {
+                    a.checkDevice(() -> { checked = a.getString(R.string.first_check_done); build(); focusFirst(); }, true);
+                });
                 break;
             default:
                 break;

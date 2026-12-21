@@ -870,7 +870,10 @@ public class HomeActivity extends Activity {
      * would set. In "adjust" mode it sets it too; otherwise the viewer can apply it from the
      * report, or just read it.
      */
-    void checkDevice(Runnable after) {
+    void checkDevice(Runnable after) { checkDevice(after, prefs.deviceCheckMode() == DeviceCheck.ADJUST); }
+
+    /** As above; {@code adjust} says whether what it suggests is set straight away (the set-up guide does). */
+    void checkDevice(Runnable after, final boolean adjust) {
         final TextView body = dialogText(getString(R.string.device_checking));
         final AlertDialog d = new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(R.string.set_device_check).setView(dialogForm(body))
@@ -883,7 +886,6 @@ public class HomeActivity extends Activity {
             final DeviceCheck.Result r = DeviceCheck.run(this);
             main.post(() -> {
                 if (!d.isShowing()) return;
-                boolean adjust = prefs.deviceCheckMode() == DeviceCheck.ADJUST;
                 if (adjust) { DeviceCheck.apply(this, prefs, r); if (after != null) after.run(); }
                 body.setText(deviceReport(r, adjust));
                 if (!adjust) {
@@ -6349,6 +6351,40 @@ public class HomeActivity extends Activity {
      * it comes straight to Phone TV; from a phone it's sent with "Set up from a phone". Either way it
      * takes the old one's place in the list.
      */
+    /**
+     * Settings › About › Report a problem: a new issue on Phone TV's GitHub page with the version
+     * and the kind of device already written in. A TV has no keyboard worth typing on, so the
+     * page is offered as a code to scan with a phone as well. The app itself sends nothing.
+     */
+    void reportProblem() {
+        String body = "What happened:\n\n\nWhat I expected:\n\n\n---\nPhone TV " + BuildConfig.VERSION_NAME + (BuildConfig.STORE ? " (store)" : "") + "\n"
+                + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE + (tvDevice ? ", TV" : "") + "\n"
+                + "Add-ons installed: " + Addons.of(this).all().size();
+        final String page = "https://github.com/zGenMedia/phone-tv/issues/new?body=" + Uri.encode(body);
+        final Intent browse = new Intent(Intent.ACTION_VIEW, Uri.parse(page));
+        boolean browser = browse.resolveActivity(getPackageManager()) != null;
+        android.graphics.Bitmap code = QrCode.of(page, ui.dp(200));
+        List<View> parts = new ArrayList<>();
+        parts.add(dialogText(getString(R.string.report_help)));
+        if (code != null) {
+            ImageView qr = new ImageView(this);
+            qr.setImageBitmap(code);
+            qr.setBackgroundColor(0xFFFFFFFF);
+            qr.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+            LinearLayout qrRow = new LinearLayout(this);
+            qrRow.setGravity(Gravity.CENTER);
+            qrRow.addView(qr, new LinearLayout.LayoutParams(ui.dp(184), ui.dp(184)));
+            parts.add(qrRow);
+        }
+        TextView address = dialogText("github.com/zGenMedia/phone-tv/issues");
+        address.setTextColor(Ui.TEXT_DIM);
+        parts.add(address);
+        Pad.Builder b = new Pad.Builder(this, R.style.PhoneTvDialog);
+        b.setTitle(R.string.set_report).setView(dialogForm(parts.toArray(new View[0]))).setNegativeButton(R.string.close, null);
+        if (browser) b.setPositiveButton(R.string.addon_configure_here, (d, w) -> { if (!startSafely(browse)) toast(getString(R.string.report_no_browser)); });
+        b.show();
+    }
+
     void configureAddon(Addons.Addon addon) {
         Addons.of(this).reconfigure(addon);
         final String page = Addons.configurePage(addon);
