@@ -3,6 +3,16 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.52.1 (2026-12-21)
+
+### Fixed
+- App tiles that use an app's TV banner had square corners. They now keep
+  the rounded shape of every other card, at the corner size chosen in
+  Settings.
+- With a remote, moving up a row part-way down the page brought the top
+  menu back over the banner's text. It now returns at the top of the page,
+  or when the remote goes up to it. Touch is as before.
+
 ## 0.52.0 (2026-12-21)
 
 ### Changed
