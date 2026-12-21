@@ -1084,6 +1084,143 @@ public class HomeActivity extends Activity {
                 }, null});
     }
 
+    // ------------------------------------------------------------ the setup in Google Drive
+
+    private GoogleDrive.Code driveCode;
+
+    /** The setup as Drive keeps it: everything a Wi-Fi transfer carries, less this device's own Google details. */
+    private String setupForDrive() throws JSONException {
+        JSONObject setup = new JSONObject(setupJson());
+        JSONObject settings = setup.optJSONObject("settings");
+        if (settings != null) {
+            List<String> mine = new ArrayList<>();
+            for (java.util.Iterator<String> k = settings.keys(); k.hasNext(); ) { String key = k.next(); if (GoogleDrive.mine(key)) mine.add(key); }
+            for (String key : mine) settings.remove(key);
+        }
+        return setup.toString();
+    }
+
+    /** Settings › Your setup › Google Drive: set it up, sign in, then save or load. */
+    void googleDrive() {
+        final GoogleDrive drive = new GoogleDrive(prefs);
+        if (!drive.hasClient()) { editDriveClient(drive, this::googleDrive); return; }
+        if (!drive.signedIn()) { signInDrive(drive); return; }
+        long at = drive.savedAt();
+        String when = at == 0 ? getString(R.string.drive_never) : getString(R.string.drive_saved_at, android.text.format.DateUtils.getRelativeTimeSpanString(at));
+        String[] lines = {getString(R.string.drive_save), getString(R.string.drive_load), getString(R.string.drive_client), getString(R.string.drive_sign_out)};
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(getString(R.string.drive_title) + " · " + when)
+                .setItems(lines, (d, which) -> {
+                    if (which == 0) driveSave(drive);
+                    else if (which == 1) driveLoad(drive);
+                    else if (which == 2) editDriveClient(drive, null);
+                    else { drive.signOut(); toast(getString(R.string.drive_signed_out)); if (overlay instanceof SettingsScreen) overlay.rebuild(); }
+                })
+                .setNegativeButton(R.string.close, null).show();
+    }
+
+    private void editDriveClient(GoogleDrive drive, Runnable then) {
+        askText(R.string.drive_client_id, R.string.drive_client_help, drive.clientId(), id -> {
+            if (id.trim().isEmpty()) return;
+            askText(R.string.drive_client_secret, R.string.drive_secret_help, drive.clientSecret(), secret -> {
+                drive.setClient(id, secret);
+                if (then != null && drive.hasClient()) then.run();
+            });
+        });
+    }
+
+    private void signInDrive(final GoogleDrive drive) {
+        final TextView help = dialogText(getString(R.string.drive_signin_help));
+        final TextView code = dialogText(getString(R.string.plex_link_waiting));
+        code.setTextColor(Ui.TEXT);
+        code.setTextSize(30);
+        code.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        code.setGravity(Gravity.CENTER);
+        final ImageView qr = new ImageView(this);
+        qr.setBackgroundColor(0xFFFFFFFF);
+        qr.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        qr.setVisibility(View.GONE);
+        LinearLayout qrRow = new LinearLayout(this);
+        qrRow.setGravity(Gravity.CENTER);
+        qrRow.addView(qr, new LinearLayout.LayoutParams(ui.dp(164), ui.dp(164)));
+        final AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.drive_signin_title)
+                .setView(dialogForm(help, code, qrRow))
+                .setNegativeButton(R.string.plex_cancel_link, (d, w) -> driveCode = null).create();
+        dialog.setOnDismissListener(d -> driveCode = null);
+        dialog.show();
+        new Thread(() -> {
+            final GoogleDrive.Code c;
+            try { c = drive.startSignIn(); }
+            catch (IOException | JSONException e) {
+                final String reason = CatalogRepository.describe(e);
+                main.post(() -> { dialog.dismiss(); toast(getString(R.string.drive_failed, reason)); });
+                return;
+            }
+            driveCode = c;
+            main.post(() -> {
+                code.setText(c.user);
+                help.setText(getString(R.string.drive_signin_at, c.page.replace("https://", "")));
+                android.graphics.Bitmap bmp = QrCode.of(c.page, ui.dp(200));
+                if (bmp != null) { qr.setImageBitmap(bmp); qr.setVisibility(View.VISIBLE); }
+            });
+            try {
+                while (driveCode == c) {
+                    Thread.sleep(c.intervalSec * 1000L);
+                    if (driveCode != c) return;
+                    boolean done;
+                    try { done = drive.pollSignIn(c); }
+                    catch (GoogleDrive.Ended e) { throw e; }
+                    catch (IOException | JSONException e) { continue; }
+                    if (!done) continue;
+                    main.post(() -> {
+                        if (dialog.isShowing()) dialog.dismiss();
+                        toast(getString(R.string.drive_signed_in));
+                        if (overlay instanceof SettingsScreen) overlay.rebuild();
+                        googleDrive();
+                    });
+                    return;
+                }
+            } catch (GoogleDrive.Ended e) {
+                final String why = e.getMessage();
+                main.post(() -> { if (dialog.isShowing()) dialog.dismiss(); toast(getString(R.string.drive_failed, "expired".equals(why) ? getString(R.string.trakt_signin_expired) : why)); });
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        }, "phonetv-drive-signin").start();
+    }
+
+    private void driveSave(final GoogleDrive drive) {
+        final String json;
+        try { json = setupForDrive(); }
+        catch (JSONException e) { toast(getString(R.string.setup_failed, e.getMessage())); return; }
+        toast(getString(R.string.drive_saving));
+        io.execute(() -> {
+            String problem = null;
+            try { drive.save(json); } catch (IOException | JSONException | RuntimeException e) { problem = CatalogRepository.describe(e); }
+            final String p = problem;
+            main.post(() -> {
+                toast(p == null ? getString(R.string.drive_saved) : getString(R.string.drive_failed, p));
+                if (overlay instanceof SettingsScreen) overlay.rebuild();
+            });
+        });
+    }
+
+    private void driveLoad(final GoogleDrive drive) {
+        toast(getString(R.string.drive_loading));
+        io.execute(() -> {
+            String text = null, problem = null;
+            try { text = drive.load(); } catch (IOException | JSONException | RuntimeException e) { problem = CatalogRepository.describe(e); }
+            final String got = text, p = problem;
+            main.post(() -> {
+                if (p != null) { toast(getString(R.string.drive_failed, p)); return; }
+                if (got == null) { toast(getString(R.string.drive_empty)); return; }
+                // The loaded settings replace this device's; its own Google sign-in is put back after.
+                String[] kept = drive.keep();
+                applySetup(got);
+                drive.putBack(kept);
+            });
+        });
+    }
+
     void saveSetup() {
         Intent pick = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/json").putExtra(Intent.EXTRA_TITLE, "PhoneTV-setup.json");
@@ -1404,6 +1541,11 @@ public class HomeActivity extends Activity {
             if (line.startsWith("http://") || line.startsWith("https://") || line.startsWith("stremio://")) links.add(line);
         }
         if (!links.isEmpty()) { installAddons(links); did.add(getResources().getQuantityString(R.plurals.browser_setup_addons, links.size(), links.size())); }
+        String gdId = f.get("gdid"), gdSecret = f.get("gdsecret");
+        if (gdId != null && gdSecret != null && !gdId.trim().isEmpty() && !gdSecret.trim().isEmpty()) {
+            new GoogleDrive(prefs).setClient(gdId, gdSecret);
+            did.add(getString(R.string.drive_title));
+        }
         final String tmdb = f.get("tmdb");
         if (tmdb != null && tmdb.matches("[A-Za-z0-9]{16,64}")) {
             did.add(getString(R.string.set_tmdb));
