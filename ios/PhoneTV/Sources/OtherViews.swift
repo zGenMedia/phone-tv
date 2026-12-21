@@ -105,7 +105,7 @@ struct SettingsView: View {
             }
             Section("About") {
                 LabeledContent("Version", value: Net.version)
-                Link("zgenmedia.com", destination: URL(string: "https://zgenmedia.com")!)
+                Link("zgenmedia.github.io/phone-tv", destination: URL(string: "https://zgenmedia.github.io/phone-tv/")!)
                 Link("Source code (GPL-3.0)", destination: URL(string: "https://github.com/zGenMedia/phone-tv")!)
             }
         }

@@ -42,7 +42,7 @@ final class SettingsScreen implements Overlay {
     /** How much has to be redrawn after a change. */
     private static final int PANE = 0, HOME_SCREEN = 1, EVERYTHING = 2;
 
-    private static final String SITE_URL = "https://zgenmedia.com";
+    private static final String SITE_URL = "https://zgenmedia.github.io/phone-tv/"; // the app's own page, not the company's front page
     private static final String SOURCE_URL = "https://github.com/zGenMedia/phone-tv";
 
     private final HomeActivity a;
@@ -1142,7 +1142,7 @@ final class SettingsScreen implements Overlay {
                 () -> { if (a.readyUpdate != null) a.installUpdate(); else { a.toast(a.getString(R.string.update_checking)); a.checkForUpdate(true); } });
 
         LinearLayout about = group(R.string.set_group_about);
-        action(about, "site", a.getString(R.string.set_about, BuildConfig.VERSION_NAME), a.getString(R.string.set_about_hint), "zgenmedia.com",
+        action(about, "site", a.getString(R.string.set_about, BuildConfig.VERSION_NAME), a.getString(R.string.set_about_hint), "zgenmedia.github.io/phone-tv",
                 () -> a.openUrl(SITE_URL, null));
         // Support links are for the website edition; stores have their own rules for payments.
         if (!BuildConfig.STORE) action(about, "kofi", a.getString(R.string.settings_donate), a.getString(R.string.set_donate_hint), null,
