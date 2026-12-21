@@ -66,7 +66,11 @@
   function card(m) {
     var b = button('card', null, function () { go('#/title/' + m.type + '/' + encodeURIComponent(m.id)); });
     var img = el('img', 'poster'); img.loading = 'lazy'; img.alt = ''; if (m.poster) img.src = m.poster;
-    img.onerror = function () { img.removeAttribute('src'); };
+    // A poster one server doesn't answer with is asked of the next: its second host, then the larger size.
+    var tries = [], hub = /^https:\/\/(images|live)\.metahub\.space\/poster\/(small|medium)\/(tt\d+)\/img$/.exec(m.poster || ''), tt = /tt\d{6,10}/.exec(m.id || '');
+    if (hub) tries = ['https://' + (hub[1] === 'images' ? 'live' : 'images') + '.metahub.space/poster/' + hub[2] + '/' + hub[3] + '/img', 'https://images.metahub.space/poster/medium/' + hub[3] + '/img'];
+    else if (tt) tries = ['https://images.metahub.space/poster/medium/' + tt[0] + '/img', 'https://live.metahub.space/poster/medium/' + tt[0] + '/img'];
+    img.onerror = function () { var next = tries.shift(); if (next) img.src = next; else img.removeAttribute('src'); };
     b.appendChild(img); b.appendChild(el('span', 'name one', m.title));
     return b;
   }

@@ -223,6 +223,6 @@ they use (`desktop/shim/`), and adds screens in JavaFX and a player on libVLC.
 The web version is the static page in `docs/app/`.
 
 The computer app includes software from other projects: VLC's engine libVLC (LGPL-2.1 or later, with plug-ins
-under the GPL), vlcj and vlcj-javafx (GPL-3.0), OpenJFX and the Java runtime (GPL-2.0 with the Classpath
+under the GPL), vlcj and vlcj-javafx (GPL-3.0), TwelveMonkeys ImageIO (BSD 3-Clause), OpenJFX and the Java runtime (GPL-2.0 with the Classpath
 exception), JNA (LGPL-2.1 or Apache-2.0) and Android's org.json (Apache-2.0). The web version loads hls.js
 (Apache-2.0).

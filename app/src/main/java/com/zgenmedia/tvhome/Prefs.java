@@ -33,7 +33,10 @@ final class Prefs {
 
     private final SharedPreferences sp;
 
-    Prefs(Context context) { sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE); }
+    Prefs(Context context) {
+        sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        PictureSource.tmdbKey = sp.getString("tmdbKey", "");
+    }
 
     /** The store itself, for the one thing that needs to watch it change (HouseholdSync). */
     SharedPreferences store() { return sp; }
@@ -623,7 +626,7 @@ final class Prefs {
 
     // Optional TMDB key (Settings › Sources). Empty: Phone TV works without TMDB.
     String tmdbKey() { return sp.getString("tmdbKey", "").trim(); }
-    void setTmdbKey(String key) { sp.edit().putString("tmdbKey", key.trim()).apply(); }
+    void setTmdbKey(String key) { sp.edit().putString("tmdbKey", key.trim()).apply(); PictureSource.tmdbKey = key.trim(); }
 
     // What the idle screen saver shows: the cooling loop (as before) or movie and show artwork.
     static final int SAVER_LOOP = 0, SAVER_ART = 1;

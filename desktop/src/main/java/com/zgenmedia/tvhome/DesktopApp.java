@@ -63,6 +63,7 @@ public class DesktopApp extends Application {
     private Addons addons;
     private Library library;
     private CatalogRepository catalog;
+    private DesktopImages images;
     private final ExecutorService io = Executors.newFixedThreadPool(6, r -> { Thread t = new Thread(r, "phonetv-io"); t.setDaemon(true); return t; });
 
     private Stage stage;
@@ -94,6 +95,7 @@ public class DesktopApp extends Application {
         addons = Addons.of(ctx);
         library = Library.of(ctx);
         catalog = new CatalogRepository(ctx, io);
+        images = new DesktopImages(ctx.getCacheDir());
 
         bar = new HBox();
         bar.getStyleClass().add("bar");
@@ -253,7 +255,7 @@ public class DesktopApp extends Application {
         clip.setArcHeight(20);
         iv.setClip(clip);
         String url = m.poster((int) (w * 2));
-        if (url != null && !url.isEmpty()) loadPoster(iv, url, m.id, w, 0);
+        images.load(iv, url, w * 2, w * 3);
         StackPane poster = new StackPane(iv);
         poster.getStyleClass().add("poster");
         poster.setMinSize(w, w * 1.5);
@@ -267,22 +269,6 @@ public class DesktopApp extends Application {
         b.setOnAction(e -> push(details(m)));
         b.focusedProperty().addListener((o, was, is) -> { b.setScaleX(is ? 1.06 : 1); b.setScaleY(is ? 1.06 : 1); b.setViewOrder(is ? -1 : 0); });
         return b;
-    }
-
-    /**
-     * A poster that didn't arrive is asked for again (the picture server is sometimes slow to answer
-     * a whole row at once), and after that from the catalog's own picture server.
-     */
-    private void loadPoster(ImageView iv, String url, String id, double w, int attempt) {
-        Image img = new Image(url, w * 2, w * 3, true, true, true);
-        iv.setImage(img);
-        img.errorProperty().addListener((o, was, failed) -> {
-            if (!failed || attempt >= 3) return;
-            String next = attempt == 1 && id != null && id.startsWith("tt") ? "https://images.metahub.space/poster/medium/" + id + "/img" : url;
-            javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(javafx.util.Duration.millis(900 * (attempt + 1)));
-            wait.setOnFinished(e -> { if (iv.getImage() == img) loadPoster(iv, next, id, w, attempt + 1); });
-            wait.play();
-        });
     }
 
     private static final double[] POSTER_SIZES = {120, 150, 190};
@@ -383,7 +369,8 @@ public class DesktopApp extends Application {
     }
 
     private void fillHero(StackPane hero, MediaItem m) {
-        ImageView art = new ImageView(new Image(m.backdrop(1280), true));
+        ImageView art = new ImageView();
+        images.load(art, m.backdrop(1280), 1280, 720);
         art.setPreserveRatio(true);
         art.fitWidthProperty().bind(hero.widthProperty());
         Rectangle clip = new Rectangle();
@@ -497,7 +484,7 @@ public class DesktopApp extends Application {
         art.fitWidthProperty().bind(top.widthProperty());
         art.setOpacity(0.45);
         String back = m.backdrop(1280);
-        if (back != null && !back.isEmpty()) art.setImage(new Image(back, true));
+        images.load(art, back, 1280, 720);
         Region fade = new Region();
         fade.setStyle("-fx-background-color: linear-gradient(to top, #0b0d12 35%, transparent 100%);");
         top.getChildren().addAll(art, fade, words);
@@ -976,13 +963,22 @@ public class DesktopApp extends Application {
                 boolean newer = compare(newest, BuildConfig.VERSION_NAME) > 0;
                 Platform.runLater(() -> {
                     if (newer) notice("Phone TV " + newest + " is out", o.optString("notes", "A newer version is ready to download."),
-                            "Download", (Runnable) () -> getHostServices().showDocument(o.optString("page", SITE)));
+                            "Download", (Runnable) () -> getHostServices().showDocument(installerFor(newest)));
                     else if (asked) notice("Up to date", "This is the newest version, " + BuildConfig.VERSION_NAME + ".");
                 });
             } catch (Exception e) {
                 if (asked) Platform.runLater(() -> notice("Couldn't check", "The update check didn't get an answer. Try again in a while."));
             }
         });
+    }
+
+    /** The installer for this kind of computer, so an update never lands on the Android download. */
+    static String installerFor(String version) {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT), arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
+        String base = "https://github.com/zGenMedia/phone-tv/releases/download/desktop-v" + version + "/PhoneTV-" + version;
+        if (os.contains("win")) return base + "-windows.msi";
+        if (os.contains("mac")) return base + (arch.contains("aarch64") || arch.contains("arm") ? "-mac-arm64.dmg" : "-mac-intel.dmg");
+        return "https://github.com/zGenMedia/phone-tv/releases/tag/desktop-v" + version;
     }
 
     static int compare(String a, String b) {
