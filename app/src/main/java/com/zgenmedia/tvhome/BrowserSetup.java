@@ -164,6 +164,8 @@ final class BrowserSetup {
                 + "<label>Code on the TV<input name=\"code\" inputmode=\"numeric\" autocomplete=\"off\" required placeholder=\"6 digits\"></label>"
                 + "<label>Add-on links<small>One per line. Stremio add-on (manifest) links work.</small><textarea name=\"addons\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"></textarea></label>"
                 + "<label>TMDB key<small>Optional. The \"API Key\" from themoviedb.org.</small><input name=\"tmdb\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
+                + "<label>Google client ID<small>Optional, for keeping your setup in Google Drive. From your own client of the type \"TVs and Limited Input devices\" at console.cloud.google.com.</small><input name=\"gdid\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
+                + "<label>Google client secret<small>The secret beside that client ID.</small><input name=\"gdsecret\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
                 + "<label>Trakt username<small>Optional, for a public profile. To sign in instead, choose Trakt on the TV and enter its code at trakt.tv/activate.</small><input name=\"traktUser\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
                 + "<label>Trakt list links<small>Optional. One per line.</small><textarea name=\"traktLists\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"></textarea></label>"
                 + "<label>IPTV playlist link<small>Optional. The M3U link from your provider. An Xtream login can go below instead.</small><input name=\"iptvLink\" autocapitalize=\"off\" autocorrect=\"off\" inputmode=\"url\"></label>"

@@ -25,6 +25,15 @@ final class Http {
         StatusException(int code, String url) { super("HTTP " + code + " for " + url); this.code = code; }
     }
 
+    static {
+        // Rows of posters come from two or three hosts at once. Kept-open connections are reused
+        // instead of being opened again for every picture, and the default of five is too few for that.
+        try {
+            if (System.getProperty("http.maxConnections") == null) System.setProperty("http.maxConnections", "16");
+            if (System.getProperty("http.keepAliveDuration") == null) System.setProperty("http.keepAliveDuration", "300000");
+        } catch (SecurityException ignored) { /* the defaults stay */ }
+    }
+
     private Http() {}
 
     static byte[] get(String url) throws IOException {

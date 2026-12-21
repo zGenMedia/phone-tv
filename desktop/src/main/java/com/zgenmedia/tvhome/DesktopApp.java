@@ -788,7 +788,8 @@ public class DesktopApp extends Application {
                         + (drive != null ? ": your Google Drive folder is on this computer, so a file saved there reaches your other devices." : " (keep it in Google Drive, a USB stick, or email it to yourself)."), "dim"),
                 new HBox(10, primary("Get from a device on this Wi-Fi", this::receiveSetup), pill("Send to a device on this Wi-Fi", this::sendSetup)),
                 new HBox(10, pill(drive != null ? "Open from Google Drive" : "Open a setup file", () -> openSetupFile(drive)),
-                        pill(drive != null ? "Save to Google Drive" : "Save a setup file", () -> saveSetupFile(drive))));
+                        pill(drive != null ? "Save to Google Drive" : "Save a setup file", () -> saveSetupFile(drive)),
+                        pill("Google Drive sign-in" + (new GoogleDrive(prefs).signedIn() ? "  ✓" : ""), this::googleDrive)));
         Label sizeName = text("Poster size", null);
         sizeName.setMinWidth(110);
         HBox sizes = new HBox(10, sizeName);
@@ -838,6 +839,104 @@ public class DesktopApp extends Application {
                         pill("Open the setup folder", () -> getHostServices().showDocument(dataDir().toURI().toString())),
                         pill("Report a problem", this::reportProblem)));
         return scroller(column);
+    }
+
+    /**
+     * The same Google Drive copy the TV app keeps: sign in with a code, then save or load. For a
+     * computer with no Drive folder on it, or to share one setup with a TV that has no files.
+     */
+    private void googleDrive() {
+        final GoogleDrive drive = new GoogleDrive(prefs);
+        VBox column = new VBox(10);
+        column.setPadding(new Insets(22, 28, 30, 28));
+        Label status = text("", "dim");
+        status.setWrapText(true);
+        column.getChildren().add(text("Google Drive", "h2"));
+        if (!drive.signedIn()) {
+            TextField id = new TextField(drive.clientId());
+            id.setPromptText("Your Google client ID");
+            id.getStyleClass().add("field");
+            id.setMaxWidth(560);
+            TextField secret = new TextField(drive.clientSecret());
+            secret.setPromptText("Its client secret");
+            secret.getStyleClass().add("field");
+            secret.setMaxWidth(560);
+            Label code = text("", "h1");
+            final boolean[] waiting = {true};
+            Runnable signIn = () -> {
+                drive.setClient(id.getText(), secret.getText());
+                if (!drive.hasClient()) { status.setText("Type both the client ID and the client secret."); return; }
+                status.setText("Asking Google for a code…");
+                io.execute(() -> {
+                    try {
+                        GoogleDrive.Code c = drive.startSignIn();
+                        Platform.runLater(() -> {
+                            code.setText(c.user);
+                            status.setText("Type this code at " + c.page.replace("https://", "") + ". The page is opening in your browser. Phone TV can only see the one file it saves.");
+                            getHostServices().showDocument(c.page);
+                        });
+                        while (waiting[0]) {
+                            Thread.sleep(c.intervalSec * 1000L);
+                            boolean done;
+                            try { done = drive.pollSignIn(c); } catch (GoogleDrive.Ended e) { throw e; } catch (Exception e) { continue; }
+                            if (done) { Platform.runLater(() -> { back(); googleDrive(); }); return; }
+                        }
+                    } catch (GoogleDrive.Ended e) {
+                        Platform.runLater(() -> status.setText("expired".equals(e.getMessage()) ? "The code ran out. Press Sign in for a new one." : "Google said: " + e.getMessage()));
+                    } catch (Exception e) {
+                        final String why = CatalogRepository.describe(e);
+                        Platform.runLater(() -> status.setText("Google said: " + why));
+                    }
+                });
+            };
+            column.getChildren().addAll(
+                    text("Phone TV uses a Google client that is yours alone. At console.cloud.google.com open APIs & Services, switch on the Google Drive API, then make an OAuth client of the type \"TVs and Limited Input devices\". Paste its client ID and secret here, the same two on every device.", "dim"),
+                    id, secret, code, status,
+                    new HBox(10, primary("Sign in", signIn), pill("Open Google's page", () -> getHostServices().showDocument("https://console.cloud.google.com/apis/credentials")),
+                            pill("Back", () -> { waiting[0] = false; back(); })));
+        } else {
+            long at = drive.savedAt();
+            status.setText(at == 0 ? "Signed in. Nothing saved from this computer yet." : "Signed in. Last saved from this computer " + new java.text.SimpleDateFormat("d MMM, HH:mm").format(new java.util.Date(at)) + ".");
+            Runnable save = () -> {
+                status.setText("Saving…");
+                io.execute(() -> {
+                    String said;
+                    try {
+                        org.json.JSONObject setup = new org.json.JSONObject(DesktopSetup.json(ctx, prefs, true));
+                        org.json.JSONObject settings = setup.optJSONObject("settings");
+                        if (settings != null) {
+                            List<String> mine = new ArrayList<>();
+                            for (java.util.Iterator<String> k = settings.keys(); k.hasNext(); ) { String key = k.next(); if (GoogleDrive.mine(key)) mine.add(key); }
+                            for (String key : mine) settings.remove(key);
+                        }
+                        drive.save(setup.toString());
+                        said = "Saved to your Google Drive.";
+                    } catch (Exception e) { said = "Couldn't save: " + CatalogRepository.describe(e); }
+                    final String out = said;
+                    Platform.runLater(() -> status.setText(out));
+                });
+            };
+            Runnable load = () -> {
+                status.setText("Loading…");
+                io.execute(() -> {
+                    try {
+                        String text = drive.load();
+                        if (text == null) { Platform.runLater(() -> status.setText("Nothing saved in Google Drive yet. Save from the device that has your setup first.")); return; }
+                        String[] kept = drive.keep();
+                        String said = DesktopSetup.apply(ctx, prefs, text);
+                        drive.putBack(kept);
+                        Platform.runLater(() -> { tabs.get(0).fire(); notice("Your setup is here", said); });
+                    } catch (Exception e) {
+                        final String why = CatalogRepository.describe(e);
+                        Platform.runLater(() -> status.setText("Couldn't load: " + why));
+                    }
+                });
+            };
+            column.getChildren().addAll(text("One copy of your setup in your own Google Drive, in a folder only this client can read. Save here, then load on a TV, phone or another computer signed in with the same client.", "dim"),
+                    status, new HBox(10, primary("Save this setup", save), pill("Load the saved setup", load),
+                            pill("Sign out", () -> { drive.signOut(); back(); googleDrive(); }), pill("Back", this::back)));
+        }
+        push(scroller(column));
     }
 
     /** Opens a new issue on Phone TV's GitHub page with the version and system already written in. Nothing is sent by the app itself. */

@@ -666,7 +666,7 @@ final class Prefs {
         while (keys.hasNext()) {
             String k = keys.next();
             boolean ha = k.startsWith("ha") && k.length() > 2 && Character.isUpperCase(k.charAt(2));
-            if (k.startsWith("debrid.") || ha || k.startsWith("lights") || k.startsWith("iptvPin") || k.equals("scenesDeviceKey")) out.add(k);
+            if (k.startsWith("debrid.") || ha || k.startsWith("lights") || k.startsWith("iptvPin") || k.equals("scenesDeviceKey") || GoogleDrive.mine(k)) out.add(k);
         }
         return out;
     }

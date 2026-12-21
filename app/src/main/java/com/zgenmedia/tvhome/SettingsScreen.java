@@ -1060,6 +1060,9 @@ final class SettingsScreen implements Overlay {
         action(setup, "setupBrowser", a.getString(R.string.browser_setup_title), a.getString(R.string.browser_setup_hint), null, a::setupFromBrowser);
         action(setup, "setupSend", a.getString(R.string.set_setup_send), a.getString(R.string.set_setup_send_hint), null, a::sendSetup);
         action(setup, "setupGet", a.getString(R.string.set_setup_get), a.getString(R.string.set_setup_get_hint), null, a::receiveSetup);
+        GoogleDrive gd = new GoogleDrive(prefs);
+        action(setup, "setupDrive", a.getString(R.string.drive_title), a.getString(R.string.drive_hint),
+                gd.signedIn() ? a.getString(R.string.first_connected) : null, a::googleDrive);
         action(setup, "setupSave", a.getString(R.string.set_setup_save), a.getString(R.string.set_setup_save_hint), null, a::saveSetup);
         action(setup, "setupRestore", a.getString(R.string.set_setup_restore), a.getString(R.string.set_setup_restore_hint), null, a::restoreSetup);
 
