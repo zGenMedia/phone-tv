@@ -422,6 +422,10 @@
     <string name="first_lights_body">The room can dim when something plays, come up a little on pause, and go back as it was at the end.</string>
     <string name="first_lights_hue">Finds the bridge; you press its button and pick the room.</string>
     <string name="first_lights_ha">Paste a token from your phone, then pick the room.</string>
+    <string name="web_setup_title">Open on the web</string>
+    <string name="web_setup_hint">A code that opens Phone TV in a phone or computer browser with your add-ons already in it</string>
+    <string name="web_setup_help">Scan this with a phone or tablet. Phone TV\'s web version opens with the add-ons from this device. Nothing is uploaded: they travel inside the link. Keep the code to yourself if an add-on link holds an account key.</string>
+    <string name="web_setup_too_many">There are too many add-ons here for one code. Use Save setup to a file, then open that file in the web version.</string>
     <string name="cast_send">Send to a TV (Chromecast)</string>
     <string name="cast_looking">Looking for Chromecasts on this network…</string>
     <string name="cast_none">No Chromecast found. The TV has to be on and on the same Wi-Fi as this device.</string>
