@@ -271,6 +271,9 @@ final class CatalogRepository {
             if (g == null) g = o.optJSONArray("genre");
             if (g != null && g.length() > 0) {
                 m.genres = g.optString(0) + (g.length() > 1 ? ", " + g.optString(1) : "");
+                StringBuilder all = new StringBuilder();
+                for (int k = 0; k < g.length(); k++) all.append(k == 0 ? "" : ",").append(g.optString(k).toLowerCase(java.util.Locale.ROOT));
+                m.allGenres = all.toString();
             }
             out.add(m);
         }

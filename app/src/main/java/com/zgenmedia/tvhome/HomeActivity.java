@@ -3452,11 +3452,13 @@ public class HomeActivity extends Activity {
             if (ticket != searchTicket) return;
             final Found found = new Found();
             lookups.execute(() -> {
-                List<MediaItem> films = titlesFor("movie", q);
+                final boolean kidsfilms = kidsNow();
+                List<MediaItem> films = kidsfilms ? Profiles.forKids(titlesFor("movie", q)) : titlesFor("movie", q);
                 main.post(() -> { found.films = films; landed(ticket, q, key, found); });
             });
             lookups.execute(() -> {
-                List<MediaItem> shows = titlesFor("series", q);
+                final boolean kidsshows = kidsNow();
+                List<MediaItem> shows = kidsshows ? Profiles.forKids(titlesFor("series", q)) : titlesFor("series", q);
                 main.post(() -> { found.shows = shows; landed(ticket, q, key, found); });
             });
             lookups.execute(() -> {
@@ -4120,6 +4122,7 @@ public class HomeActivity extends Activity {
     int cardWidth(float dp) { return (int) (ui.dp(dp) * Prefs.CARD_SCALES[prefs.cardSize()]); }
 
     private void backdropRow(LinearLayout column, String title, List<MediaItem> items) {
+        if (kidsNow()) items = Profiles.forKids(items);
         if (items.isEmpty()) return;
         column.addView(rowTitle(title));
         LinearLayout row = rowContainer(column);
@@ -4294,6 +4297,7 @@ public class HomeActivity extends Activity {
     }
 
     private void posterRow(LinearLayout column, String title, List<MediaItem> items) {
+        if (kidsNow()) items = Profiles.forKids(items);
         if (items.isEmpty()) return;
         if (prefs.wideCards()) { backdropRow(column, title, items); return; }
         column.addView(rowTitle(title));
@@ -4644,7 +4648,13 @@ public class HomeActivity extends Activity {
         openOverlay(new DetailsScreen(this, m));
     }
 
-    void showSettings() { openOverlay(new SettingsScreen(this)); }
+    void showSettings() {
+        if (kidsNow() && Profiles.anyGrownUpPin(this)) {
+            askPin(getString(R.string.profile_pin_grownup), typed -> { if (Profiles.grownUpFor(this, typed) != null) openOverlay(new SettingsScreen(this)); else toast(getString(R.string.profile_pin_wrong)); });
+            return;
+        }
+        openOverlay(new SettingsScreen(this));
+    }
 
     // ============================================================ channels
 
@@ -4976,7 +4986,41 @@ public class HomeActivity extends Activity {
     void showProfiles() { openOverlay(new ProfileScreen(this)); }
 
     /** Moves the household over to another person's saved titles, history and Continue watching. */
+    /** Asks for a PIN and runs {@code then} with what was typed. */
+    void askPin(String title, final java.util.function.Consumer<String> then) {
+        final EditText box = new EditText(this);
+        box.setSingleLine(true);
+        box.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        box.setHint(R.string.profile_pin_hint);
+        keyboardOnSelect(box);
+        FrameLayout frame = new FrameLayout(this);
+        frame.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0);
+        frame.addView(box);
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(title).setView(frame)
+                .setPositiveButton(android.R.string.ok, (d, w) -> then.accept(box.getText().toString().trim()))
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    /** True when this is a kids profile: rows show family titles only and Settings wants a grown-up's PIN. */
+    boolean kidsNow() { return Profiles.current(this).kids; }
+
     void switchProfile(String id) {
+        Profiles.Profile target = null;
+        for (Profiles.Profile p : Profiles.all(this)) if (p.id.equals(id)) target = p;
+        if (target != null && !target.pin.isEmpty() && !id.equals(Profiles.currentId(this))) {
+            final Profiles.Profile to = target;
+            askPin(getString(R.string.profile_pin_for, to.name), typed -> { if (Profiles.opens(to, typed)) openProfile(id); else toast(getString(R.string.profile_pin_wrong)); });
+            return;
+        }
+        // Leaving a kids profile for one with no PIN still takes a grown-up's PIN, when there is one.
+        if (target != null && kidsNow() && !target.kids && !id.equals(Profiles.currentId(this)) && Profiles.anyGrownUpPin(this)) {
+            askPin(getString(R.string.profile_pin_grownup), typed -> { if (Profiles.grownUpFor(this, typed) != null) openProfile(id); else toast(getString(R.string.profile_pin_wrong)); });
+            return;
+        }
+        openProfile(id);
+    }
+
+    private void openProfile(String id) {
         boolean changed = !id.equals(Profiles.currentId(this));
         Profiles.switchTo(this, id);
         if (overlay instanceof ProfileScreen) closeOverlay();
@@ -5007,14 +5051,37 @@ public class HomeActivity extends Activity {
                 .show();
     }
 
+    private boolean managing;
+
     void manageProfile(Profiles.Profile p, Runnable done) {
         List<String> options = new ArrayList<>();
         options.add(getString(R.string.profile_rename));
         if (!p.id.isEmpty()) options.add(getString(R.string.profile_remove));
+        final int pinAt = options.size();
+        options.add(getString(p.pin.isEmpty() ? R.string.profile_pin_set : R.string.profile_pin_remove));
+        options.add(getString(p.kids ? R.string.profile_kids_off : R.string.profile_kids_on));
+        // A profile with a PIN is changed only by someone who knows it; a kids profile only by a grown-up.
+        if (!managing) {
+            final Runnable again = () -> { managing = true; try { manageProfile(p, done); } finally { managing = false; } };
+            if (!p.pin.isEmpty()) { askPin(getString(R.string.profile_pin_for, p.name), typed -> { if (Profiles.opens(p, typed)) again.run(); else toast(getString(R.string.profile_pin_wrong)); }); return; }
+            if (kidsNow() && Profiles.anyGrownUpPin(this)) { askPin(getString(R.string.profile_pin_grownup), typed -> { if (Profiles.grownUpFor(this, typed) != null) again.run(); else toast(getString(R.string.profile_pin_wrong)); }); return; }
+        }
         new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(p.name)
                 .setItems(options.toArray(new String[0]), (d, which) -> {
-                    if (which == 0) {
+                    if (which == pinAt) {
+                        if (!p.pin.isEmpty()) { Profiles.setPin(this, p.id, ""); toast(getString(R.string.profile_pin_removed)); if (done != null) done.run(); return; }
+                        askPin(getString(R.string.profile_pin_set), typed -> {
+                            if (typed.isEmpty() || !Profiles.setPin(this, p.id, typed)) { toast(getString(R.string.profile_pin_rule)); return; }
+                            toast(getString(R.string.profile_pin_saved));
+                            if (done != null) done.run();
+                        });
+                    } else if (which == pinAt + 1) {
+                        Profiles.setKids(this, p.id, !p.kids);
+                        toast(getString(p.kids ? R.string.profile_kids_now_off : R.string.profile_kids_now_on, p.name));
+                        if (p.id.equals(Profiles.currentId(this))) render();
+                        if (done != null) done.run();
+                    } else if (which == 0) {
                         EditText name = new EditText(this);
                         name.setSingleLine(true);
                         name.setText(p.name);
@@ -6643,7 +6710,13 @@ public class HomeActivity extends Activity {
     }
 
     /** Settings, opened on one section. */
-    void showSettingsAt(int section) { openOverlay(new SettingsScreen(this, section)); }
+    void showSettingsAt(int section) {
+        if (kidsNow() && Profiles.anyGrownUpPin(this)) {
+            askPin(getString(R.string.profile_pin_grownup), typed -> { if (Profiles.grownUpFor(this, typed) != null) openOverlay(new SettingsScreen(this, section)); else toast(getString(R.string.profile_pin_wrong)); });
+            return;
+        }
+        openOverlay(new SettingsScreen(this, section));
+    }
 
     // ===================================================================== add-ons
 
