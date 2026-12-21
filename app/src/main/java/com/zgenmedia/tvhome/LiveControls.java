@@ -426,7 +426,7 @@ final class LiveControls {
             if (at >= 0 && at < tiles.getChildCount()) tiles.getChildAt(at).requestFocus();
         });
         menuItem(Glyph.GEAR, a.getString(R.string.live_options), () -> { show(HIDDEN); host.showOptions(); });
-        // A little air between the menu and the channels that follow it.
+        // A little air beetween the menu and the channels that follow it.
         if (tiles.getChildCount() > 0) ((LinearLayout.LayoutParams) tiles.getChildAt(tiles.getChildCount() - 1).getLayoutParams()).rightMargin = ui.dp(22);
         tileLine = showingHistory ? Iptv.of(a).recent() : host.lineUp();
         // The group starts at the channel playing and goes round, so the ones after it are a
@@ -658,7 +658,7 @@ final class LiveControls {
                 View on = transport.findFocus();
                 if ((side || ok) && on == null) { pauseButton.requestFocus(); return USED; }
                 if (side) {
-                    // Along the five buttons and no further: the ends don't let the remote wander off.
+                    // Along the five buttons and no futher: the ends don't let the remote wander off.
                     int at = transport.indexOfChild(on) + (code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
                     if (at >= 0 && at < transport.getChildCount()) transport.getChildAt(at).requestFocus();
                     return USED;
