@@ -1741,6 +1741,22 @@ public final class PlayerActivity extends Activity {
         return super.dispatchTouchEvent(e);
     }
 
+    private static final long LIVE_COUNT_MS = 30_000;
+    private long liveCountedAt;
+    /** While a channel is really playing, its programme's watched time is added up for the history. */
+    private final Runnable liveCount = new Runnable() {
+        @Override public void run() {
+            long now = android.os.SystemClock.elapsedRealtime();
+            // Only what has just played counts: a pause, a stall or a wait for the stream doesn't.
+            if (liveKey != null && player != null && player.isPlaying() && liveCountedAt > 0) {
+                LiveWatch.of(PlayerActivity.this).played(Iptv.of(PlayerActivity.this).channel(liveKey), Math.min(now - liveCountedAt, LIVE_COUNT_MS * 2));
+            }
+            liveCountedAt = now;
+            main.removeCallbacks(this);
+            if (liveKey != null) main.postDelayed(this, LIVE_COUNT_MS);
+        }
+    };
+
     private float swipeX, swipeY;
     private boolean swipeOn;
 
@@ -1817,6 +1833,7 @@ public final class PlayerActivity extends Activity {
     private void tune(Iptv.Channel c) {
         if (c == null || c.key.equals(liveKey) && player != null && player.isPlaying()) return;
         liveKey = c.key;
+        liveCountedAt = android.os.SystemClock.elapsedRealtime(); // the new channel's count starts here
         url = c.url;
         title = c.name;
         headers.clear();
@@ -2320,6 +2337,7 @@ public final class PlayerActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        main.removeCallbacks(liveCount);
         saveProgress();
         if (player != null) player.pause();
         if (panorama != null) panorama.onPause();
@@ -2328,6 +2346,8 @@ public final class PlayerActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        liveCountedAt = 0;
+        if (liveKey != null) main.post(liveCount);
         if (panorama != null) panorama.onResume();
     }
 

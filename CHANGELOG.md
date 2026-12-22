@@ -3,6 +3,27 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.57.0 (2026-12-21)
+
+### Added
+- **Live TV in the watched history.** A film or show watched on a channel is
+  now added to History, marked with the channel it was on, once it has been
+  watched long enough. The default is 10 minutes of actual playing (paused
+  and loading time don't count), and a short programme counts at its halfway
+  point. Leaving and coming back to the same programme adds up.
+- **Live TV to Trakt.** For someone signed in to Trakt, films and numbered
+  episodes watched on a channel go to their Trakt history too.
+- Settings › Sources has three new options: Live TV in watched history
+  (on/off), Counts as watched after (5, 10, 15, 20 or 30 minutes), and Send
+  Live TV to Trakt (on/off, shown when signed in).
+
+### Limits
+- A programme is found in the catalog by its name in the guide. What the
+  catalog doesn't know, and anything the guide files as news, sport or
+  weather, is left out.
+- A show the guide gives no episode number for goes into Phone TV's history
+  only. Trakt would take a show without an episode as all of it watched.
+
 ## 0.56.3 (2026-12-21)
 
 ### Fixed
