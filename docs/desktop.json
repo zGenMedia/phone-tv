@@ -1,5 +1,20 @@
 {
- "version": "0.52.0",
- "page": "https://github.com/zGenMedia/phone-tv/releases/tag/desktop-v0.52.0",
- "notes": "Phone TV 0.52.0 for computers. Same app as 0.51.0, numbered to match the TV and phone release."
+ "version": "0.57.1",
+ "page": "https://zgenmedia.github.io/phone-tv/download.html",
+ "notes": "Phone TV 0.57.1 for computers. From this version on, updates install from inside the app.",
+ "files": {
+  "PhoneTV-0.57.1-windows.msi": {
+   "sha256": "35e5e3cb54f6abc98900a380877880709d0a5cf24c2f2b40b8960bc18d9577cd",
+   "size": 120982931
+  },
+  "PhoneTV-0.57.1-windows-portable.zip": {
+   "sha256": "5bce1ecc798b9f09563a815aefeb6f874b241cb4ca3024a0aa1fe2414aa6e4c7",
+   "size": 117322266
+  },
+  "PhoneTV-0.57.1-mac-intel.dmg": {
+   "sha256": "b4b350dcd610e8d965296a74b2c912668de4273f574b28bdf307600d22a7af55",
+   "size": 111485865
+  }
+ },
+ "previous": "0.52.0"
 }

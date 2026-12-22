@@ -381,8 +381,15 @@ footer a:hover{color:var(--text)}
   fetch('desktop.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
     var v = d.version, base = 'https://github.com/zGenMedia/phone-tv/releases/download/desktop-v' + v + '/PhoneTV-' + v + '-';
     [].forEach.call(document.querySelectorAll('[data-v="desktop"]'), function (e) { e.textContent = 'v' + v; });
-    [].forEach.call(document.querySelectorAll('[data-file]'), function (a) { a.href = base + a.dataset.file; });
     var files = d.files || {};
+    [].forEach.call(document.querySelectorAll('[data-file]'), function (a) {
+      // A package that isn't built yet for this version: offer the one before it, and say which.
+      var name = 'PhoneTV-' + v + '-' + a.dataset.file;
+      if (d.files && !files[name] && d.previous) {
+        a.href = 'https://github.com/zGenMedia/phone-tv/releases/download/desktop-v' + d.previous + '/PhoneTV-' + d.previous + '-' + a.dataset.file;
+        if (a.id !== 'pick-btn' && !/\(v/.test(a.textContent)) a.textContent += ' (v' + d.previous + ')';
+      } else a.href = base + a.dataset.file;
+    });
     Object.keys(files).forEach(function (name) { sumRows.push([{ href: 'https://github.com/zGenMedia/phone-tv/releases/download/desktop-v' + v + '/' + name, text: name }, files[name].sha256]); });
     showSums();
   }).catch(function () { });
