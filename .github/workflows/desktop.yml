@@ -24,7 +24,7 @@ jobs:
         include:
           - { os: windows-2022, kind: windows }
           - { os: macos-15-intel, kind: mac-intel, vlc: intel64 }
-          - { os: macos-15, kind: mac-arm64, vlc: arm64 }
+          - { os: macos-14, kind: mac-arm64, vlc: arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
