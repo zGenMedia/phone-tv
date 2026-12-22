@@ -45,11 +45,21 @@ final class LiveGuide {
         long start, end;
         /** Marked new, or live, in the guide. */
         boolean fresh, live;
+        /** Which episode, when the guide numbers it; zero when it doesn't. */
+        int season, episode;
+        /** The year it was made, when the guide says. */
+        String year = "";
+        /** The guide files it as a film. */
+        boolean film;
+        /** News, sport and the like: never a title the catalog would know, so not for the watched history. */
+        boolean skip;
 
         boolean on(long t) { return start <= t && t < end; }
 
+        /** Older kept guides stop after the sixth field; the rest was added later and is read only when there. */
         String line() {
-            return start + "\t" + end + "\t" + clean(title) + "\t" + clean(about) + "\t" + (fresh ? "n" : "") + (live ? "l" : "");
+            return start + "\t" + end + "\t" + clean(title) + "\t" + clean(about) + "\t" + (fresh ? "n" : "") + (live ? "l" : "")
+                    + "\t" + season + "\t" + episode + "\t" + clean(year) + "\t" + (film ? "f" : "") + (skip ? "s" : "");
         }
     }
 
@@ -250,9 +260,22 @@ final class LiveGuide {
                         case "desc": if (s.about.isEmpty()) s.about = x.nextText().trim(); break;
                         case "new": case "premiere": s.fresh = true; break;
                         case "live": s.live = true; break;
+                        case "date": {
+                            String d = x.nextText().trim();
+                            if (d.length() >= 4 && d.substring(0, 4).matches("\\d{4}")) s.year = d.substring(0, 4);
+                            break;
+                        }
+                        case "category": {
+                            String c = x.nextText().toLowerCase(Locale.ROOT);
+                            if (c.contains("movie") || c.contains("film") || c.contains("cine")) s.film = true;
+                            if (c.contains("news") || c.contains("sport") || c.contains("weather")) s.skip = true;
+                            break;
+                        }
+                        case "episode-num": readEpisode(nz(x.getAttributeValue(null, "system")), x.nextText().trim(), s); break;
                         default: break;
                     }
                 }
+                if (s.season > 0 || s.episode > 0) s.film = false;
                 if (s.about.length() > ABOUT_MAX) s.about = s.about.substring(0, ABOUT_MAX - 1).trim() + "…";
                 for (String k : keys) {
                     List<Show> list = out.get(k);
@@ -263,6 +286,22 @@ final class LiveGuide {
         }
         for (List<Show> list : out.values()) Collections.sort(list, (a, b) -> Long.compare(a.start, b.start));
         return out;
+    }
+
+    /** "1.3." in the xmltv_ns numbering (which counts from zero) or "S02E04" as shown on screen. */
+    private static void readEpisode(String system, String text, Show s) {
+        try {
+            if (system.equals("xmltv_ns")) {
+                String[] parts = text.split("\\.", -1);
+                if (parts.length >= 2 && !parts[0].trim().isEmpty() && !parts[1].trim().isEmpty()) {
+                    s.season = Integer.parseInt(parts[0].trim().split("/")[0].trim()) + 1;
+                    s.episode = Integer.parseInt(parts[1].trim().split("/")[0].trim()) + 1;
+                }
+            } else if (s.season == 0) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("[Ss](\\d{1,3})\\s*[Ee](\\d{1,4})").matcher(text);
+                if (m.find()) { s.season = Integer.parseInt(m.group(1)); s.episode = Integer.parseInt(m.group(2)); }
+            }
+        } catch (NumberFormatException odd) { /* left unnumbered */ }
     }
 
     private static void skip(XmlPullParser x) throws IOException, XmlPullParserException {
@@ -325,6 +364,12 @@ final class LiveGuide {
                     s.about = p[4];
                     s.fresh = p[5].contains("n");
                     s.live = p[5].contains("l");
+                    if (p.length >= 10) {
+                        try { s.season = Integer.parseInt(p[6]); s.episode = Integer.parseInt(p[7]); } catch (NumberFormatException bad) { s.season = s.episode = 0; }
+                        s.year = p[8];
+                        s.film = p[9].contains("f");
+                        s.skip = p[9].contains("s");
+                    }
                     List<Show> list = byChannel.get(p[0]);
                     if (list == null) byChannel.put(p[0], list = new ArrayList<>());
                     list.add(s);

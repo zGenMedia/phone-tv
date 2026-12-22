@@ -588,6 +588,14 @@
     <string name="live_mono">Mono</string>
     <string name="live_sound">Sound</string>
     <string name="live_picture">Picture</string>
+    <string name="live_history_via">Live TV · %1$s</string>
+    <string name="set_live_history">Live TV in watched history</string>
+    <string name="set_live_history_hint">A film or show watched on a channel is added to History once it has been on long enough. News, sport and anything the catalog doesn\'t know are left out.</string>
+    <string name="set_live_after">Counts as watched after</string>
+    <string name="set_live_after_hint">How long a programme has to be watched. A short one counts at its halfway point.</string>
+    <string name="set_live_after_minutes">%1$d min</string>
+    <string name="set_live_trakt">Send Live TV to Trakt</string>
+    <string name="set_live_trakt_hint">Films, and episodes the guide numbers, go to your Trakt history too. A show with no episode number stays in Phone TV only.</string>
     <string name="live_open_guide">TV guide</string>
     <string name="live_guide_nothing">No channel to open the guide on yet</string>
     <string name="set_live_layout">Live TV layout</string>

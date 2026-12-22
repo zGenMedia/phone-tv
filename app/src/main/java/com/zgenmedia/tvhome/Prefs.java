@@ -472,6 +472,22 @@ final class Prefs {
 
     /** How the Live TV tab is laid out: one guide with every group down its side, or the older cards. */
     static final int LIVE_GUIDE = 0, LIVE_CARDS = 1;
+    /** What is watched on Live TV goes into the watched history once it has been on long enough. */
+    boolean liveHistory() { return sp.getBoolean("liveHistory", true); }
+    void setLiveHistory(boolean v) { sp.edit().putBoolean("liveHistory", v).apply(); }
+    /** And on to Trakt, for someone signed in there. */
+    boolean liveToTrakt() { return sp.getBoolean("liveToTrakt", true); }
+    void setLiveToTrakt(boolean v) { sp.edit().putBoolean("liveToTrakt", v).apply(); }
+    /** The marks a viewer can pick from, in minutes. */
+    static final int[] LIVE_MARKS = {5, 10, 15, 20, 30};
+    /** Minutes of a programme that make it count as watched. */
+    int liveWatchedAfter() {
+        int v = sp.getInt("liveWatchedAfter", 10);
+        for (int m : LIVE_MARKS) if (m == v) return v;
+        return 10;
+    }
+    void setLiveWatchedAfter(int minutes) { sp.edit().putInt("liveWatchedAfter", minutes).apply(); }
+
     int liveLayout() { return sp.getInt("liveLayout", LIVE_GUIDE) == LIVE_CARDS ? LIVE_CARDS : LIVE_GUIDE; }
     void setLiveLayout(int v) { sp.edit().putInt("liveLayout", v).apply(); }
 

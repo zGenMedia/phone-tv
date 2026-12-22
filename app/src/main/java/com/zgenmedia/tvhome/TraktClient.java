@@ -145,6 +145,41 @@ final class TraktClient {
         }
     }
 
+    /**
+     * Writes one film or one episode into the signed-in user's Trakt history. A show is never
+     * sent without its episode: Trakt would take that as every episode watched.
+     *
+     * @return true if Trakt added it
+     */
+    boolean addToHistory(String imdb, boolean film, int season, int episode, long at) throws IOException, JSONException {
+        JSONObject body = historyBody(imdb, film, season, episode, at);
+        if (!signedIn() || body == null) return false;
+        if (System.currentTimeMillis() > prefs.traktExpires() - 60_000) renew();
+        String reply;
+        try {
+            reply = new String(Http.post(API + "/sync/history", headers(prefs.traktAccess()), body.toString()), StandardCharsets.UTF_8);
+        } catch (Http.StatusException e) {
+            if (e.code != 401 && e.code != 403) throw e;
+            renew();
+            reply = new String(Http.post(API + "/sync/history", headers(prefs.traktAccess()), body.toString()), StandardCharsets.UTF_8);
+        }
+        JSONObject added = new JSONObject(reply).optJSONObject("added");
+        return added != null && added.optInt("movies") + added.optInt("episodes") > 0;
+    }
+
+    /** What Trakt is sent for one film or one episode; null when there is nothing it could safely be told. */
+    static JSONObject historyBody(String imdb, boolean film, int season, int episode, long at) throws JSONException {
+        if (imdb == null || !imdb.startsWith("tt") || (!film && (season <= 0 || episode <= 0))) return null;
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'.000Z'", Locale.US);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        String when = f.format(new java.util.Date(at));
+        JSONObject ids = new JSONObject().put("imdb", imdb), body = new JSONObject();
+        if (film) body.put("movies", new JSONArray().put(new JSONObject().put("watched_at", when).put("ids", ids)));
+        else body.put("shows", new JSONArray().put(new JSONObject().put("ids", ids).put("seasons", new JSONArray().put(new JSONObject().put("number", season)
+                .put("episodes", new JSONArray().put(new JSONObject().put("number", episode).put("watched_at", when)))))));
+        return body;
+    }
+
     private void renew() throws IOException, JSONException {
         try {
             keep(new JSONObject(post("/oauth/token", new JSONObject().put("refresh_token", prefs.traktRefresh())
