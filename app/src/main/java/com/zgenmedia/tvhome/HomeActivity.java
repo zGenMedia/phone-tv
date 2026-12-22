@@ -3205,7 +3205,8 @@ public class HomeActivity extends Activity {
     private View buildFavoritesRow() {
         LinearLayout row = rowContainer(null);
         View scroller = (View) row.getParent();
-        int w = ui.dp(land() ? 168 : 150), h = w * 9 / 16;
+        // The app tiles follow the Card size setting: as big as the wide cards under them, or the smaller tile for those who liked it.
+        int w = prefs.smallAppTiles() ? cardWidth(land() ? 168 : 150) : cardWidth(land() ? 280 : 236), h = w * 9 / 16;
         for (AppRepository.App a : apps.favorites()) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
             lp.rightMargin = ui.dp(10);
@@ -3678,7 +3679,9 @@ public class HomeActivity extends Activity {
         if (appGrid == null) return;
         appGrid.removeAllViews();
         String q = appFilter.toLowerCase(Locale.ROOT).trim();
-        int cols = land() ? 6 : 3;
+        // Compact fits one more across and Large one fewer, so the Apps page grows and shrinks with the cards too.
+        int size = prefs.cardSize();
+        int cols = land() ? (size == 0 ? 7 : size == 2 ? 5 : 6) : (size == 0 ? 4 : 3);
         int avail = metrics().widthPixels - appGrid.getPaddingLeft() - appGrid.getPaddingRight();
         int tileH = (avail / cols - ui.dp(10)) * 9 / 16;
         int count = 0;

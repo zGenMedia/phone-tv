@@ -528,6 +528,8 @@ final class SettingsScreen implements Overlay {
                 () -> { prefs.setWideCards(!prefs.wideCards()); apply(HOME_SCREEN); });
         choice(shelves, "cardSize", R.string.set_card_size, 0, names(R.string.size_compact, R.string.size_standard, R.string.size_large),
                 prefs.cardSize(), i -> { prefs.setCardSize(i); apply(HOME_SCREEN); });
+        toggle(shelves, "smallApps", R.string.set_small_apps, R.string.set_small_apps_hint, prefs.smallAppTiles(),
+                () -> { prefs.setSmallAppTiles(!prefs.smallAppTiles()); apply(HOME_SCREEN); });
         String[] delays = new String[Prefs.EXPAND_DELAYS.length];
         int current = 0;
         for (int i = 0; i < delays.length; i++) {

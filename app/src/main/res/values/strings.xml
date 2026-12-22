@@ -595,6 +595,8 @@
     <string name="live_not_added_kind">News, sport and weather are not added to History.</string>
     <string name="set_live_notices">Say what was added</string>
     <string name="set_live_notices_hint">A short line on screen when a programme goes into History, and when one can\'t because it has no details.</string>
+    <string name="set_small_apps">Smaller app tiles</string>
+    <string name="set_small_apps_hint">Favorite apps are the same size as the wide cards. Turn this on for the smaller tiles. Both follow Card size.</string>
     <string name="live_history_via">Live TV · %1$s</string>
     <string name="set_live_history">Live TV in watched history</string>
     <string name="set_live_history_hint">A film or an episode watched on a channel is added to History once it has been on long enough. Only what the catalog knows by name can be added. News, sport, weather, infomercials and other programmes with no details are left out.</string>

@@ -3,6 +3,18 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.57.3 (2026-12-22)
+
+### Changed
+- **Favorite apps are the size of the cards.** The app tiles on Home were
+  smaller than the wide cards under them and ignored the Card size setting.
+  They are now the same size as the wide cards and grow and shrink with
+  Compact, Standard and Large.
+- The Apps page follows Card size too: one more tile across on Compact, one
+  fewer on Large.
+- Settings › Home screen › Smaller app tiles brings back the smaller tiles
+  for anyone who prefers them.
+
 ## 0.57.2 (2026-12-22)
 
 ### Fixed

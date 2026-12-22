@@ -76,6 +76,9 @@ final class Prefs {
 
     // --- home layout ---
     static final float[] CARD_SCALES = {0.86f, 1f, 1.18f};
+    /** Favorite app tiles at their old, smaller size and not the size of the wide cards. */
+    boolean smallAppTiles() { return sp.getBoolean("smallAppTiles", false); }
+    void setSmallAppTiles(boolean v) { sp.edit().putBoolean("smallAppTiles", v).apply(); }
     int cardSize() { return clamp(sp.getInt("cardSize", 1), CARD_SCALES.length); }
     void setCardSize(int v) { sp.edit().putInt("cardSize", v).apply(); }
 
