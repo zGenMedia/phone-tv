@@ -11,6 +11,10 @@
    "sha256": "5bce1ecc798b9f09563a815aefeb6f874b241cb4ca3024a0aa1fe2414aa6e4c7",
    "size": 117322266
   },
+  "PhoneTV-0.57.1-mac-arm64.dmg": {
+   "sha256": "18dc935d040d01b196c325f8a2f8e585ba83d5388a812686a3ade462cba5215c",
+   "size": 102259378
+  },
   "PhoneTV-0.57.1-mac-intel.dmg": {
    "sha256": "b4b350dcd610e8d965296a74b2c912668de4273f574b28bdf307600d22a7af55",
    "size": 111485865
