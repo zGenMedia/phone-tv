@@ -879,6 +879,7 @@ final class SettingsScreen implements Overlay {
                 if (LiveWatch.MARKS[i] == prefs.liveWatchedAfter()) at = i;
             }
             choice(tv, "liveAfter", R.string.set_live_after, R.string.set_live_after_hint, marks, at, i -> { prefs.setLiveWatchedAfter(LiveWatch.MARKS[i]); apply(PANE); });
+            toggle(tv, "liveNotices", R.string.set_live_notices, R.string.set_live_notices_hint, prefs.liveNotices(), () -> { prefs.setLiveNotices(!prefs.liveNotices()); apply(PANE); });
             if (a.trakt.signedIn()) toggle(tv, "liveTrakt", R.string.set_live_trakt, R.string.set_live_trakt_hint, prefs.liveToTrakt(), () -> { prefs.setLiveToTrakt(!prefs.liveToTrakt()); apply(PANE); });
         }
         choice(tv, "liveLayout", R.string.set_live_layout, R.string.set_live_layout_hint, names(R.string.live_layout_guide, R.string.live_layout_cards),

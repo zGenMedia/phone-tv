@@ -3,6 +3,22 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.57.2 (2026-12-22)
+
+### Fixed
+- **Live TV history added the show but not the episode.** The episode is now
+  read however the guide writes it: its own episode tag, or "S5 E7",
+  "S05E07", "Season 5, Episode 7" or "5x07" in the title, the episode name or
+  the text about it. When the guide only names the episode, the name is looked
+  up in the catalog's episode list to get its number.
+
+### Added
+- **Phone TV says what it added.** A short line on screen when a programme
+  goes into History ("Added to History: Girlfriends · S5 · E7"), and when one
+  can't because the catalog has no details for it. News, sport and weather say
+  so once. Settings › Sources › Say what was added turns the lines off.
+- The Settings text now spells out what can and can't be added.
+
 ## 0.57.1 (2026-12-22)
 
 ### Changed

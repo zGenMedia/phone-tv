@@ -49,6 +49,8 @@ final class LiveGuide {
         int season, episode;
         /** The year it was made, when the guide says. */
         String year = "";
+        /** The episode's own name, when the guide gives one. */
+        String part = "";
         /** The guide files it as a film. */
         boolean film;
         /** News, sport and the like: never a title the catalog would know, so not for the watched history. */
@@ -59,7 +61,7 @@ final class LiveGuide {
         /** Older kept guides stop after the sixth field; the rest was added later and is read only when there. */
         String line() {
             return start + "\t" + end + "\t" + clean(title) + "\t" + clean(about) + "\t" + (fresh ? "n" : "") + (live ? "l" : "")
-                    + "\t" + season + "\t" + episode + "\t" + clean(year) + "\t" + (film ? "f" : "") + (skip ? "s" : "");
+                    + "\t" + season + "\t" + episode + "\t" + clean(year) + "\t" + (film ? "f" : "") + (skip ? "s" : "") + "\t" + clean(part);
         }
     }
 
@@ -258,6 +260,7 @@ final class LiveGuide {
                     switch (x.getName()) {
                         case "title": if (s.title.isEmpty()) s.title = x.nextText().trim(); break;
                         case "desc": if (s.about.isEmpty()) s.about = x.nextText().trim(); break;
+                        case "sub-title": if (s.part.isEmpty()) s.part = x.nextText().trim(); break;
                         case "new": case "premiere": s.fresh = true; break;
                         case "live": s.live = true; break;
                         case "date": {
@@ -274,6 +277,13 @@ final class LiveGuide {
                         case "episode-num": readEpisode(nz(x.getAttributeValue(null, "system")), x.nextText().trim(), s); break;
                         default: break;
                     }
+                }
+                // Many guides have no episode tag and write "S5 E7" into the episode's name, the title or the text about it.
+                if (s.season <= 0 || s.episode <= 0) {
+                    int[] n = episodeIn(s.part);
+                    if (n == null) n = episodeIn(s.title);
+                    if (n == null) n = episodeIn(s.about);
+                    if (n != null) { s.season = n[0]; s.episode = n[1]; }
                 }
                 if (s.season > 0 || s.episode > 0) s.film = false;
                 if (s.about.length() > ABOUT_MAX) s.about = s.about.substring(0, ABOUT_MAX - 1).trim() + "…";
@@ -302,6 +312,33 @@ final class LiveGuide {
                 if (m.find()) { s.season = Integer.parseInt(m.group(1)); s.episode = Integer.parseInt(m.group(2)); }
             }
         } catch (NumberFormatException odd) { /* left unnumbered */ }
+    }
+
+    private static final java.util.regex.Pattern NUMBERED = java.util.regex.Pattern.compile(
+            "(?i)\\bS(?:eason|eries)?\\s*(\\d{1,2})\\s*[,:.\\-]?\\s*E(?:p(?:isode)?)?\\.?\\s*(\\d{1,3})\\b|\\b(\\d{1,2})x(\\d{2,3})\\b");
+
+    /**
+     * The season and episode written out in a piece of text, however the guide puts it:
+     * "S05E07", "S5 E7", "S5:E7", "Season 5, Episode 7", "Series 5 Ep. 7", "5x07".
+     *
+     * @return {season, episode}, or null when the text doesn't say
+     */
+    static int[] episodeIn(String text) {
+        if (text == null || text.isEmpty()) return null;
+        java.util.regex.Matcher m = NUMBERED.matcher(text);
+        if (!m.find()) return null;
+        try {
+            int season = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(3)), episode = Integer.parseInt(m.group(2) != null ? m.group(2) : m.group(4));
+            return season > 0 && episode > 0 ? new int[]{season, episode} : null;
+        } catch (NumberFormatException odd) {
+            return null;
+        }
+    }
+
+    /** A title with any "S5 E7" taken out of it, for looking the show up by name. */
+    static String withoutEpisode(String title) {
+        String t = NUMBERED.matcher(nz(title)).replaceAll(" ").replaceAll("[\\s\\-:|(\\[]+$", "").replaceAll("\\s+", " ").trim();
+        return t.isEmpty() ? nz(title).trim() : t;
     }
 
     private static void skip(XmlPullParser x) throws IOException, XmlPullParserException {
@@ -369,6 +406,7 @@ final class LiveGuide {
                         s.year = p[8];
                         s.film = p[9].contains("f");
                         s.skip = p[9].contains("s");
+                        if (p.length >= 11) s.part = p[10];
                     }
                     List<Show> list = byChannel.get(p[0]);
                     if (list == null) byChannel.put(p[0], list = new ArrayList<>());
