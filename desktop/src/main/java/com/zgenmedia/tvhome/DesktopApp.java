@@ -1270,8 +1270,7 @@ public class DesktopApp extends Application {
                 String newest = o.optString("version");
                 boolean newer = compare(newest, BuildConfig.VERSION_NAME) > 0;
                 Platform.runLater(() -> {
-                    if (newer) notice("Phone TV " + newest + " is out", o.optString("notes", "A newer version is ready to download."),
-                            "Download", (Runnable) () -> getHostServices().showDocument(installerFor(newest)));
+                    if (newer) offerUpdate(newest, o);
                     else if (asked) notice("Up to date", "This is the newest version, " + BuildConfig.VERSION_NAME + ".");
                 });
             } catch (Exception e) {
@@ -1280,13 +1279,55 @@ public class DesktopApp extends Application {
         });
     }
 
-    /** The installer for this kind of computer, so an update never lands on the Android download. */
-    static String installerFor(String version) {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT), arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
-        String base = "https://github.com/zGenMedia/phone-tv/releases/download/desktop-v" + version + "/PhoneTV-" + version;
-        if (os.contains("win")) return base + "-windows.msi";
-        if (os.contains("mac")) return base + (arch.contains("aarch64") || arch.contains("arm") ? "-mac-arm64.dmg" : "-mac-intel.dmg");
-        return "https://github.com/zGenMedia/phone-tv/releases/tag/desktop-v" + version;
+    /** A newer version is out: one button fetches it, installs it and opens Phone TV again. */
+    private void offerUpdate(String newest, JSONObject o) {
+        final int kind = DesktopUpdate.kind();
+        String notes = o.optString("notes", "A newer version is ready.");
+        if (kind == DesktopUpdate.NONE) {
+            // Not an installed copy (run from source, or a system there is no package for): nothing here can replace itself.
+            notice("Phone TV " + newest + " is out", notes, "Open the Phone TV page", (Runnable) () -> getHostServices().showDocument(SITE));
+            return;
+        }
+        notice("Phone TV " + newest + " is out", notes + "\n\nPhone TV will close, update and open again by itself.",
+                "Update now", (Runnable) () -> runUpdate(newest, o, kind));
+    }
+
+    private void runUpdate(String newest, JSONObject o, int kind) {
+        final String file = DesktopUpdate.fileName(newest, kind, System.getProperty("os.arch", ""));
+        JSONObject about = o.optJSONObject("files") == null ? null : o.optJSONObject("files").optJSONObject(file);
+        final String sha = about == null ? "" : about.optString("sha256");
+        final long size = about == null ? 0 : about.optLong("size");
+        // A panel that stays up while the new version comes down.
+        final javafx.scene.control.Label line = text("Starting…", "dim");
+        final javafx.scene.control.ProgressBar bar = new javafx.scene.control.ProgressBar(0);
+        bar.setMaxWidth(Double.MAX_VALUE);
+        VBox panel = new VBox(14, text("Updating to Phone TV " + newest, "h2"), bar, line);
+        panel.getStyleClass().add("panel");
+        panel.setMaxWidth(560);
+        panel.setMaxHeight(Region.USE_PREF_SIZE);
+        final StackPane shade = new StackPane(panel);
+        shade.getStyleClass().add("shade");
+        root.getChildren().add(shade);
+        io.execute(() -> {
+            try {
+                File pack = DesktopUpdate.fetch(DesktopUpdate.address(newest, file), file, sha, size, (got, total) -> Platform.runLater(() -> {
+                    bar.setProgress(total > 0 ? Math.min(1.0, got / (double) total) : -1);
+                    line.setText((got >> 20) + " MB" + (total > 0 ? " of " + (total >> 20) + " MB" : ""));
+                }));
+                DesktopUpdate.install(pack, kind);
+                Platform.runLater(() -> { line.setText("Installing. Phone TV will open again in a moment."); });
+                Thread.sleep(900);
+                Platform.exit();
+                System.exit(0);
+            } catch (Exception e) {
+                final String why = e.getMessage() == null ? "Something went wrong." : e.getMessage();
+                Platform.runLater(() -> {
+                    root.getChildren().remove(shade);
+                    notice("The update didn't go through", why + " Nothing was changed; this version carries on working.",
+                            "Try again", (Runnable) () -> runUpdate(newest, o, kind));
+                });
+            }
+        });
     }
 
     static int compare(String a, String b) {
