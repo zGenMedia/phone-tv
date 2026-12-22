@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download Phone TV: web, Android, TV boxes, Windows and Mac</title>
+<meta name="description" content="Every version of Phone TV in one place. Try it in your browser with nothing to install, or get it for Android phones, TV boxes, Windows and Mac. Free and open source.">
+<meta name="theme-color" content="#0b0c10">
+<link rel="canonical" href="https://zgenmedia.github.io/phone-tv/download.html">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Phone TV by zGenMedia">
+<meta property="og:title" content="Download Phone TV">
+<meta property="og:description" content="Try it in your browser, or get it for Android, TV boxes, Windows and Mac.">
+<meta property="og:url" content="https://zgenmedia.github.io/phone-tv/download.html">
+<meta property="og:image" content="https://zgenmedia.github.io/phone-tv/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--bg:#0b0c10;--panel:#12141b;--card:#161922;--card2:#1b1f2a;--line:#242836;--line2:#30364a;--text:#eef0f5;--dim:#a3a9b8;--mute:#6f7688;--amber:#ffb547;--green:#5ee6a8}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+header{position:sticky;top:0;z-index:5;background:rgba(11,12,16,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:22px;height:62px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;font-size:17px}
+.brand svg{width:28px;height:28px}
+.nav nav{display:flex;gap:20px;margin-left:auto}
+.nav nav a{color:var(--dim);text-decoration:none;font-size:14.5px}
+.nav nav a:hover{color:var(--text)}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-weight:700;margin:0}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.06;letter-spacing:-.02em;margin:14px 0 14px}
+h2{font-size:26px;letter-spacing:-.01em;margin:0 0 6px}
+h3{font-size:19px;margin:0}
+.lead{color:var(--dim);font-size:18px;max-width:58ch;margin:0}
+.hero{padding:64px 0 34px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 22px;border-radius:999px;font-weight:700;font-size:15.5px;text-decoration:none;border:1px solid transparent;cursor:pointer;white-space:nowrap;transition:transform .12s ease,background .12s ease,border-color .12s ease}
+.btn:hover{transform:translateY(-1px)}
+.btn:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:8px}
+.btn-primary{background:var(--amber);color:#14110a}
+.btn-primary:hover{background:#ffc267}
+.btn-ghost{border-color:var(--line2);color:var(--text);background:transparent}
+.btn-ghost:hover{border-color:#4a5270;background:rgba(255,255,255,.03)}
+.btn svg{width:18px;height:18px;flex:none}
+
+/* the pick for this device */
+.pick{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:30px;padding:20px 22px;border:1px solid var(--line2);border-radius:18px;background:linear-gradient(180deg,#191d28,#141720)}
+.pick .ico{width:46px;height:46px;border-radius:12px;background:rgba(255,181,71,.12);display:grid;place-items:center;flex:none}
+.pick .ico svg{width:26px;height:26px;stroke:var(--amber)}
+.pick .say{flex:1;min-width:220px}
+.pick .say b{display:block;font-size:17px}
+.pick .say span{color:var(--dim);font-size:14.5px}
+
+/* the web version, set apart */
+.web{display:grid;grid-template-columns:1.05fr 1fr;gap:0;border:1px solid var(--line2);border-radius:22px;overflow:hidden;background:var(--card);margin:26px 0 12px}
+.web .words{padding:34px 34px 32px}
+.web .words p{color:var(--dim);margin:10px 0 22px;max-width:46ch}
+.web .shot{background:#0f1117;border-left:1px solid var(--line);min-height:260px;position:relative;overflow:hidden}
+.web .shot img{position:absolute;inset:26px -40px -30px 26px;width:calc(100% + 14px);height:auto;border-radius:12px 0 0 0;border:1px solid var(--line2);box-shadow:0 30px 70px rgba(0,0,0,.55)}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:rgba(94,230,168,.12);color:var(--green)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ticks{list-style:none;padding:0;margin:20px 0 0;display:flex;gap:8px 18px;flex-wrap:wrap;color:var(--dim);font-size:14px}
+.ticks li::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:8px;vertical-align:middle}
+
+section{padding:34px 0}
+.sub{color:var(--dim);margin:0 0 22px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px;display:flex;flex-direction:column}
+.card.mine{border-color:var(--amber);box-shadow:0 0 0 1px rgba(255,181,71,.25) inset}
+.card .top{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.card .ico{width:44px;height:44px;border-radius:12px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;flex:none}
+.card .ico svg{width:24px;height:24px;stroke:var(--text)}
+.card .ver{margin-left:auto;font-size:12.5px;color:var(--dim);border:1px solid var(--line2);padding:4px 10px;border-radius:999px;white-space:nowrap}
+.card p{color:var(--dim);margin:0 0 18px;font-size:15px}
+.card .row{margin-top:auto}
+.meta{list-style:none;padding:0;margin:0 0 20px;display:grid;gap:6px;font-size:14px;color:var(--dim)}
+.meta b{color:var(--text);font-weight:600}
+.note{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:13.5px;color:var(--mute)}
+.here{display:none;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin-left:8px}
+.card.mine .here{display:inline}
+code,.url{font:13.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.url{display:flex;align-items:center;gap:10px;background:#0f1117;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 18px;overflow:hidden}
+.url span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;color:var(--text)}
+.url button{flex:none;background:var(--card2);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:5px 10px;font:600 12.5px system-ui;cursor:pointer}
+
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:10px}
+summary{cursor:pointer;padding:18px 22px;font-weight:600;list-style:none;display:flex;align-items:center;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-left:auto;color:var(--dim);font-size:22px;line-height:1}
+details[open] summary::after{content:"\2212"}
+details .in{padding:0 22px 20px;color:var(--dim);font-size:14.5px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px 9px 0;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;border-top:0}
+td a{color:var(--text)}
+td.sum{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--mute);word-break:break-all}
+footer{border-top:1px solid var(--line);padding:26px 0 46px;color:var(--mute);font-size:13.5px;margin-top:30px}
+footer .foot{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+footer a{color:var(--dim);text-decoration:none}
+footer a:hover{color:var(--text)}
+@media (max-width:860px){
+  .web{grid-template-columns:1fr}
+  .web .shot{border-left:0;border-top:1px solid var(--line);min-height:210px}
+  .grid{grid-template-columns:1fr}
+  .nav nav a.wide{display:none}
+  .hero{padding-top:40px}
+  .web .words{padding:26px 22px}
+  .card{padding:22px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}.btn:hover{transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="./" aria-label="Phone TV home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="7" width="28" height="18" rx="4" fill="none" stroke="#ffb547" stroke-width="2.4"/><path d="M13 12l7 4-7 4z" fill="#ffb547"/><rect x="11" y="27" width="10" height="2" rx="1" fill="#eef0f5"/></svg>
+      Phone TV
+    </a>
+    <nav aria-label="Primary">
+      <a href="./">Home</a>
+      <a class="wide" href="./#features">Features</a>
+      <a class="wide" href="guide.html">Guide</a>
+      <a class="wide" href="./#changelog">What's new</a>
+      <a href="https://github.com/zGenMedia/phone-tv">Source</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="hero">
+      <p class="eyebrow">Download</p>
+      <h1>Get Phone TV</h1>
+      <p class="lead">One app, on whatever you have: a browser tab, an old Android phone, a TV box, a Windows PC or a Mac. Free, open source, no account.</p>
+
+      <div class="pick" id="pick">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+        <div class="say"><b id="pick-title">Try it in your browser</b><span id="pick-line">Nothing to install. Opens in this tab.</span></div>
+        <a class="btn btn-primary" id="pick-btn" href="app/">Open Phone TV</a>
+      </div>
+    </div>
+
+    <div class="web" id="web">
+      <div class="words">
+        <span class="tag">No install</span>
+        <h2 style="margin-top:14px">The web version</h2>
+        <p>The quickest way to see what Phone TV is. It runs in the browser on a computer, a phone or an iPad. Browse the catalog, add your add-ons and services, and pick up where you left off.</p>
+        <div class="row">
+          <a class="btn btn-primary" href="app/">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+            Open the web version
+          </a>
+          <a class="btn btn-ghost" href="#all">See the apps</a>
+        </div>
+        <ul class="ticks"><li>Works on iPhone and iPad</li><li>Nothing to download</li><li>Your setup stays in your browser</li></ul>
+      </div>
+      <div class="shot" aria-hidden="true"><img src="assets/screens/pc-bluestacks-landscape.jpg" alt="" loading="lazy"></div>
+    </div>
+  </div>
+
+  <section id="all">
+    <div class="wrap">
+      <h2>The apps</h2>
+      <p class="sub">The Android app is the complete one, with Live TV and Plex. The Windows and Mac apps have the catalog, your add-ons and their own player.</p>
+      <div class="grid">
+
+        <div class="card" id="c-android">
+          <div class="top">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg></div>
+            <h3>Android phone or tablet<span class="here">This device</span></h3>
+            <span class="ver" data-v="android">v0.57.1</span>
+          </div>
+          <p>The full app, built to run cool on older phones. Plug the phone into a TV and it is your streaming box.</p>
+          <ul class="meta"><li><b>Needs</b> Android 7.1 or newer</li><li><b>Size</b> about 7 MB, extra parts download only if you use them</li></ul>
+          <div class="row">
+            <a class="btn btn-primary" href="downloads/PhoneTV.apk" download>Download the APK</a>
+            <a class="btn btn-ghost" href="./#setup">Setup steps</a>
+          </div>
+          <p class="note">Android asks once to allow installs from your browser. After that the app updates itself. Short on space? <a href="downloads/PhoneTV-base.apk" download>Get the base app (2 MB)</a> and add parts from inside it.</p>
+        </div>
+
+        <div class="card" id="c-tv">
+          <div class="top">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2"/><path d="M8 20.5h8"/></svg></div>
+            <h3>TV box or smart TV<span class="here">This device</span></h3>
+            <span class="ver" data-v="android">v0.57.1</span>
+          </div>
+          <p>NVIDIA Shield, Google TV, Chromecast with Google TV, Fire TV and other Android TV boxes use the same app.</p>
+          <ul class="meta"><li><b>Needs</b> Android TV 7.1 or newer, or Fire OS 6 or newer</li><li><b>How</b> type this address into the Downloader app on the TV</li></ul>
+          <div class="url"><span id="tv-url">https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk</span><button type="button" data-copy="tv-url">Copy</button></div>
+          <div class="row">
+            <a class="btn btn-ghost" href="downloads/PhoneTV.apk" download>Download the APK</a>
+            <a class="btn btn-ghost" href="./#tv">TV steps</a>
+          </div>
+        </div>
+
+        <div class="card" id="c-windows">
+          <div class="top">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5l7.5-1v7H3.5zM13 4.2l7.5-1.2v8.5H13zM3.5 13.5H11v7l-7.5-1zM13 13.5h7.5V21L13 19.8z"/></svg></div>
+            <h3>Windows<span class="here">This device</span></h3>
+            <span class="ver" data-v="desktop">v0.57.1</span>
+          </div>
+          <p>A real Windows program with its own player. No emulator, nothing else to install.</p>
+          <ul class="meta"><li><b>Needs</b> Windows 10 or 11, 64-bit</li><li><b>Size</b> about 120 MB</li></ul>
+          <div class="row">
+            <a class="btn btn-primary" data-file="windows.msi" href="https://github.com/zGenMedia/phone-tv/releases/download/desktop-v0.57.1/PhoneTV-0.57.1-windows.msi">Download the installer</a>
+            <a class="btn btn-ghost" data-file="windows-portable.zip" href="https://github.com/zGenMedia/phone-tv/releases/download/desktop-v0.57.1/PhoneTV-0.57.1-windows-portable.zip">Portable .zip</a>
+          </div>
+          <p class="note">The installer is not code signed yet, so Windows shows a blue "Windows protected your PC" box the first time. Choose <b>More info</b>, then <b>Run anyway</b>. Later updates install from inside the app.</p>
+        </div>
+
+        <div class="card" id="c-mac">
+          <div class="top">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="11.5" rx="1.8"/><path d="M1.5 19.5h21"/></svg></div>
+            <h3>Mac<span class="here">This device</span></h3>
+            <span class="ver" data-v="desktop">v0.57.1</span>
+          </div>
+          <p>A Mac app with its own player. Pick the one that matches your Mac's chip.</p>
+          <ul class="meta"><li><b>Needs</b> a Mac with a current macOS</li><li><b>Which chip?</b> Apple menu, About This Mac. "Apple M" is Apple silicon.</li></ul>
+          <div class="row">
+            <a class="btn btn-primary" data-file="mac-arm64.dmg" href="https://github.com/zGenMedia/phone-tv/releases/download/desktop-v0.57.1/PhoneTV-0.57.1-mac-arm64.dmg">Apple silicon</a>
+            <a class="btn btn-ghost" data-file="mac-intel.dmg" href="https://github.com/zGenMedia/phone-tv/releases/download/desktop-v0.57.1/PhoneTV-0.57.1-mac-intel.dmg">Intel</a>
+          </div>
+          <p class="note">The app is not notarized yet. The first time, open System Settings, Privacy and Security, and choose <b>Open Anyway</b>. Later updates install from inside the app.</p>
+        </div>
+
+        <div class="card" id="c-ios">
+          <div class="top">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 5h3"/></svg></div>
+            <h3>iPhone and iPad<span class="here">This device</span></h3>
+            <span class="ver">Web today</span>
+          </div>
+          <p>There is no App Store version yet. The web version works in Safari today, and you can add it to your Home Screen from the Share menu.</p>
+          <ul class="meta"><li><b>Needs</b> Safari on iOS or iPadOS</li></ul>
+          <div class="row">
+            <a class="btn btn-primary" href="app/">Open the web version</a>
+            <a class="btn btn-ghost" href="iphone.html">Tell me when the app is out</a>
+          </div>
+        </div>
+
+        <div class="card" id="c-source">
+          <div class="top">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5M13.5 5l-3 14"/></svg></div>
+            <h3>Source code</h3>
+            <span class="ver">GPL-3.0</span>
+          </div>
+          <p>Everything on this page is built from the public repository. Read it, build it yourself, or run it on Linux from source.</p>
+          <ul class="meta"><li><b>License</b> GNU GPL version 3</li></ul>
+          <div class="row">
+            <a class="btn btn-ghost" href="https://github.com/zGenMedia/phone-tv">Open the repository</a>
+            <a class="btn btn-ghost" href="https://github.com/zGenMedia/phone-tv/releases">Older versions</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section style="padding-top:8px">
+    <div class="wrap">
+      <h2>Details</h2>
+      <p class="sub">For anyone who wants to check a file before running it.</p>
+
+      <details>
+        <summary>Checksums (SHA-256)</summary>
+        <div class="in">
+          <table>
+            <thead><tr><th>File</th><th>SHA-256</th></tr></thead>
+            <tbody id="sums"><tr><td colspan="2">Loading the current list.</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+
+      <details>
+        <summary>Optional parts for the Android app</summary>
+        <div class="in">
+          <p style="margin-top:0">The app fetches these by itself, and only when you turn on the feature that needs them. They are listed here for devices that have to be set up by hand.</p>
+          <table>
+            <thead><tr><th>Part</th><th>What it adds</th><th>Files</th></tr></thead>
+            <tbody id="parts"><tr><td colspan="3">Loading the current list.</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+
+      <details>
+        <summary>Which one should I pick?</summary>
+        <div class="in">
+          <p style="margin-top:0"><b style="color:var(--text)">Just curious:</b> open the web version. It takes a few seconds and leaves nothing behind.</p>
+          <p><b style="color:var(--text)">Watching on a TV:</b> the Android app, on a TV box or on an old phone plugged into the TV. It has Live TV, the built-in player and can be the box's home screen.</p>
+          <p style="margin-bottom:0"><b style="color:var(--text)">At a desk:</b> the Windows or Mac app. Live TV and Plex are in the Android app only for now.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <a class="brand" href="https://zgenmedia.com" style="color:var(--text);font-size:15px">zGenMedia</a>
+      <a href="./">Phone TV</a>
+      <a href="guide.html">Guide</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="https://github.com/zGenMedia/phone-tv/issues">Report an issue</a>
+      <span style="margin-left:auto">© 2026 zGenMedia · GPL-3.0</span>
+    </div>
+    <p style="margin:16px 0 0;max-width:90ch">Phone TV is an independent project by zGenMedia and is not affiliated with or endorsed by Google, NVIDIA, Apple or Microsoft. Phone TV does not host, provide or stream any content.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var ua = navigator.userAgent, plat = navigator.platform || '';
+  var ios = /iPhone|iPad|iPod/.test(ua) || (plat === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var tv = /Android TV|GoogleTV|AFT[A-Z]|BRAVIA|SHIELD|SmartTV|Chromecast/i.test(ua);
+  var android = /Android/i.test(ua);
+  var win = /Windows/i.test(ua), mac = !ios && /Macintosh|Mac OS X/i.test(ua);
+  var mine = ios ? 'ios' : tv ? 'tv' : android ? 'android' : win ? 'windows' : mac ? 'mac' : '';
+  var desktopFiles = {};
+
+  function byId(id) { return document.getElementById(id); }
+
+  // The card for the device this page is open on, marked and named at the top.
+  function pick() {
+    if (!mine) return;
+    var card = byId('c-' + mine);
+    if (card) card.classList.add('mine');
+    var first = card && card.querySelector('.btn-primary, .btn-ghost[download]');
+    var titles = { ios: 'On an iPhone or iPad: use the web version', tv: 'For this TV: the Android app', android: 'For this phone: the Android app', windows: 'For this PC: the Windows app', mac: 'For this Mac: the Mac app' };
+    var lines = { ios: 'It opens in Safari. Nothing to install.', tv: 'One small file. It updates itself after that.', android: 'One small file. It updates itself after that.', windows: 'An installer with everything inside. It updates itself after that.', mac: 'Pick Apple silicon or Intel below if this guess is wrong.' };
+    byId('pick-title').textContent = titles[mine];
+    byId('pick-line').textContent = lines[mine];
+    var btn = byId('pick-btn');
+    if (mine === 'ios') { btn.textContent = 'Open Phone TV'; btn.href = 'app/'; return; }
+    if (first) {
+      btn.href = first.getAttribute('href');
+      if (first.hasAttribute('download')) btn.setAttribute('download', '');
+      btn.textContent = mine === 'windows' ? 'Download for Windows' : mine === 'mac' ? 'Download for Mac' : 'Download the app';
+      if (first.dataset.file) btn.dataset.file = first.dataset.file;
+    }
+  }
+
+  function row(cells, sumAt) {
+    var tr = document.createElement('tr');
+    cells.forEach(function (c, i) {
+      var td = document.createElement('td');
+      if (i === sumAt) td.className = 'sum';
+      if (c && c.href) { var a = document.createElement('a'); a.href = c.href; a.textContent = c.text; td.appendChild(a); }
+      else if (Array.isArray(c)) c.forEach(function (x, n) { if (n) td.appendChild(document.createTextNode(', ')); var a = document.createElement('a'); a.href = x.href; a.textContent = x.text; td.appendChild(a); });
+      else td.textContent = c || '';
+      tr.appendChild(td);
+    });
+    return tr;
+  }
+
+  var sums = byId('sums'), sumRows = [];
+  function showSums() {
+    sums.textContent = '';
+    if (!sumRows.length) { sums.appendChild(row(['The list could not be loaded just now.', ''])); return; }
+    sumRows.forEach(function (r) { sums.appendChild(row(r, 1)); });
+  }
+
+  // The Android app's version, its checksum, and its optional parts.
+  fetch('version.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
+    [].forEach.call(document.querySelectorAll('[data-v="android"]'), function (e) { e.textContent = 'v' + v.versionName; });
+    sumRows.unshift([{ href: 'downloads/PhoneTV.apk', text: 'PhoneTV.apk (Android ' + v.versionName + ')' }, v.sha256]);
+    showSums();
+    var about = { formats: 'Extra sound and picture formats: DTS and Dolby sound, some 10-bit video, styled subtitles.', torrents: 'Plays torrents on the device itself. Not needed with a download service.', engine: 'A second player, for files the usual one cannot read.' };
+    var parts = byId('parts');
+    parts.textContent = '';
+    Object.keys(v.plugIns || {}).forEach(function (name) {
+      var files = Object.keys(v.plugIns[name]).map(function (abi) { return { href: v.plugIns[name][abi].url, text: abi }; });
+      parts.appendChild(row([name.charAt(0).toUpperCase() + name.slice(1), about[name] || '', files]));
+    });
+  }).catch(function () { showSums(); byId('parts').textContent = ''; });
+
+  // The computer app's version: every Windows and Mac link follows it.
+  fetch('desktop.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    var v = d.version, base = 'https://github.com/zGenMedia/phone-tv/releases/download/desktop-v' + v + '/PhoneTV-' + v + '-';
+    [].forEach.call(document.querySelectorAll('[data-v="desktop"]'), function (e) { e.textContent = 'v' + v; });
+    [].forEach.call(document.querySelectorAll('[data-file]'), function (a) { a.href = base + a.dataset.file; });
+    var files = d.files || {};
+    Object.keys(files).forEach(function (name) { sumRows.push([{ href: 'https://github.com/zGenMedia/phone-tv/releases/download/desktop-v' + v + '/' + name, text: name }, files[name].sha256]); });
+    showSums();
+  }).catch(function () { });
+
+  // On a Mac the browser can sometimes say which chip it has; when it can, lead with that one.
+  if (mac && navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+    navigator.userAgentData.getHighEntropyValues(['architecture']).then(function (h) {
+      if (h.architecture !== 'x86') return;
+      var card = byId('c-mac'), a = card.querySelector('[data-file="mac-arm64.dmg"]'), b = card.querySelector('[data-file="mac-intel.dmg"]');
+      a.className = 'btn btn-ghost'; b.className = 'btn btn-primary';
+      b.parentNode.insertBefore(b, a);
+      pick();
+    }).catch(function () { });
+  }
+
+  [].forEach.call(document.querySelectorAll('[data-copy]'), function (b) {
+    b.addEventListener('click', function () {
+      var text = byId(b.dataset.copy).textContent;
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+        b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600);
+      }).catch(function () { });
+    });
+  });
+
+  pick();
+})();
+</script>
+</body>
+</html>
