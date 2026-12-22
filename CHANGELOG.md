@@ -3,6 +3,17 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.57.1 (2026-12-22)
+
+### Changed
+- **The computer app updates itself.** When a newer version is out, one
+  button (Update now) fetches it with a progress bar, checks it arrived
+  whole, closes Phone TV, installs and opens it again. It no longer opens a
+  download page in the browser. This works for the Windows installer, the
+  Windows portable folder and the Mac app.
+- The computer app catches up with the phone and TV versions: Live TV watch
+  history settings are shared, small films get cast photos and a top picture.
+
 ## 0.57.0 (2026-12-21)
 
 ### Added
