@@ -25,7 +25,7 @@ final class SetupGuide implements Overlay {
     /** Off in tests, which start with an empty device every time and aren't about the guide. */
     static boolean offer = true;
 
-    private static final String PARTS = "parts", BRING = "bring", ADDONS = "addons", SERVICE = "service",
+    private static final String START = "start", PARTS = "parts", BRING = "bring", ADDONS = "addons", SERVICE = "service",
             TRAKT = "trakt", PLEX = "plex", LIVE = "live", LIGHTS = "lights", CHECK = "check", DONE = "done";
     /** What the last check on the Check page found, in a line, so the page can say it was done. */
     private String checked = "";
@@ -78,6 +78,7 @@ final class SetupGuide implements Overlay {
     /** The pages there are, given the parts that are switched on. */
     private List<String> pages() {
         List<String> p = new ArrayList<>();
+        if (firstRun) p.add(START); // a new install picks first: look around with the demo, or set it up
         p.add(PARTS);
         p.add(BRING);
         if (Features.on(a, Features.MOVIES)) { p.add(ADDONS); p.add(SERVICE); p.add(TRAKT); p.add(PLEX); }
@@ -152,18 +153,19 @@ final class SetupGuide implements Overlay {
             foot.addView(back, spaced());
         }
         boolean last = DONE.equals(page);
+        boolean choose = START.equals(page); // its two rows are the way on, so it has no Next
         boolean skip = !last && !PARTS.equals(page) && done.isEmpty();
         TextView next = ui.primary(a.getString(last ? R.string.first_finish : skip ? R.string.first_skip : R.string.first_next));
         next.setTag("guide:next");
         next.setOnClickListener(v -> { if (last) finish(); else { at++; build(); focusFirst(); } });
-        foot.addView(next, spaced());
+        if (!choose) foot.addView(next, spaced());
         if (!last && firstRun) {
             TextView later = ui.pill(a.getString(R.string.first_later), 0x00000000, Ui.MUTED);
             later.setOnClickListener(v -> finish());
             foot.addView(later);
         }
         column.addView(foot);
-        if (first == null || !done.isEmpty() || last) first = next;
+        if (!choose && (first == null || !done.isEmpty() || last)) first = next;
         a.main.postDelayed(watch, 1000);
     }
 
@@ -184,6 +186,48 @@ final class SetupGuide implements Overlay {
         else a.main.postDelayed(watch, 1000);
     }
 
+    /** How many pages come after the one where the parts are ticked. */
+    private int after() {
+        List<String> p = pages();
+        return p.size() - 1 - p.indexOf(PARTS);
+    }
+
+    /**
+     * The demo: a ready made look and a sample list, so there is something to see strait away.
+     * It signs in to nothing and brings no sources, so nothing plays untill the viewer adds
+     * their own. The guide stays in Settings for when they want to do that.
+     */
+    private void demo() {
+        final String text;
+        final List<String> links = new ArrayList<>();
+        try (java.io.InputStream in = a.getResources().openRawResource(R.raw.demo_setup)) {
+            org.json.JSONObject o = new org.json.JSONObject(new String(Http.readAll(in), java.nio.charset.StandardCharsets.UTF_8));
+            org.json.JSONArray list = o.optJSONArray("addons");
+            for (int i = 0; list != null && i < list.length(); i++) links.add(list.optString(i));
+            o.remove("addons"); // put in quietly below, with no dialog to close
+            text = o.toString();
+        } catch (java.io.IOException | org.json.JSONException | RuntimeException e) {
+            a.toast(a.getString(R.string.setup_failed, String.valueOf(e.getMessage())));
+            return;
+        }
+        a.main.removeCallbacks(watch);
+        markDone(a);
+        a.closeOverlay();
+        a.applySetup(text);
+        a.partsChanged();
+        new Thread(() -> {
+            int in = 0;
+            for (String link : links) {
+                try { Addons.of(a).install(link); in++; }
+                catch (java.io.IOException | org.json.JSONException | RuntimeException e) { /* one that is down can be added later */ }
+            }
+            if (in > 0) a.main.post(a::render);
+        }, "demo-addons").start();
+        a.showNotice(a.getString(R.string.first_demo_in_title), a.getString(R.string.first_demo_in_body),
+                new String[]{a.getString(R.string.first_demo_look), a.getString(R.string.first_run)},
+                new Runnable[]{null, () -> a.showPage(new SetupGuide(a, false))});
+    }
+
     private void finish() {
         a.main.removeCallbacks(watch);
         markDone(a);
@@ -202,6 +246,7 @@ final class SetupGuide implements Overlay {
 
     private int title(String page) {
         switch (page) {
+            case START: return R.string.first_start_title;
             case BRING: return R.string.first_bring_title;
             case ADDONS: return R.string.first_addons_title;
             case SERVICE: return R.string.first_service_title;
@@ -217,6 +262,7 @@ final class SetupGuide implements Overlay {
 
     private int body(String page) {
         switch (page) {
+            case START: return R.string.first_start_body;
             case BRING: return R.string.first_bring_body;
             case ADDONS: return R.string.first_addons_body;
             case SERVICE: return R.string.first_service_body;
@@ -264,10 +310,14 @@ final class SetupGuide implements Overlay {
 
     private void fill(String page, LinearLayout column) {
         switch (page) {
+            case START:
+                offer(column, R.string.first_start_demo, R.string.first_start_demo_about, this::demo);
+                offer(column, R.string.first_start_own, R.string.first_start_own_about, () -> { at++; build(); focusFirst(); });
+                break;
             case PARTS:
                 for (final String part : Features.ALL) column.addView(check(part));
                 // How long this will take, worked out from what's ticked.
-                TextView count = ui.label(a.getResources().getQuantityString(R.plurals.first_parts_count, pages().size() - 1, pages().size() - 1), 13, Ui.MUTED, null);
+                TextView count = ui.label(a.getResources().getQuantityString(R.plurals.first_parts_count, after(), after()), 13, Ui.MUTED, null);
                 count.setPadding(0, ui.dp(12), 0, 0);
                 column.addView(count);
                 break;

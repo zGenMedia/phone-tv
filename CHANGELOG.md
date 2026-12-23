@@ -3,6 +3,22 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.59.0 (2026-12-23)
+
+### Added
+- **A demo to start with.** A new install now opens on a choice: Try the demo,
+  or Set it up myself. The demo puts a ready-made look and a sample list in
+  place in one press, so there is something to look around straight away. It
+  signs in to nothing and brings no sources, so nothing plays until you add
+  your own add-ons. Set it up myself is the set-up guide as it was, and the
+  guide stays in Settings, System for later either way.
+- **The same choice on Windows and Mac**, asked once the first time the app
+  opens on a computer that has nothing set up.
+- **Try the demo in the web version**, next to Open a setup file and Start
+  fresh.
+- **Links at the foot of the web version** to the Phone TV website and to
+  zGenMedia.
+
 ## 0.58.0 (2026-12-22)
 
 ### Added

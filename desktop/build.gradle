@@ -51,7 +51,7 @@ tasks.register('shareCore') {
 }
 
 sourceSets.main.java.srcDirs = ['src/main/java', 'shim', genDir]
-sourceSets.main.resources.srcDirs = ['src/main/resources', genDir.map { new File(it.asFile, 'res') }]
+sourceSets.main.resources.srcDirs = ['src/main/resources', '../app/src/main/res/raw', genDir.map { new File(it.asFile, 'res') }]
 compileJava.dependsOn shareCore
 processResources.dependsOn shareCore
 compileJava.options.encoding = 'UTF-8'

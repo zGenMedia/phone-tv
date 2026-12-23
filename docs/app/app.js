@@ -103,11 +103,12 @@
   function start() {
     var box = el('div', 'start');
     box.appendChild(el('h1', null, 'Phone TV on the web'));
-    box.appendChild(el('div', 'dim', 'Have Phone TV on a TV or phone? In its Settings choose Save setup to a file, then open that file here. Your add-ons and list come with it.'));
+    box.appendChild(el('div', 'dim', 'Have Phone TV on a TV or phone? In its Settings choose Save setup to a file, then open that file here. Your add-ons and list come with it. New here? Try the demo to look around first, or start fresh and add your own.'));
     var drop = el('div', 'drop');
     drop.appendChild(el('div', null, 'Drop your setup file here'));
     var acts = el('div', 'actions'); acts.style.justifyContent = 'center'; acts.style.marginTop = '14px';
     acts.appendChild(button('pill primary', 'Open a setup file', pickFile));
+    acts.appendChild(button('pill', 'Try the demo', demo));
     acts.appendChild(button('pill', 'Start fresh', function () { setup = tidy({}); keep(); render(); }));
     drop.appendChild(acts); box.appendChild(drop);
     drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
@@ -115,6 +116,16 @@
     drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
     box.appendChild(el('div', 'dim', 'Phone TV comes with no content. It shows what your own add-ons offer. Everything you set up here stays in this browser; save a setup file to keep it or to carry it to another device.'));
     page.appendChild(box);
+  }
+
+  // The demo: a sample list to look around with. It brings no sources, so nothing plays untill add-ons are added.
+  function demo() {
+    fetch('demo-setup.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (o) {
+      setup = tidy(o);
+      keep();
+      go('#/'); render();
+      notice('This is the demo', 'A sample list is in, so have a look around. Phone TV comes with no films or shows of its own, so nothing plays until you add your own add-ons under Add-ons. Everything in the demo can be changed or removed.');
+    }).catch(function () { notice('The demo didn\u2019t load', 'Check the connection and try again, or start fresh.'); });
   }
 
   function pickFile() { var f = document.getElementById('file'); f.value = ''; f.onchange = function () { if (f.files[0]) readFile(f.files[0]); }; f.click(); }

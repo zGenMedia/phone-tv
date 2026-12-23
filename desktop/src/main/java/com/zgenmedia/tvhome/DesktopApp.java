@@ -140,6 +140,39 @@ public class DesktopApp extends Application {
         else if (open.equals("settings")) tabs.get(5).fire();
         else if (open.startsWith("tt")) push(details(MediaItem.catalog(open, open.contains(":") ? "series" : System.getProperty("phonetv.type", "movie"), "", "")));
         checkForUpdate(false);
+        welcome();
+    }
+
+    /** A computer that has never run Phone TV is asked once: look around with the demo, or set it up. */
+    private void welcome() {
+        final android.content.SharedPreferences own = ctx.getSharedPreferences("desktop", 0);
+        if (own.getBoolean("welcomed", false)) return;
+        own.edit().putBoolean("welcomed", true).apply();
+        // Someone who had Phone TV before this question existed already has there own setup.
+        if (!addons.all().isEmpty() || Library.of(ctx).titleCount() > 0) return;
+        notice("Welcome to Phone TV", "Start with the demo to look around right away, or set Phone TV up as your own. The demo is a ready-made look and a sample list. "
+                + "Nothing is signed in and nothing plays until you add your own add-ons. You can do the other one later.",
+                "Try the demo", (Runnable) this::demo, "Set it up myself", (Runnable) () -> tabs.get(4).fire());
+    }
+
+    private void demo() {
+        final String text;
+        try (java.io.InputStream in = DesktopApp.class.getResourceAsStream("/demo_setup.json")) {
+            if (in == null) throw new java.io.IOException("no demo");
+            text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) { notice("The demo didn't load", String.valueOf(e.getMessage())); return; }
+        io.execute(() -> {
+            String said;
+            try { said = DesktopSetup.apply(ctx, prefs, text); }
+            catch (Exception e) { said = null; }
+            final boolean ok = said != null;
+            Platform.runLater(() -> {
+                if (!ok) { notice("The demo didn't load", "Nothing was changed. You can still set Phone TV up under Add-ons and Settings."); return; }
+                tabs.get(0).fire();
+                notice("This is the demo", "The look and the sample list are in, so have a look around. Phone TV comes with no films or shows of its own, so nothing plays yet. "
+                        + "Add your own under Add-ons and Settings when you are ready. Everything in the demo can be changed or removed.");
+            });
+        });
     }
 
     private void selfTest(File report) {

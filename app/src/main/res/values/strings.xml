@@ -414,6 +414,15 @@
     <string name="first_later">Finish later</string>
     <string name="first_again">Settings › System › Set-up guide opens this again.</string>
     <string name="first_connected">Connected</string>
+    <string name="first_start_title">Welcome to Phone TV</string>
+    <string name="first_start_body">Start with the demo to look around right away, or set Phone TV up as your own. You can do the other one later.</string>
+    <string name="first_start_demo">Try the demo</string>
+    <string name="first_start_demo_about">A ready-made look and a sample list, in one press. Nothing is signed in and nothing plays until you add your own add-ons.</string>
+    <string name="first_start_own">Set it up myself</string>
+    <string name="first_start_own_about">Pick what you want, then connect your add-ons, services and Live TV one page at a time.</string>
+    <string name="first_demo_in_title">This is the demo</string>
+    <string name="first_demo_in_body">The look and the sample list are in, so have a look around. Phone TV comes with no films, shows or channels of its own, so nothing plays yet. When you are ready, Settings › System › Set-up guide connects your own add-ons and services. Everything in the demo can be changed or removed.</string>
+    <string name="first_demo_look">Look around</string>
     <string name="first_parts_title">What would you like Phone TV to do?</string>
     <string name="first_parts_body">Phone TV is always your home screen for apps. Tick what you want on top of that. The menus only show what you pick, and you can change it at any time in Settings.</string>
     <string name="first_bring_title">Already set up on another device?</string>
