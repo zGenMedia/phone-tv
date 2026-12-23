@@ -68,3 +68,7 @@ h2 { font-size:19px; margin:0; }
 .code{font-size:34px;font-weight:800;letter-spacing:.18em;text-align:center;padding:14px;margin:12px 0;border-radius:14px;background:rgba(255,255,255,.08);user-select:all}
 .split .pill{flex:none}
 @media (max-width:700px){.split{flex-wrap:wrap}.split > :first-child{flex:1 1 100%}}
+
+#foot { display:flex; flex-wrap:wrap; gap:8px 24px; justify-content:center; padding:28px 28px calc(28px + env(safe-area-inset-bottom)); margin-top:40px; border-top:1px solid var(--soft); color:var(--dim); font-size:14px; }
+#foot a { color:var(--text); text-decoration:underline; text-underline-offset:3px; }
+#foot a:hover, #foot a:focus-visible { color:var(--ring); }
