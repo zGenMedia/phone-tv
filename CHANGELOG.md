@@ -3,6 +3,31 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.58.0 (2026-12-22)
+
+### Added
+- **A Library in the web version.** The My list tab is now Library, with three
+  parts: Saved, History and Continue watching. A film can be marked as watched
+  from its page.
+- **History that follows you, through Trakt.** Sign in to Trakt in the web
+  version with a short code, the way a TV does. What you finish watching or
+  mark as watched goes to your Trakt history, titles you save go to your Trakt
+  watchlist, and what Trakt has from your other devices shows in the web
+  Library.
+- **The TV and phone app sends what you finish to Trakt.** Signed in to Trakt,
+  a film or episode watched to the end in Phone TV's player, or a film marked
+  watched by hand, is added to your Trakt history. Settings › Sources › Send
+  what I watch to Trakt turns it off. A whole show is never sent without its
+  episode.
+
+### Changed
+- **A new website.** The front page now opens with a table of every device
+  Phone TV runs on and what it does on each. Nothing was taken out; the
+  Windows, Mac and file-size details that had gone out of date were put right.
+  The pages no longer load fonts from Google.
+- The privacy page says what is now sent to Trakt, and what the web version
+  keeps in your browser.
+
 ## 0.57.3 (2026-12-22)
 
 ### Changed

@@ -7,7 +7,7 @@
 <title>Privacy | Phone TV by zGenMedia</title>
 <meta name="description" content="What Phone TV keeps, what it sends and to whom. No accounts, analytics or ads.">
 <meta name="author" content="zGenMedia">
-<meta name="theme-color" content="#0b0c10">
+<meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://zgenmedia.github.io/phone-tv/privacy.html">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -41,9 +41,6 @@
 }
 </script>
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 
 <style>
 :root{
@@ -220,6 +217,7 @@ footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--mute);fo
 section{padding:72px 0}
 @media(min-width:1000px){.grid.four{grid-template-columns:repeat(4,1fr)}}
 </style>
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 
@@ -247,7 +245,7 @@ section{padding:72px 0}
     <div class="wrap">
       <p class="eyebrow">Privacy</p>
       <h1 style="margin-top:16px;max-width:18ch">Your TV, <em>your business.</em></h1>
-      <p class="lead" style="margin:22px 0 0">Phone TV has no accounts, no analytics, no ads and no server of its own. This page lists everything it keeps and every place it talks to. Last updated 17 November 2026.</p>
+      <p class="lead" style="margin:22px 0 0">Phone TV has no accounts, no analytics, no ads and no server of its own. This page lists everything it keeps and every place it talks to. Last updated 23 December 2026.</p>
     </div>
   </section>
 
@@ -270,7 +268,8 @@ section{padding:72px 0}
         <li><b>Wikidata, Wikimedia Commons and Wikipedia</b> for banner suggestions, cast lists, actor photos, short biographies, and, when a streaming app is installed, whether a title is on it. These requests contain the titles and names you look at.</li>
         <li><b>GitHub Pages</b> (this site) to check for updates and download them.</li>
         <li><b>Plex</b>, only if you link it: plex.tv to sign in, then your own Plex server for your libraries, Continue watching and watch history.</li>
-        <li><b>Trakt</b>, only if you sign in or add a username or lists: to read your watch history, watchlist, collection and public lists. Phone TV only reads from Trakt; it never changes your Trakt data. Signing out removes the token from the device and asks Trakt to cancel it.</li>
+        <li><b>Trakt</b>, only if you sign in or add a username or lists: to read your watch history, watchlist, collection and public lists, and, while you are signed in, to add the films and episodes you finish (or mark as watched) to your Trakt history. Settings has a switch for that, and for Live TV separately. The web version also adds the titles you save to your Trakt watchlist. Signing out removes the token from the device and asks Trakt to cancel it.</li>
+<li><b>The web version</b> keeps your add-ons, library and Trakt sign-in in your own browser's storage. Nothing is sent to zGenMedia. Clearing the site's data, or Setup, Forget this browser's setup, removes it.</li>
         <li><b>Set up from a phone or computer</b>: while that screen is open, Phone TV serves one small page to your own home network so you can paste add-on links and keys from another device. It needs the code shown on the TV, closes with the screen, and nothing leaves your network.</li>
         <li><b>Shared links</b>: a link you share names only the subject (its kind, public catalog id and name), nothing about you. The link opens a page on zgenmedia.com, which, like any website, sees the address of whoever opens it; it keeps no record of links or of who opens them.</li>
         <li><b>Top 10s you post</b>, only if you say yes when you first share one (or turn on "Post shared top 10s" in Settings): the list (the title, each scene's time, its episode and the name you gave it) and the display name you choose, if any, are kept on zgenmedia.com/tv/scenes, where anyone can see them. With it goes a random key made on your device, so that device can update or take down its own list; the site keeps only a scrambled copy of the key, and it says nothing about who you are. Votes work the same way: one per device or browser, kept as a scrambled key, with no account. Changing the list, or "Take it off zgenmedia.com", replaces or removes it. Other people's lists are fetched from the same place to show on a title's page; turn that off in Settings and they aren't.</li>

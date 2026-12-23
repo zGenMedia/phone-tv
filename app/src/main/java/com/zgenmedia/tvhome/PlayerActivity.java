@@ -1606,6 +1606,7 @@ public final class PlayerActivity extends Activity {
         if (finishedMarked || id == null) return;
         finishedMarked = true;
         noteInHistory();
+        if (liveKey == null) TraktSend.watched(this, id, type, episodeId); // watched to the end: Trakt hears of it too
         Progress progress = Progress.of(this);
         if (episodeId == null) { progress.remove(id); return; }
         Progress.Entry e = new Progress.Entry();

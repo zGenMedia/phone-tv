@@ -932,6 +932,7 @@ final class SettingsScreen implements Overlay {
         if (a.trakt.signedIn()) {
             String who = prefs.traktAccount().isEmpty() ? a.getString(R.string.trakt_connected) : prefs.traktAccount();
             action(lists, "traktAccount", a.getString(R.string.set_trakt_signout), a.getString(R.string.set_trakt_account_hint), who, a::signOutTrakt);
+            toggle(lists, "traktSend", R.string.set_trakt_send, R.string.set_trakt_send_hint, prefs.traktSendWatched(), () -> { prefs.setTraktSendWatched(!prefs.traktSendWatched()); apply(PANE); });
         } else {
             action(lists, "traktAccount", a.getString(R.string.set_trakt_signin), a.getString(R.string.set_trakt_account_hint), null, a::signInTrakt);
         }

@@ -281,7 +281,11 @@ final class DetailsScreen implements Overlay {
                 a.libraryChanged(true);
             });
             watchedButton = shelfButton(second, () -> {
-                if (a.library.isWatched(item)) a.library.forget(item); else a.library.watched(item, "", a.getString(R.string.library_marked));
+                if (a.library.isWatched(item)) a.library.forget(item);
+                else {
+                    a.library.watched(item, "", a.getString(R.string.library_marked));
+                    TraktSend.watched(a, item.id, item.isShow() ? "series" : "movie", null); // a film marked by hand; a whole show is never sent
+                }
                 a.libraryChanged(false);
             });
             labelShelfButtons();

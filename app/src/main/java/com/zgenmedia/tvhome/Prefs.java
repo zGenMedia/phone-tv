@@ -478,6 +478,9 @@ final class Prefs {
     /** What is watched on Live TV goes into the watched history once it has been on long enough. */
     boolean liveHistory() { return sp.getBoolean("liveHistory", true); }
     void setLiveHistory(boolean v) { sp.edit().putBoolean("liveHistory", v).apply(); }
+    /** Films and episodes watched to the end go to the Trakt history of someone signed in. */
+    boolean traktSendWatched() { return sp.getBoolean("traktSendWatched", true); }
+    void setTraktSendWatched(boolean v) { sp.edit().putBoolean("traktSendWatched", v).apply(); }
     /** A short word on screen when a programme is added, or can't be. */
     boolean liveNotices() { return sp.getBoolean("liveNotices", true); }
     void setLiveNotices(boolean v) { sp.edit().putBoolean("liveNotices", v).apply(); }

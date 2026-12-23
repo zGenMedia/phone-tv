@@ -64,3 +64,7 @@ h2 { font-size:19px; margin:0; }
 
 .card .bar{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.16);margin-top:4px;overflow:hidden}
 .card .bar span{display:block;height:100%;background:#f1f3f4}
+
+.code{font-size:34px;font-weight:800;letter-spacing:.18em;text-align:center;padding:14px;margin:12px 0;border-radius:14px;background:rgba(255,255,255,.08);user-select:all}
+.split .pill{flex:none}
+@media (max-width:700px){.split{flex-wrap:wrap}}

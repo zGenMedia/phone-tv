@@ -4,7 +4,7 @@
   'use strict';
   var CINEMETA = 'https://v3-cinemeta.strem.io';
   var GENRES = ['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller'];
-  var TABS = [['', 'For you'], ['movies', 'Movies'], ['shows', 'Shows'], ['list', 'My list'], ['addons', 'Add-ons'], ['setup', 'Setup']];
+  var TABS = [['', 'For you'], ['movies', 'Movies'], ['shows', 'Shows'], ['list', 'Library'], ['addons', 'Add-ons'], ['setup', 'Setup']];
   var page = document.getElementById('page'), layer = document.getElementById('layer'), tabs = document.getElementById('tabs');
   var seen = {}; // titles met while browsing, so a page opens with its name and picture at once
 
@@ -96,7 +96,7 @@
     var close = button('pill primary', 'Close', function () { layer.textContent = ''; });
     acts.appendChild(close); p.appendChild(acts); layer.appendChild(p); close.focus();
   }
-  function saved(id) { return setup.library.titles.some(function (t) { return t.id === id; }); }
+  function saved(id) { return setup.library.titles.some(function (t) { return t.id === id; }) || (trakt && traktData.watchlist.some(function (t) { return t.id === id; })); }
 
   // ---------------------------------------------------------------- pages
 
@@ -128,7 +128,7 @@
       setup = tidy(o);
       if (had) { // opened over an existing setup: nothing already here is lost
         had.addons.forEach(function (a) { if (setup.addons.map(baseOf).indexOf(baseOf(a)) < 0) setup.addons.push(a); });
-        had.library.titles.forEach(function (t) { if (!saved(t.id)) setup.library.titles.push(t); });
+        had.library.titles.forEach(function (t) { if (!setup.library.titles.some(function (x) { return x.id === t.id; })) setup.library.titles.push(t); });
         had.progress.forEach(function (p) { // whichever side stopped later wins
           var mine = setup.progress.filter(function (x) { return x.id === p.id; })[0];
           if (!mine) setup.progress.push(p); else if ((p.updated || 0) > (mine.updated || 0)) setup.progress[setup.progress.indexOf(mine)] = p;
@@ -240,11 +240,183 @@
     });
   }
 
-  function myList() {
-    var head = el('div', 'pad'); head.appendChild(el('h2', null, 'My list')); page.appendChild(head);
-    var grid = el('div', 'grid'); page.appendChild(grid);
-    setup.library.titles.slice().sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); }).forEach(function (t) { grid.appendChild(card(item(t, t.type))); });
-    if (!setup.library.titles.length) head.appendChild(el('div', 'dim', 'Nothing saved yet. Open a title and choose Add to my list.'));
+  // ---------------------------------------------------------------- library
+
+  // The library is three things: what was saved, what was watched, and what was stopped part-way.
+  // It lives in this browser. Signed in to Trakt, saves and watches go there as well and come back
+  // from there, so the same history is on every device signed in to the same Trakt account.
+  var TRAKT = 'https://api.trakt.tv', TRAKT_APP = 'xMP2zUN8jBPGYd-GAjuUrfycdFD6W34bFEYW_3HpDUk';
+  var trakt = null, traktData = { history: [], watchlist: [], at: 0 };
+  try { trakt = JSON.parse(localStorage.getItem('phonetv.trakt') || 'null'); } catch (e) { trakt = null; }
+  try { traktData = JSON.parse(localStorage.getItem('phonetv.trakt.data') || 'null') || traktData; } catch (e) { /* fetched again */ }
+
+  function traktKeep() {
+    if (trakt) localStorage.setItem('phonetv.trakt', JSON.stringify(trakt)); else { localStorage.removeItem('phonetv.trakt'); localStorage.removeItem('phonetv.trakt.data'); }
+  }
+  function traktAsk(path, body, again) {
+    var head = { 'Content-Type': 'application/json', 'trakt-api-version': '2', 'trakt-api-key': TRAKT_APP };
+    if (trakt && trakt.access && !/^\/oauth\//.test(path)) head.Authorization = 'Bearer ' + trakt.access;
+    return fetch(TRAKT + path, { method: body ? 'POST' : 'GET', headers: head, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+      if (r.status === 401 && trakt && trakt.refresh && !again && !/^\/oauth\//.test(path)) return traktRenew().then(function () { return traktAsk(path, body, true); });
+      if (!r.ok) { var e = new Error('Trakt answered ' + r.status); e.status = r.status; throw e; }
+      return r.status === 204 ? {} : r.json();
+    });
+  }
+  function traktTook(o) {
+    trakt = { access: o.access_token, refresh: o.refresh_token, expires: ((o.created_at || Date.now() / 1000) + (o.expires_in || 0)) * 1000, user: trakt && trakt.user || '' };
+    traktKeep();
+  }
+  function traktRenew() {
+    return traktAsk('/oauth/token', { refresh_token: trakt.refresh, client_id: TRAKT_APP, grant_type: 'refresh_token', redirect_uri: 'urn:ietf:wg:oauth:2.0:oob' }).then(traktTook, function (e) {
+      if (e.status === 400 || e.status === 401) { trakt = null; traktKeep(); } // refused for good: signed out here, so the page offers to sign in again
+      throw e;
+    });
+  }
+  // Sign in the way a TV does: a short code typed at trakt.tv on any device. No password ever comes here.
+  function traktSignIn() {
+    traktAsk('/oauth/device/code', { client_id: TRAKT_APP }).then(function (c) {
+      var stop = false, body = el('div'), code = el('div', 'code', c.user_code), link = el('a', 'pill', 'Open trakt.tv/activate');
+      link.href = c.verification_url || 'https://trakt.tv/activate'; link.target = '_blank'; link.rel = 'noopener';
+      body.appendChild(el('div', 'dim', 'On this or any other device, open trakt.tv/activate and type this code. This page carries on by itself once you have.'));
+      body.appendChild(code); body.appendChild(link);
+      notice('Sign in to Trakt', body);
+      var ends = Date.now() + (c.expires_in || 600) * 1000;
+      (function wait() {
+        if (stop || !layer.contains(code)) return; // the panel was closed
+        if (Date.now() > ends) { notice('That code ran out', 'Start the sign-in again for a new one.'); return; }
+        setTimeout(function () {
+          traktAsk('/oauth/device/token', { code: c.device_code, client_id: TRAKT_APP }).then(function (o) {
+            stop = true; traktTook(o);
+            return traktAsk('/users/settings').then(function (me) { trakt.user = (me.user && me.user.username) || ''; traktKeep(); }, function () { });
+          }).then(function () {
+            layer.textContent = '';
+            // Titles already saved here go up to the Trakt watchlist. Older history stays here: sending it again
+            // on every sign-in would count the same watch twice on Trakt.
+            return traktSend('/sync/watchlist', setup.library.titles).catch(function () { });
+          }).then(traktPull).then(render, function (e) {
+            if (stop) { render(); return; }
+            if (e.status === 400 || e.status === 429) wait(); // still waiting for the code, or asked to slow down
+            else notice('The sign-in ended', 'Trakt stopped waiting for that code. Start again for a new one.');
+          });
+        }, Math.max(1, c.interval || 5) * 1000);
+      })();
+    }, function () { notice('Trakt didn\u2019t answer', 'Try the sign-in again in a moment.'); });
+  }
+  // Titles and watches in the form Trakt takes. A show is only ever sent with its episode:
+  // sent bare, Trakt would mark every episode of it watched.
+  function traktBody(list, forHistory) {
+    var movies = [], shows = [], byShow = {};
+    list.forEach(function (t) {
+      if (!/^tt\d+$/.test(t.id || '')) return;
+      var when = forHistory && t.at ? new Date(t.at).toISOString() : undefined, ep = /S(\d+)\D+E(\d+)/.exec(t.episode || '');
+      if (t.type === 'movie') { movies.push(when ? { ids: { imdb: t.id }, watched_at: when } : { ids: { imdb: t.id } }); return; }
+      if (!forHistory) { shows.push({ ids: { imdb: t.id } }); return; }
+      if (!ep) return;
+      var show = byShow[t.id] || (byShow[t.id] = { ids: { imdb: t.id }, seasons: [] });
+      var season = show.seasons.filter(function (x) { return x.number === Number(ep[1]); })[0];
+      if (!season) { season = { number: Number(ep[1]), episodes: [] }; show.seasons.push(season); }
+      season.episodes.push({ number: Number(ep[2]), watched_at: when });
+      if (shows.indexOf(show) < 0) shows.push(show);
+    });
+    return movies.length || shows.length ? { movies: movies, shows: shows } : null;
+  }
+  function traktSend(path, list) {
+    var body = trakt ? traktBody(list, /history/.test(path)) : null;
+    return body ? traktAsk(path, body) : Promise.resolve();
+  }
+  function traktPull() {
+    if (!trakt) return Promise.resolve();
+    function plain(x, kind) { var m = x[kind] || {}; return { id: (m.ids || {}).imdb || '', type: kind === 'movie' ? 'movie' : 'series', title: m.title || '', year: String(m.year || '') }; }
+    return Promise.all([traktAsk('/sync/history?limit=200'), traktAsk('/sync/watchlist?limit=300')]).then(function (got) {
+      traktData.history = got[0].map(function (h) {
+        var t = plain(h, h.type === 'movie' ? 'movie' : 'show');
+        t.episode = h.episode ? 'S' + h.episode.season + ' \u00b7 E' + h.episode.number : ''; t.via = 'Trakt'; t.at = Date.parse(h.watched_at) || 0; t.times = 1;
+        return t;
+      }).filter(function (t) { return t.id; });
+      traktData.watchlist = got[1].filter(function (w) { return w.type === 'movie' || w.type === 'show'; }).map(function (w) {
+        var t = plain(w, w.type); t.savedAt = Date.parse(w.listed_at) || 0; return t;
+      }).filter(function (t) { return t.id; });
+      traktData.at = Date.now();
+      try { localStorage.setItem('phonetv.trakt.data', JSON.stringify(traktData)); } catch (e) { /* shown this visit, fetched again next */ }
+    });
+  }
+
+  /** A title has been watched: written into the history here, and on Trakt for someone signed in. */
+  function watchedNow(t, episodeId, toTrakt) {
+    var ep = /^tt\d+:(\d+):(\d+)$/.exec(episodeId || '');
+    var w = { id: t.id, type: ep ? 'series' : t.type, title: t.title, year: t.year || '', episode: ep ? 'S' + ep[1] + ' \u00b7 E' + ep[2] : '', via: 'Phone TV web', at: Date.now(), times: 1 };
+    setup.library.watched.push(w);
+    if (setup.library.watched.length > 500) setup.library.watched.splice(0, setup.library.watched.length - 500);
+    keep();
+    if (toTrakt !== false) traktSend('/sync/history', [w]).catch(function () { });
+    return w;
+  }
+  function saveTitle(t) {
+    setup.library.titles.push(t); keep();
+    traktSend('/sync/watchlist', [t]).then(function () { if (trakt) traktData.watchlist.push(t); }, function () { });
+  }
+  function unsaveTitle(id) {
+    var gone = setup.library.titles.filter(function (t) { return t.id === id; }).concat(traktData.watchlist.filter(function (t) { return t.id === id; }));
+    setup.library.titles = setup.library.titles.filter(function (t) { return t.id !== id; });
+    traktData.watchlist = traktData.watchlist.filter(function (t) { return t.id !== id; });
+    keep();
+    if (gone.length) traktSend('/sync/watchlist/remove', [gone[0]]).catch(function () { });
+  }
+  function savedList() { // this browser's saves and Trakt's watchlist as one list, newest first, each title once
+    var out = [], have = {};
+    setup.library.titles.concat(trakt ? traktData.watchlist : []).forEach(function (t) { if (!have[t.id]) { have[t.id] = 1; out.push(t); } });
+    return out.sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
+  }
+  function historyList() { // the same watch told by both sides (same title, same episode, same day) is one line
+    var out = [], have = {};
+    setup.library.watched.concat(trakt ? traktData.history : []).sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).forEach(function (w) {
+      var key = w.id + '|' + (w.episode || '') + '|' + new Date(w.at || 0).toDateString();
+      if (!have[key]) { have[key] = 1; out.push(w); }
+    });
+    return out;
+  }
+
+  function myList(part) {
+    part = part === 'history' || part === 'continue' ? part : 'saved';
+    var head = el('div', 'pad'); head.appendChild(el('h2', null, 'Library')); page.appendChild(head);
+    // Where the library is kept, said plainly, with the one button that changes it.
+    var keptLine = el('div', 'split'), words = el('div', 'dim');
+    if (trakt) {
+      words.textContent = 'Signed in to Trakt' + (trakt.user ? ' as ' + trakt.user : '') + '. What you finish watching or mark as watched here goes to your Trakt history, what you save goes to your watchlist, and what Trakt has from your other devices shows here.';
+      keptLine.appendChild(words);
+      keptLine.appendChild(button('pill', 'Refresh', function () { traktPull().then(render, function () { notice('Trakt didn\u2019t answer', 'What is shown is from the last time it did.'); }); }));
+      keptLine.appendChild(button('pill', 'Sign out', function () { trakt = null; traktData = { history: [], watchlist: [], at: 0 }; traktKeep(); render(); }));
+    } else {
+      words.textContent = 'Kept in this browser. Sign in to Trakt (free) and your history follows you: to any other browser, and to Phone TV on a TV or phone signed in to the same account. Saved titles go to your Trakt watchlist.';
+      keptLine.appendChild(words);
+      keptLine.appendChild(button('pill primary', 'Sign in to Trakt', traktSignIn));
+    }
+    head.appendChild(keptLine);
+    var chips = el('div', 'chips');
+    [['saved', 'Saved'], ['history', 'History'], ['continue', 'Continue watching']].forEach(function (c) {
+      chips.appendChild(button('chip' + (c[0] === part ? ' on' : ''), c[1], function () { go('#/list/' + c[0]); }));
+    });
+    page.appendChild(chips);
+    if (trakt && Date.now() - (traktData.at || 0) > 5 * 60000) traktPull().then(function () { if (/^#\/list/.test(location.hash)) render(); }, function () { });
+    if (part === 'saved') {
+      var grid = el('div', 'grid'), list = savedList(); page.appendChild(grid);
+      list.forEach(function (t) { grid.appendChild(card(item(t, t.type))); });
+      if (!list.length) page.insertBefore(el('div', 'pad dim', 'Nothing saved yet. Open a film or show and choose Add to my list.'), grid);
+    } else if (part === 'history') {
+      var box = el('div', 'pad'), all = historyList(); page.appendChild(box);
+      if (!all.length) box.appendChild(el('div', 'dim', 'Nothing watched yet. A film or episode goes here once it has played for two minutes, or when you choose Mark as watched on its page.'));
+      all.slice(0, 300).forEach(function (w) {
+        var b = button('line', null, function () { go('#/title/' + (w.type === 'movie' ? 'movie' : 'series') + '/' + encodeURIComponent(w.id)); });
+        var day = w.at ? new Date(w.at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+        b.appendChild(el('div', 'one', dots(w.title || w.id, w.episode)));
+        b.appendChild(el('div', 'dim one', dots(day, w.via, w.year)));
+        box.appendChild(b);
+      });
+    } else {
+      var holder = el('div'); page.appendChild(holder);
+      continueRow(holder);
+      if (!holder.children.length) holder.appendChild(el('div', 'pad dim', 'Nothing stopped part-way. A film or episode you leave before the end waits here, with the next episode after one you finish.'));
+    }
   }
 
   function title(type, id) {
@@ -255,12 +427,22 @@
     var summary = el('div', null, known.summary), cast = el('div', 'dim'), eps = el('div');
     if (type !== 'series') acts.appendChild(button('pill primary', 'Play', function () { go('#/watch/movie/' + encodeURIComponent(id)); }));
     var save = button('pill', '', function () {
-      if (saved(id)) setup.library.titles = setup.library.titles.filter(function (t) { return t.id !== id; });
-      else { var m = seen[id] || known; setup.library.titles.push({ id: id, type: type, title: m.title, year: m.year || '', genres: m.genres || '', rating: m.rating || '', summary: m.summary || '', savedAt: Date.now() }); }
-      keep(); label();
+      if (saved(id)) unsaveTitle(id);
+      else { var m = seen[id] || known; saveTitle({ id: id, type: type, title: m.title, year: m.year || '', genres: m.genres || '', rating: m.rating || '', summary: m.summary || '', savedAt: Date.now() }); }
+      label();
     });
     function label() { save.textContent = saved(id) ? 'Remove from my list' : 'Add to my list'; }
     label(); acts.appendChild(save);
+    // A film can be ticked off by hand, for what was watched somewhere this page can't see. Episodes are ticked from their own list.
+    if (type !== 'series') {
+      var tick = button('pill', '', function () {
+        if (seenIt()) return;
+        var m = seen[id] || known; watchedNow({ id: id, type: 'movie', title: m.title, year: m.year || '' }, ''); ticked();
+      });
+      var seenIt = function () { return historyList().some(function (w) { return w.id === id; }); };
+      var ticked = function () { tick.textContent = seenIt() ? 'Watched' : 'Mark as watched'; };
+      ticked(); acts.appendChild(tick);
+    }
     [name, meta, acts, summary, cast, eps].forEach(function (n) { inner.appendChild(n); });
     wrap.appendChild(art); wrap.appendChild(inner); page.appendChild(wrap);
     getJson(CINEMETA + '/meta/' + type + '/' + encodeURIComponent(id) + '.json').then(function (o) {
@@ -349,7 +531,13 @@
     if (/\.m3u8(\?|$)/i.test(url) && window.Hls && window.Hls.isSupported() && !video.canPlayType('application/vnd.apple.mpegurl')) {
       hls = new window.Hls(); hls.on(window.Hls.Events.ERROR, function (e, d) { if (d.fatal) fail(); }); hls.loadSource(url); hls.attachMedia(video);
     } else video.src = url;
-    var mark = function () { if (video.currentTime > 120 && seen[idOf()]) { video.removeEventListener('timeupdate', mark); var t = seen[idOf()]; setup.library.watched.push({ id: t.id, type: t.type, title: t.title, year: t.year || '', episode: '', via: 'Phone TV web', at: Date.now(), times: 1 }); keep(); } };
+    var mark = function () { if (video.currentTime > 120 && seen[idOf()]) { video.removeEventListener('timeupdate', mark); lastWatch = watchedNow(seen[idOf()], isEp ? whole : '', false); } };
+    // In this browser's history after two minutes; on to Trakt once it is nearly through, the same rule the TV app uses.
+    var lastWatch = null, sentUp = false;
+    video.addEventListener('timeupdate', function () {
+      if (sentUp || !lastWatch || !isFinite(video.duration) || video.duration <= 0 || video.currentTime / video.duration < 0.9) return;
+      sentUp = true; traktSend('/sync/history', [lastWatch]).catch(function () { });
+    });
     function idOf() { return decodeURIComponent((location.hash.split('/')[3] || '')).split(':')[0]; }
     // Where it stopped, kept the way the TV app keeps it: picked up here, and carried in a setup file.
     var whole = decodeURIComponent(location.hash.split('/')[3] || ''), isEp = /^tt\d+:\d+:\d+$/.test(whole), lastKept = 0;
@@ -421,7 +609,7 @@
     }));
     box.appendChild(acts);
     box.appendChild(el('h2', null, 'What the web version does'));
-    box.appendChild(el('div', 'dim', 'It browses, searches and keeps your list, and plays sources that are direct links in formats a browser handles (MP4, WebM, HLS). For other files it hands the link to a player on your device. Torrents, Live TV, Plex and service sign-ins are in the apps: Android, Windows and Mac.'));
+    box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and plays sources that are direct links in formats a browser handles (MP4, WebM, HLS). For other files it hands the link to a player on your device. Torrents, Live TV, Plex and service sign-ins are in the apps: Android, Windows and Mac.'));
     var get = el('a', 'pill', 'Get the apps'); get.href = '../'; get.style.justifySelf = 'start'; box.appendChild(get);
     page.appendChild(box);
   }
@@ -438,7 +626,7 @@
     TABS.forEach(function (t) { var a = el('a', 'tab' + (t[0] === at ? ' on' : ''), t[1]); a.href = '#/' + t[0]; tabs.appendChild(a); });
     if (at === 'movies') browse('movie');
     else if (at === 'shows') browse('series');
-    else if (at === 'list') myList();
+    else if (at === 'list') myList(parts[1]);
     else if (at === 'addons') addonsPage();
     else if (at === 'setup') setupPage();
     else if (at === 'search') results(decodeURIComponent(parts.slice(1).join('/')));
