@@ -10,6 +10,14 @@ version is shown in the app's footer and at the top of Settings.
   modes (Fit, Fill, 16:9, 4:3, Stretch, Panorama and the zooms) with the one in
   use marked. The choice is kept for that channel.
 
+### Web version
+- **Laid out for phones and tablets.** On a phone the tabs sit along the bottom
+  in reach of a thumb. On a tablet every tab shows, posters are larger and the
+  featured title fills more of the screen.
+- **A title's page is no longer empty below the fold.** It shows the poster
+  beside the details and a row of more of the same kind underneath.
+- Short pages keep the footer at the bottom of the screen.
+
 ## 0.59.0 (2026-12-23)
 
 ### Added

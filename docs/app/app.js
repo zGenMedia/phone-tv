@@ -432,7 +432,10 @@
 
   function title(type, id) {
     var known = seen[id] || { id: id, type: type, title: '', backdrop: '', summary: '' };
-    var wrap = el('div', 'backdrop'), art = el('img'), inner = el('div', 'inner');
+    var wrap = el('div', 'backdrop'), art = el('img'), inner = el('div', 'inner'), facts = el('div', 'facts');
+    var cover = el('img', 'cover'), below = el('div', 'pad under'), more = el('div');
+    cover.alt = ''; cover.hidden = true; cover.onload = function () { cover.hidden = false; }; cover.onerror = function () { cover.hidden = true; };
+    if (known.poster) cover.src = known.poster;
     art.alt = ''; if (known.backdrop) art.src = known.backdrop;
     var name = el('h1', null, known.title), meta = el('div', 'dim', dots(known.year, known.genres)), acts = el('div', 'actions');
     var summary = el('div', null, known.summary), cast = el('div', 'dim'), eps = el('div');
@@ -454,15 +457,25 @@
       var ticked = function () { tick.textContent = seenIt() ? 'Watched' : 'Mark as watched'; };
       ticked(); acts.appendChild(tick);
     }
-    [name, meta, acts, summary, cast, eps].forEach(function (n) { inner.appendChild(n); });
+    [name, meta, acts, summary, cast].forEach(function (n) { facts.appendChild(n); });
+    inner.appendChild(cover); inner.appendChild(facts);
     wrap.appendChild(art); wrap.appendChild(inner); page.appendChild(wrap);
+    below.appendChild(eps); page.appendChild(below); page.appendChild(more);
     getJson(CINEMETA + '/meta/' + type + '/' + encodeURIComponent(id) + '.json').then(function (o) {
       var d = o.meta || {}, m = item(d, type);
       name.textContent = m.title; if (m.backdrop) art.src = m.backdrop;
       summary.textContent = m.summary;
       meta.textContent = dots(m.year, d.runtime, m.genres, m.rating && 'IMDb ' + m.rating);
       if (d.cast && d.cast.length) cast.textContent = 'With ' + d.cast.slice(0, 6).join(', ');
+      if (m.poster && !cover.getAttribute('src')) cover.src = m.poster;
       if (type === 'series' && d.videos && d.videos.length) episodes(eps, id, d.videos);
+      // More of the same kind underneath, so the page is not left empty below a film.
+      var kind = (d.genres || d.genre || [])[0], what = type === 'series' ? 'shows' : 'movies';
+      row(more, kind ? 'More ' + kind + ' ' + what : 'Popular ' + what, function () {
+        return catalog(CINEMETA, type, 'top', kind ? 'genre=' + encodeURIComponent(kind) : '').then(function (items) {
+          return items.filter(function (x) { return x.id !== id; });
+        });
+      });
     }).catch(function () { });
   }
 
