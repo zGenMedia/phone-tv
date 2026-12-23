@@ -142,10 +142,32 @@ code,pre,.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-
 .tvset img{border-radius:7px;width:100%}
 .tvset::after{content:"";position:absolute;left:38%;right:38%;bottom:-16px;height:16px;background:linear-gradient(180deg,#22253a,#0d0f1c);border-radius:0 0 10px 10px}
 .tvset::before{content:"";position:absolute;left:26%;right:26%;bottom:-22px;height:7px;border-radius:6px;background:#191c2e}
-.handset{position:absolute;right:0;bottom:0;width:23%;border-radius:22px;padding:6px;background:#06070d;box-shadow:0 0 0 1.5px rgba(255,255,255,.22),0 30px 60px -18px rgba(0,0,0,.9)}
-.handset img{border-radius:17px;width:100%}
+.handset{position:absolute;right:0;bottom:0;width:23%}
+.phone{position:relative;border-radius:14% / 6.6%;padding:3.2%;background:linear-gradient(160deg,#2b2e42,#05060c 40%);box-shadow:0 0 0 1.5px rgba(255,255,255,.26),0 30px 60px -18px rgba(0,0,0,.9)}
+.phone img{border-radius:11% / 5.2%;width:100%}
+.phone::before{content:"";position:absolute;z-index:2;top:3.4%;left:50%;width:26%;height:2.4%;transform:translateX(-50%);border-radius:999px;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.phone::after{content:"";position:absolute;right:-1.6%;top:22%;width:1.6%;height:9%;border-radius:0 3px 3px 0;background:#3a3d55}
+.phone.droid::before{width:5%;height:2.3%;border-radius:50%;top:2.6%}
+.tablet{position:relative;border-radius:22px;padding:14px;background:linear-gradient(160deg,#2b2e42,#07080f 45%);box-shadow:0 0 0 1.5px rgba(255,255,255,.22),0 40px 80px -30px rgba(0,0,0,.9)}
+.tablet img{border-radius:9px;width:100%}
+.tablet::before{content:"";position:absolute;left:5px;top:50%;width:5px;height:5px;border-radius:50%;background:#3b3f5c;transform:translateY(-50%)}
+.monitor{position:relative;padding-bottom:13%}
+.monitor .screen{border-radius:12px;padding:9px 9px 26px;background:linear-gradient(180deg,#1c1e2e,#090a13);box-shadow:0 0 0 1px rgba(255,255,255,.16),0 50px 100px -30px rgba(63,125,255,.55)}
+.monitor .screen img{border-radius:5px;width:100%}
+.monitor::before{content:"";position:absolute;left:44%;right:44%;bottom:3.4%;top:auto;height:10.2%;background:linear-gradient(90deg,#23263a,#3a3e5b,#23263a)}
+.monitor::after{content:"";position:absolute;left:31%;right:31%;bottom:0;height:3.6%;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,#3a3e5b,#191b2c)}
+.remote{position:absolute;right:1%;bottom:-4%;width:8.5%;aspect-ratio:1/3.6;border-radius:999px;background:linear-gradient(180deg,#2a2d44,#0c0d18);box-shadow:0 0 0 1px rgba(255,255,255,.2),0 24px 40px -12px rgba(0,0,0,.9)}
+.remote::before{content:"";position:absolute;left:16%;right:16%;top:11%;aspect-ratio:1;border-radius:50%;border:3px solid #6b7096;background:radial-gradient(circle,#8a8fb5 0 22%,transparent 24%)}
+.remote::after{content:"";position:absolute;left:50%;top:44%;width:18%;aspect-ratio:1;border-radius:50%;background:#ffb62e;transform:translateX(-50%);box-shadow:0 260% 0 #5d6187,0 520% 0 #5d6187}
+.duo{position:relative;padding:0 7% 8% 0}
+.duo .handset{width:25%}
+.trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px;margin-top:64px}
+.trio h3{margin-top:20px}
+.trio p{color:var(--dim);font-size:15.5px;margin-top:6px}
 .laptop{position:relative;margin:0 5%}
-.laptop .lid{border-radius:14px 14px 0 0;padding:10px 10px 0;background:#0a0b14;box-shadow:0 0 0 1px rgba(255,255,255,.16)}
+.laptop .lid{position:relative;border-radius:14px 14px 0 0;padding:14px 10px 0;background:#0a0b14;box-shadow:0 0 0 1px rgba(255,255,255,.16)}
+.laptop .lid::before{content:"";position:absolute;top:4px;left:50%;width:6px;height:6px;border-radius:50%;background:#2c3050;transform:translateX(-50%)}
+.laptop::before{content:"";position:absolute;z-index:1;left:42%;right:42%;bottom:10px;height:6px;border-radius:0 0 8px 8px;background:#0d0f1c}
 .laptop .lid img{border-radius:6px 6px 0 0;width:100%}
 .laptop::after{content:"";display:block;height:16px;margin:0 -6%;border-radius:0 0 18px 18px;background:linear-gradient(180deg,#3a3f5e,#171a2d);box-shadow:0 30px 50px -20px rgba(0,0,0,.8)}
 .browser{border-radius:14px;overflow:hidden;background:#0a0b14;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 50px 100px -30px rgba(49,208,255,.5)}
@@ -163,6 +185,8 @@ section{padding:104px 0}
 .sec-head .lead{margin-top:16px}
 .kicker{display:block;font-size:15px;font-weight:800;margin-bottom:12px;background:linear-gradient(90deg,var(--cyan),#a394ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:center}
+.two > *,.hero .wrap > *{min-width:0}
+.term pre,.tree{max-width:100%}
 .two.top-align{align-items:start}
 .alt{background:linear-gradient(180deg,#0b0f2a,#0a0d24)}
 .glow{background:radial-gradient(800px 420px at 15% 20%,rgba(122,92,255,.32),transparent 65%),radial-gradient(700px 420px at 90% 80%,rgba(49,208,255,.16),transparent 65%),#090c22}
@@ -306,7 +330,8 @@ footer .legal{margin-top:22px;color:var(--mute);font-size:13.5px;max-width:110ch
 .nextstep button{position:absolute;right:12px;top:8px;border:0;background:none;color:#fff;font-size:26px;cursor:pointer;line-height:1}
 
 @media (max-width:1020px){
-  .hero .wrap,.two{grid-template-columns:1fr;gap:44px}
+  .hero .wrap,.two{grid-template-columns:minmax(0,1fr);gap:44px}
+  .trio{grid-template-columns:minmax(0,1fr)}
   .stage{margin-right:0}
   .hero{padding:52px 0 84px}
   .devs{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -322,6 +347,8 @@ footer .legal{margin-top:22px;color:var(--mute);font-size:13.5px;max-width:110ch
   .devs,.feats,.guidecards,.steps.across{grid-template-columns:1fr}
   .gallery figure:nth-child(n){grid-column:span 12}
   .gallery figure:nth-child(2){max-width:240px}
+  .chips{gap:6px}
+  .kit[style]{grid-template-columns:1fr !important}
   .top nav{display:none}
   .top .btn{margin-left:auto}
   .plexcode .big{font-size:68px}
@@ -382,7 +409,7 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
       </div>
       <div class="stage">
         <div class="tvset"><img src="assets/screens/pc-bluestacks-landscape.jpg" width="1600" height="900" alt="Phone TV home screen in landscape: featured show banner, Your apps shelf and Top picks row" fetchpriority="high"></div>
-        <div class="handset"><img src="assets/screens/phone-portrait.jpg" width="720" height="1280" alt="Phone TV home screen in portrait on an Android phone"></div>
+        <div class="handset"><div class="phone droid"><img src="assets/screens/phone-portrait.jpg" width="720" height="1280" alt="Phone TV home screen in portrait on an Android phone"></div></div>
       </div>
     </div>
   </div>
@@ -530,6 +557,28 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
     </div>
   </section>
 
+  <section id="live" class="alt">
+    <div class="wrap">
+      <div class="two">
+        <div class="duo">
+          <div class="tvset"><img src="assets/screens/live-guide.jpg" width="1600" height="900" loading="lazy" alt="Phone TV's TV guide: channel groups down the left, the channel playing at the top, and each channel's programmes against time"></div>
+          <div class="handset"><div class="phone droid"><img src="assets/screens/live-phone.jpg" width="822" height="1720" loading="lazy" alt="The same TV guide on a phone held upright"></div></div>
+        </div>
+        <div>
+          <span class="kicker">Live TV</span>
+          <h2>A real TV guide, from your own playlist.</h2>
+          <p class="lead" style="margin-top:18px">Add an M3U link or an Xtream login and Phone TV builds the guide: every group down the left, the channel still playing in the corner, and what's on against the clock. It works with a remote on the TV and with a finger on a phone.</p>
+          <ul class="chips"><li>Groups and favorites</li><li>Search that forgives typos</li><li>Swipe or press to change channel</li><li>History, and Trakt if you use it</li></ul>
+        </div>
+      </div>
+      <div class="trio">
+        <figure><div class="tvset"><img src="assets/screens/live-channel.jpg" width="1600" height="900" loading="lazy" alt="A channel playing full screen with its banner: programme name, time left and what is on next"></div><h3>On a channel</h3><p>The banner says what is on, how long is left and what follows. Up and down change the channel.</p></figure>
+        <figure><div class="tvset"><img src="assets/screens/live-controls.jpg" width="1600" height="900" loading="lazy" alt="The row on a channel: Pause, TV guide, History and Options, then the other channels in the group"></div><h3>One press for the row</h3><p>Pause, the guide, history and options, with the group's other channels beside them. Up from there for playback buttons, down for the fuller menu.</p></figure>
+      </div>
+      <p class="cap" style="margin-top:26px">Pictures of the Live TV screens with made-up channels. Phone TV comes with no channels of its own.</p>
+    </div>
+  </section>
+
   <section id="tv" class="glow">
     <div class="wrap two top-align">
       <div>
@@ -542,11 +591,17 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
           <pre id="tv-url">https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk</pre>
         </div>
       </div>
+      <div>
+      <div class="duo" style="padding:0 12% 7% 0;margin-bottom:34px">
+        <div class="tvset"><img src="assets/screens/pc-bluestacks-landscape.jpg" width="1600" height="900" loading="lazy" alt="Phone TV as the home screen on a TV"></div>
+        <span class="remote" aria-hidden="true"></span>
+      </div>
       <ol class="steps">
         <li><h3>Sideload it</h3><p>Use the <em>Downloader</em> app or ADB. On Fire TV, first allow <em>Install unknown apps</em> under My Fire TV › Developer options.</p></li>
         <li><h3>Open Phone TV</h3><p>It appears in your apps row. D-pad moves, OK selects, MENU opens options.</p></li>
         <li><h3>Optional: replace the home screen</h3><p>A switch in Settings puts Phone TV in front of the stock launcher. Where the TV won't allow it from Settings, <em>Set up on this TV</em> does it with the TV's own wireless debugging, no computer. Fire TV can also be set with two ADB commands, listed in the README.</p></li>
       </ol>
+      </div>
     </div>
   </section>
 
@@ -579,19 +634,22 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
         </ol>
       </div>
       <div class="gallery">
-        <figure><div class="shotcard"><img src="assets/screens/pc-bluestacks-landscape.jpg" width="1600" height="900" loading="lazy" alt="Phone TV running fullscreen on a Windows PC"></div><figcaption>On a Windows PC, fullscreen</figcaption></figure>
-        <figure><div class="shotcard"><img src="assets/screens/phone-portrait.jpg" width="720" height="1280" loading="lazy" alt="Phone TV home screen in portrait on an Android phone"></div><figcaption>On an Android phone, portrait. It turns with the phone.</figcaption></figure>
-        <figure><div class="shotcard"><img src="assets/screens/details-page.jpg" width="1600" height="900" loading="lazy" alt="Phone TV title page: artwork, synopsis, cast, buttons for Stremio, Nuvio, Plex and Trailer, and the episode list"></div><figcaption>A title's page: pick how to watch</figcaption></figure>
-        <figure><div class="shotcard"><img src="assets/screens/settings-page.jpg" width="1600" height="900" loading="lazy" alt="Phone TV settings page: sections on the left, banner and shelf options on the right"></div><figcaption>Settings: sections on the left, applied as you choose</figcaption></figure>
+        <figure><div class="monitor"><div class="screen"><img src="assets/screens/pc-bluestacks-landscape.jpg" width="1600" height="900" loading="lazy" alt="Phone TV running fullscreen on a Windows PC"></div></div><figcaption>On a Windows PC, fullscreen</figcaption></figure>
+        <figure><div class="phone droid"><img src="assets/screens/phone-portrait.jpg" width="720" height="1280" loading="lazy" alt="Phone TV home screen in portrait on an Android phone"></div><figcaption>On an Android phone, portrait. It turns with the phone.</figcaption></figure>
+        <figure><div class="tvset"><img src="assets/screens/details-page.jpg" width="1600" height="900" loading="lazy" alt="Phone TV title page: artwork, synopsis, cast, buttons for Stremio, Nuvio, Plex and Trailer, and the episode list"></div><figcaption style="margin-top:34px">A title's page on the TV: pick how to watch</figcaption></figure>
+        <figure><div class="tablet"><img src="assets/screens/settings-page.jpg" width="1600" height="900" loading="lazy" alt="Phone TV settings page: sections on the left, banner and shelf options on the right"></div><figcaption>Settings on a tablet: sections on the left, applied as you choose</figcaption></figure>
       </div>
     </div>
   </section>
 
   <section id="web" class="glow">
     <div class="wrap two">
-      <div class="browser flip">
-        <div class="bar"><i></i><i></i><i></i><span>zgenmedia.github.io/phone-tv/app</span></div>
-        <img src="assets/screens/web-home.jpg" width="1440" height="810" loading="lazy" alt="Phone TV running in a browser tab: a featured film and a row of popular movies">
+      <div class="duo flip">
+        <div class="browser">
+          <div class="bar"><i></i><i></i><i></i><span>zgenmedia.github.io/phone-tv/app</span></div>
+          <img src="assets/screens/web-home.jpg" width="1440" height="810" loading="lazy" alt="Phone TV running in a browser tab: a featured film and a row of popular movies">
+        </div>
+        <div class="handset"><div class="phone"><img src="assets/screens/web-library-phone.jpg" width="780" height="1688" loading="lazy" alt="The web version's Library on an iPhone: saved titles as posters"></div></div>
       </div>
       <div>
         <span class="kicker">The web version</span>
