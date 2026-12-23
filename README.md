@@ -2,15 +2,16 @@
 
 # Phone TV
 
-**Android TV on mobile devices, finally.**
+**A lean-back home screen for everyone.**
 
-A free, open-source, TV-style home screen that turns any Android phone (especially the old one in your drawer) into a streaming box. Runs on Windows PCs and Apple Silicon Macs too, through BlueStacks, for a clean lean-back screen on the big TV.
+Phone TV is a free, open-source suite that brings a TV-style launcher, a media library and Live TV to the screens you already own: Android phones and tablets, TV boxes and sticks, Windows PCs, Macs, and any browser. It comes with no films, shows or channels of its own. You bring your own apps, add-ons, Plex server and playlists.
 
-[**Download the latest APK**](https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk) · [Website](https://zgenmedia.github.io/phone-tv/) · [Guide: turn any device into a TV](https://zgenmedia.github.io/phone-tv/guide.html) · [Support on Ko-fi](https://ko-fi.com/zgenmedia/tiers) · [zGenMedia](https://zgenmedia.com)
+[**Get Phone TV for your device**](https://zgenmedia.github.io/phone-tv/download.html) · [Try it in a browser](https://zgenmedia.github.io/phone-tv/app/) · [Website](https://zgenmedia.github.io/phone-tv/) · [Guide: turn any device into a TV](https://zgenmedia.github.io/phone-tv/guide.html) · [Support on Ko-fi](https://ko-fi.com/zgenmedia/tiers) · [zGenMedia](https://zgenmedia.com)
 
 ![Build](https://github.com/zGenMedia/phone-tv/actions/workflows/build.yml/badge.svg)
 ![Android 7.1+](https://img.shields.io/badge/Android-7.1%2B-3ddc84)
-![APK size](https://img.shields.io/badge/APK-~7%20MB-informational)
+![Windows and Mac](https://img.shields.io/badge/Windows%20%C2%B7%20Mac-native%20apps-informational)
+![Web](https://img.shields.io/badge/Web-no%20install-informational)
 ![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)
 
 </div>
@@ -18,15 +19,36 @@ A free, open-source, TV-style home screen that turns any Android phone (especial
 ---
 
 <p align="center">
-  <img src="docs/assets/screens/pc-bluestacks-landscape.jpg" width="68%" alt="Phone TV in landscape on a Windows PC via BlueStacks">
+  <img src="docs/assets/screens/pc-bluestacks-landscape.jpg" width="68%" alt="Phone TV's home screen in landscape">
   &nbsp;
   <img src="docs/assets/screens/phone-portrait.jpg" width="22%" alt="Phone TV in portrait on an Android phone">
 </p>
-<p align="center"><sub>Real screenshots: Windows PC via BlueStacks (left) and an Android phone in portrait (right).</sub></p>
+<p align="center"><sub>Real screenshots: the home screen in landscape (left) and on an Android phone held upright (right).</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screens/live-guide.jpg" width="45%" alt="The Live TV guide">
+  &nbsp;
+  <img src="docs/assets/screens/person-page.jpg" width="45%" alt="An actor's page with their filmography">
+</p>
+<p align="center"><sub>The Live TV guide (shown with made-up channels) and an actor's page.</sub></p>
+
+## Where it runs
+
+| Device | What you get | How to get it |
+|---|---|---|
+| **Android phone or tablet** | Replaces the home screen. Launcher, library, player and Live TV | [`PhoneTV.apk`](https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk) |
+| **TV box or stick** (Shield, Google TV, Fire TV) | The same app with full remote support, in front of the stock home screen | Sideload the same APK |
+| **Windows PC** | A computer app, no emulator. Installer or portable zip. Updates from inside the app | [Download page](https://zgenmedia.github.io/phone-tv/download.html) |
+| **Mac** (Apple chip or Intel) | A computer app, no emulator. Updates from inside the app | [Download page](https://zgenmedia.github.io/phone-tv/download.html) |
+| **Any browser** | Catalog, add-ons, library and Trakt, laid out for phones, tablets and desktops. Nothing to install | [Open the web version](https://zgenmedia.github.io/phone-tv/app/) |
+
+The Android app has the most in it. The computer app and the web version cover browsing, add-ons, the library and playing; launcher features, Live TV and actor pages are in the Android app. An iPhone and iPad edition is in `ios/` and is not released yet.
+
+New here? A fresh install asks one question: **Try the demo** (a ready-made look and a sample list, nothing signed in, nothing plays until you add your own add-ons) or **Set it up myself** (the set-up guide).
 
 ## Why
 
-Plenty of us have a 2–6 year old phone that still has a great screen, Wi-Fi, HDMI-over-USB-C or Cast, and enough power to stream 1080p. What it doesn't have is a living-room interface. Phone TV gives it one: a lean-back home screen with a featured carousel, a shelf of your streaming apps, and rows of what's on, closer to a Shield-style TV box than a phone launcher.
+Home screens on TVs and boxes fill up with ads and sponsored rows, and plenty of us have a 2–6 year old phone that still has a great screen, Wi-Fi, HDMI-over-USB-C or Cast, and enough power to stream 1080p. What it doesn't have is a living-room interface. Phone TV gives it one: a lean-back home screen with a featured carousel, a shelf of your streaming apps, and rows of what's on, closer to a Shield-style TV box than a phone launcher.
 
 ## Features
 
@@ -40,7 +62,11 @@ Plenty of us have a 2–6 year old phone that still has a great screen, Wi-Fi, H
 | **Your lists (optional)** | Power users can add public Trakt lists (e.g. Black cinema, Nollywood, anime) as extra rows with their own Trakt Client ID. Off by default |
 | **Keyboard & remote friendly** | Arrow keys page the hero carousel; D-pad focus everywhere; on-screen arrows for mouse users |
 | **Title pages** | Every movie and show opens full screen: artwork, cast, seasons and episodes |
+| **Live TV** | Add an M3U link or an Xtream login and get a guide: groups, favorites, search, what's on now and next. Works with a remote and with touch. What you watch can count toward your history |
+| **Actor pages** | Every name in a cast opens a page: photo, biography and full filmography, sortable. Save a person to the Library or share their page as a link |
+| **Scenes** | Mark a moment in a film or episode, name it, and jump straight back to it. Build a top 10 and share it |
 | **Library** | Save movies and shows, save actors with everything they've been in, and keep a watch history that folds in Plex and Trakt. All of it sortable |
+| **Trakt** | Sign in and your history and watchlist follow you. Finished films and episodes can be sent to Trakt, on Android and in the web version |
 | **A player that knows the show** | Skip intro, the next episode at the credits, "if you love this actor" at the end of a film, and a More like this row you can browse while the film plays |
 | **Picture modes** | Fit, fill, stretch, zooms, and Panorama: old 4:3 shows fill a widescreen TV with the middle of the picture kept in its true shape |
 | **Faster loading** | The built-in player can load a film over several connections at once when one can't keep up, and backs off by itself if a host objects |
@@ -55,7 +81,7 @@ Plenty of us have a 2–6 year old phone that still has a great screen, Wi-Fi, H
 | **Discover** | Search titles and actors; browse popular, top rated, by year or by streaming service (with a TMDB key), by genre |
 | **Profiles** | Separate saved titles, actors, history and Continue watching for each person in the house |
 | **Make it yours** | Accent colors, pure black, card size and corners, banner layout, and a switch for each row |
-| **Made for old hardware** | The video player, its decoders and the torrent engine are the only large dependencies, about 55 MB APK, lazy image loading, downsized disk cache, background-priority threads, spring scrolling |
+| **Made for old hardware** | The video player, its decoders and the torrent engine are the only large dependencies, about 57 MB APK, lazy image loading, downsized disk cache, background-priority threads, spring scrolling |
 | **Fullscreen** | Hides status and navigation bars; portrait and landscape layouts |
 | **Private** | No accounts, analytics or ads. Network calls: the public catalog and image CDN, Wikidata, Wikimedia Commons, Wikipedia and TVmaze (banner tuning, actors, casts), and your Plex server, Trakt, TMDB or add-ons if you set them up |
 
@@ -102,19 +128,21 @@ adb shell settings put secure accessibility_enabled 1
 
 System updates can block this, and you can turn it off the same way (set the first value to an empty string). Fire OS 6 or newer / Android 7.1 or newer.
 
-## On a Windows PC (BlueStacks)
+## On a Windows PC or a Mac
 
-1. Install the free [BlueStacks](https://www.bluestacks.com/) player.
-2. Drag `PhoneTV.apk` onto the BlueStacks window, or use its *Install APK* button.
-3. Open Phone TV and switch BlueStacks to fullscreen. Mouse and keyboard work out of the box; BlueStacks also supports game controllers.
+Phone TV has its own computer app. No emulator is needed.
 
-## On a Mac (BlueStacks Air)
+1. Open the [download page](https://zgenmedia.github.io/phone-tv/download.html). It picks the right file for your computer: an `.msi` installer or a portable `.zip` for Windows, a `.dmg` for Mac (Apple chip or Intel).
+2. Install and open it. Windows may show a "Windows protected your PC" notice because the app is not signed with a paid certificate; choose *More info*, then *Run anyway*.
+3. From version 0.57.1 the app updates itself from inside the app.
 
-1. Install [BlueStacks Air](https://www.bluestacks.com/mac) on an Apple Silicon Mac (M1 to M4, 8 GB RAM or more).
-2. Drag `PhoneTV.apk` onto the BlueStacks Air window. If Air doesn't offer to install it, turn on Android Debug Bridge in Air's settings and run `adb install ~/Downloads/PhoneTV.apk` (`brew install android-platform-tools` gets you `adb`).
-3. Open Phone TV and go fullscreen. Step-by-step: [zgenmedia.github.io/phone-tv/mac.html](https://zgenmedia.github.io/phone-tv/mac.html)
+Plug the computer into a TV and you have a lean-back screen without buying a streaming box.
 
-Plug the PC into a TV and you have a lean-back home screen without buying a streaming box.
+**Want the full Android app on a computer?** It also runs inside an Android emulator such as BlueStacks (Windows) or BlueStacks Air (Apple Silicon Macs): drag `PhoneTV.apk` onto the emulator window. Step by step: [Windows](https://zgenmedia.github.io/phone-tv/pc.html) and [Mac](https://zgenmedia.github.io/phone-tv/mac.html).
+
+## In a browser
+
+Open [zgenmedia.github.io/phone-tv/app](https://zgenmedia.github.io/phone-tv/app/) on a phone, tablet or computer. Open a setup file saved from the Android app, try the demo, or start fresh. Everything stays in that browser's own storage.
 
 ## Building from source
 
@@ -169,10 +197,13 @@ Views are built in code (no XML layouts, no androidx) so the whole screen rebuil
 ## FAQ
 
 **Is this the real Android TV / Google TV?**
-No. Google's TV software only runs on certified TV hardware. Phone TV is an independent launcher that recreates the experience on a phone.
+No. Google's TV software only runs on certified TV hardware. Phone TV is an independent launcher that recreates the experience on phones, tablets, TV boxes and computers.
 
-**Does it run on PC?**
-Yes, inside BlueStacks on Windows. See [On a Windows PC](#on-a-windows-pc-bluestacks).
+**Does it run on PC or Mac?**
+Yes, as its own app for Windows and Mac, with no emulator. See [On a Windows PC or a Mac](#on-a-windows-pc-or-a-mac). There is a web version too.
+
+**Does it come with movies, shows or channels?**
+No. Phone TV is the screen and the player. What you can watch comes from the apps you have installed, your own Plex server, the add-ons you add and the playlists you bring.
 
 **Will TV-only apps work?**
 Most TV editions install and launch. Some expect a remote (use a Bluetooth controller) or lock to landscape.
@@ -189,7 +220,7 @@ Issues and pull requests are welcome. Keep changes dependency-free where possibl
 
 ## Support
 
-Phone TV is free and always will be. If it gave an old phone a second life, you can [buy zGenMedia a coffee on Ko-fi](https://ko-fi.com/zgenmedia/tiers).
+Phone TV is free and always will be. If it gave an old phone a second life or cleaned up your TV's home screen, you can [buy zGenMedia a coffee on Ko-fi](https://ko-fi.com/zgenmedia/tiers).
 
 ---
 
@@ -207,13 +238,13 @@ Made by [zGenMedia](https://zgenmedia.com) · © 2026 zGenMedia
 
 ## Trakt
 
-Phone TV uses Trakt but is not endorsed or certified by Trakt. It only reads your Trakt data (history, watchlist, lists). See the [privacy page](https://zgenmedia.github.io/phone-tv/privacy.html).
+Phone TV uses Trakt but is not endorsed or certified by Trakt. It reads your Trakt data (history, watchlist, lists) and, only while you are signed in and have it switched on, adds the films and episodes you finish and the titles you save. See the [privacy page](https://zgenmedia.github.io/phone-tv/privacy.html).
 
 <sub>Phone TV is an independent project and is not affiliated with or endorsed by Google, NVIDIA, Plex, Stremio or Nuvio. Android and Android TV are trademarks of Google LLC. Movie and show metadata and artwork are provided by third-party services and belong to their respective owners.</sub>
 
-## Windows, Mac and the web
+## How the computer app and the web version are built
 
-Phone TV also runs as a computer app, with no emulator: an `.msi` for Windows and a `.dmg` for Mac, on the
+The computer app's files are on the [download page](https://zgenmedia.github.io/phone-tv/download.html) and the
 [releases page](https://github.com/zGenMedia/phone-tv/releases). Its code is in `desktop/`. It builds the Android
 app's own catalog, add-on, library and download-service classes against small stand-ins for the Android classes
 they use (`desktop/shim/`), and adds screens in JavaFX and a player on libVLC.
