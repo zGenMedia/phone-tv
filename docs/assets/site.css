@@ -1,92 +1,46 @@
-/* The look shared by every page under the front page: white paper, black rules, square corners, Archivo. */
-@font-face{font-family:"Archivo";src:url("fonts/archivo.woff2") format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
-:root{--bg:#fff;--bg2:#f1f1ee;--card:#fff;--card2:#f1f1ee;--panel:#fff;--line:#000;--line2:#000;--text:#000;--dim:#2e2e2e;--mute:#5b5b5b;
-  --amber:#1b2fe8;--blue:#1b2fe8;--green:#0b6b39;--pink:#b3002a;--yellow:#ffdd00;--r:0px;
-  --sans:"Archivo","Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
-*,*::before,*::after{border-radius:0 !important;box-shadow:none !important;text-shadow:none !important}
-html body{background:#fff;color:#000;font-family:var(--sans);font-size:17px;line-height:1.55;-webkit-font-smoothing:auto}
-body h1,body h2,body h3{font-family:var(--sans);font-stretch:62%;font-weight:800;letter-spacing:0;line-height:1;color:#000}
-body h1{font-size:clamp(42px,6.4vw,84px)}
-body h2{font-size:clamp(30px,4vw,50px)}
-body h3{font-size:23px;line-height:1.05;font-weight:700}
-body a{color:var(--blue);text-underline-offset:3px}
-body :focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-body section{border-top:2px solid #000}
-body .lead{color:#000}
-body em{font-style:normal;font-weight:650}
+/* The look shared by the pages under the front page: night blue, violet glow, gold buttons, Manrope. */
+@font-face{font-family:"Manrope";src:url("fonts/manrope.woff2") format("woff2");font-weight:200 800;font-display:swap}
+:root{--bg:#070918;--bg2:#0c1030;--card:#11163a;--card2:#161c48;--panel:#11163a;--line:rgba(255,255,255,.10);--line2:rgba(255,255,255,.18);
+  --text:#f5f6ff;--dim:#b3b9d8;--mute:#8088ad;--amber:#ffb62e;--blue:#8ea6ff;--green:#58f0a7;--pink:#ff7a90;--violet:#7a5cff;
+  --sans:"Manrope","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+html body{background:var(--bg);color:var(--text);font-family:var(--sans);font-weight:500;font-size:16.5px;line-height:1.6;
+  background-image:radial-gradient(900px 520px at 85% -5%,rgba(122,92,255,.42),transparent 62%),radial-gradient(700px 460px at 0% 0%,rgba(63,125,255,.22),transparent 60%);background-repeat:no-repeat}
+body h1,body h2,body h3{font-family:var(--sans);font-weight:800;letter-spacing:-.02em}
+body h3{font-weight:700}
+body a{text-underline-offset:3px}
+body :focus-visible{outline:3px solid #31d0ff;outline-offset:3px}
+body header{background:rgba(7,9,24,.72);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+body .brand{font-weight:800;font-size:20px;letter-spacing:-.02em}
+body .nav nav a{font-weight:600;font-size:15px}
+body .eyebrow{font:800 15px/1.2 var(--sans);letter-spacing:0;text-transform:none;background:linear-gradient(90deg,#31d0ff,#a394ff);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
+body .btn{border-radius:999px;font-weight:700;font-family:var(--sans)}
+body .btn-primary,body .btn.btn-primary{background:linear-gradient(135deg,#ffb62e,#ff8a3d);color:#1c1203;border-color:transparent;box-shadow:0 12px 34px -10px rgba(255,160,50,.7)}
+body .btn-ghost{border:1.5px solid var(--line2);background:rgba(255,255,255,.04);color:var(--text)}
+body .btn-ghost:hover{background:rgba(255,255,255,.1)}
+body .hero::before{display:none}
+body .hero h1 em{background:linear-gradient(90deg,#ffb62e,#ffd9a0);-webkit-background-clip:text;background-clip:text;color:transparent}
+body .meta,body .trust,body .caption,body .note,body .fine{font-family:var(--sans)}
+body .card,body .step,body .join,body .toc,body .msg,body .today,body .trap,body details{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.025));border:1px solid var(--line);border-radius:20px}
+body .badge-row span,body .ver{font-family:var(--sans);font-weight:700;letter-spacing:0;text-transform:none}
+body .term{border-radius:16px;border:1px solid var(--line2);background:#05071a}
+body .term-head{font-family:var(--sans)}
+body .term-head span{font-family:var(--sans)}
+body .shot{border-radius:16px}
+body section{border-top:1px solid var(--line)}
+body input[type=email],body input[type=text]{border-radius:14px;background:#0a0d24;border:1px solid var(--line2);color:var(--text)}
+body button[type=submit],body .join button{border-radius:999px;background:linear-gradient(135deg,#ffb62e,#ff8a3d);color:#1c1203;border:0;font:700 16px var(--sans);cursor:pointer}
+body .newnote{border:1px solid rgba(160,140,255,.5);background:rgba(122,92,255,.18);border-radius:16px;padding:14px 18px;margin:0 0 22px;max-width:70ch;font-size:16px}
+body .newnote a{color:#c9d6ff}
+body footer,body .foot{background:#05071a}
 
-body header{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:2px solid #000}
-body .brand{font-stretch:62%;font-weight:900;font-size:28px;color:#000;letter-spacing:0;text-decoration:none;gap:10px}
-body .brand svg{display:none}
-body .brand::before{content:"";width:26px;height:18px;border:3px solid #000;background:var(--yellow);display:block;flex:none}
-body .nav nav{color:#000;font-size:15.5px}
-body .nav nav a{color:#000;font-weight:550;text-decoration:none}
-body .nav nav a:hover{color:#000;text-decoration:underline;text-decoration-thickness:2px}
-
-body .eyebrow{font:700 16px/1.2 var(--sans);letter-spacing:0;text-transform:none;color:var(--mute)}
-body .btn{border:2px solid #000;background:#fff;color:#000;font-weight:700;font-size:16px;padding:12px 20px;transition:none;transform:none}
-body .btn:hover{background:#000;color:#fff;transform:none}
-body .btn-primary,body .btn.btn-primary{background:var(--blue);border-color:var(--blue);color:#fff}
-body .btn-primary:hover{background:#000;border-color:#000;color:#fff}
-body .btn-ghost{background:#fff;color:#000;border:2px solid #000}
-body .btn-sm{padding:8px 15px;font-size:15px}
-body .btn svg{display:none}
-
-body .hero::before,body .hero::after{display:none}
-body .hero h1 em{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:inherit;-webkit-text-fill-color:currentColor;font-weight:inherit}
-body .meta,body .trust,body .caption,body .note,body .fine{font-family:var(--sans);color:var(--mute)}
-body .meta b{color:#000}
-body .shot{background:#000;border:2px solid #000;transform:none}
-body .card,body .step,body .join,body .kit,body .toc,body .msg,body .today,body .trap,body .pick,body .web,body details,body .url{background:#fff;border:2px solid #000;color:#000}
-body .card p,body .step p,body .kit span,body .card .meta,body details .in{color:var(--dim)}
-body a.card{color:#000}
-body a.card:hover{background:var(--bg2)}
-body .card .ic{display:none}
-body .badge-row span,body .tags li,body .ver,body .tag{background:#fff;border:2px solid #000;color:#000;font:600 14px var(--sans);letter-spacing:0;text-transform:none}
-body .term{background:#fff;border:2px solid #000;color:#000}
-body .term-head{background:#000;color:#fff;border:0;font-family:var(--sans)}
-body .term-head i{display:none}
-body .term-head span{color:#fff;font-family:var(--sans)}
-body .term-head button,body .url button{background:var(--yellow);color:#000;border:0;font:700 13.5px var(--sans);padding:5px 12px;cursor:pointer}
-body .term pre,body pre{background:#fff;color:#000}
-body .term pre .c{color:var(--mute)}
-body .term pre .p{color:var(--blue)}
-body .mono,body code{font-family:var(--mono);color:inherit}
-body .url span{color:#000}
-body table th{color:#000}
-body td.sum{color:var(--mute)}
-body footer,body .foot{border-top:2px solid #000;color:#000;background:#fff}
-body footer a,body .foot a{color:#000}
-body .legal{color:var(--mute)}
-body input[type=email],body input[type=text]{background:#fff;color:#000;border:2px solid #000}
-body .good{color:var(--green)}
-body .bad{color:var(--pink)}
-body .support{background:var(--blue);color:#fff}
-body .support h2,body .support .lead,body .support p{color:#fff}
-body .support .btn{border-color:#fff}
-body .btn-kofi{background:#fff;color:#000;border-color:#fff}
-
-/* download page pieces */
-body .pick{background:var(--bg2)}
-body .pick .ico,body .card .ico{background:var(--yellow);border:2px solid #000}
-body .pick .ico svg,body .card .ico svg{stroke:#000}
-body .pick .say span{color:var(--dim)}
-body .web .shot{background:#000;border:0;border-left:2px solid #000}
-body .web .shot img{border:0;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top}
-body .web .words p{color:#000}
-body .tag{background:var(--yellow)}
-body .ticks{color:#000}
-body .ticks li::before{background:var(--blue)}
-body .card.mine{border-color:#000;background:var(--bg2);outline:4px solid var(--yellow);outline-offset:-6px}
-body .here{color:var(--blue)}
-body .meta b{color:#000}
-body ul.meta{color:var(--dim)}
-body .note{border-top:1px solid #000;color:var(--dim)}
-body .sub{color:#000}
-body summary{color:#000}
-body summary::after{color:var(--blue)}
-@media (max-width:860px){body .web .shot{border-left:0;border-top:2px solid #000}}
-body button[type=submit],body .join button{background:var(--blue);color:#fff;border:2px solid var(--blue);font:700 16px var(--sans);cursor:pointer}
-body button[type=submit]:hover,body .join button:hover{background:#000;border-color:#000}
-body .toc a,body .tabs3 a,body .step .n,body .card .n{font-family:var(--sans)}
-body .newnote{border:2px solid #000;background:var(--yellow);padding:14px 16px;margin:0 0 22px;max-width:70ch;font-size:16.5px}
+/* download page */
+body .pick{background:linear-gradient(160deg,rgba(122,92,255,.3),rgba(49,208,255,.1));border:1px solid var(--line2);border-radius:22px}
+body .pick .ico,body .card .ico{background:linear-gradient(135deg,#7a5cff,#3f7dff);border:0;border-radius:14px}
+body .pick .ico svg,body .card .ico svg{stroke:#fff}
+body .web{border:1px solid var(--line2);border-radius:26px;background:linear-gradient(160deg,#141a48,#0c1030)}
+body .tag{background:rgba(88,240,167,.14);color:#58f0a7;border:0;border-radius:999px}
+body .card.mine{border-color:#7a5cff;box-shadow:0 0 0 3px rgba(122,92,255,.25)}
+body .here{color:#c2b6ff}
+body .url{border-radius:14px;background:#05071a;border:1px solid var(--line2)}
+body .url button{border-radius:999px}
+body summary::after{color:#a394ff}
