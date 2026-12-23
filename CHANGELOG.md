@@ -3,6 +3,13 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.59.1 (2026-12-23)
+
+### Fixed
+- **Picture in the Live TV menu opened a sound list.** It now opens the picture
+  modes (Fit, Fill, 16:9, 4:3, Stretch, Panorama and the zooms) with the one in
+  use marked. The choice is kept for that channel.
+
 ## 0.59.0 (2026-12-23)
 
 ### Added

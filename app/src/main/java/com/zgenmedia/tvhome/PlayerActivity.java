@@ -662,6 +662,26 @@ public final class PlayerActivity extends Activity {
         say(getString(Picture.name(next)), 1500);
     }
 
+    /** Every picture mode in a list, the one in use marked, for where one press at a time is the wrong fit. */
+    private void choosePicture() {
+        final int w = root.getWidth(), h = root.getHeight();
+        final int[] modes = Picture.MODES;
+        String[] names = new String[modes.length];
+        int now = Picture.seen(pictureMode(), videoAspect, w, h), chosen = 0;
+        for (int i = 0; i < modes.length; i++) {
+            names[i] = getString(Picture.name(modes[i]));
+            if (modes[i] == now) chosen = i;
+        }
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.player_picture)
+                .setSingleChoiceItems(names, chosen, (d, which) -> {
+                    prefs.setPictureMode(pictureKey(), modes[which]);
+                    fitVideo();
+                    refreshOptions();
+                    say(getString(Picture.name(modes[which])), 1500);
+                    d.dismiss();
+                }).show();
+    }
+
     private static final float[] SPEEDS = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f};
 
     private void pickSpeed() {
@@ -1878,7 +1898,9 @@ public final class PlayerActivity extends Activity {
             @Override public void videoIn(android.graphics.Rect frame) { placeVideo(frame); }
             @Override public String label(int what) { return liveLabel(what); }
             @Override public void pick(int what) {
-                pickTrack(what == LiveControls.CAPTIONS ? C.TRACK_TYPE_TEXT : what == LiveControls.SOUND ? C.TRACK_TYPE_AUDIO : C.TRACK_TYPE_VIDEO);
+                // Picture is how the picture sits on the screen. It used to ask for a video track, wich came up as a sound list.
+                if (what == LiveControls.PICTURE) choosePicture();
+                else pickTrack(what == LiveControls.CAPTIONS ? C.TRACK_TYPE_TEXT : C.TRACK_TYPE_AUDIO);
             }
             @Override public boolean canSeek() { return player != null && player.isCurrentMediaItemSeekable() && player.getDuration() > 30_000; }
             @Override public void seekBy(long ms) {
