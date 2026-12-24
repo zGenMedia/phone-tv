@@ -1,24 +1,24 @@
 {
- "version": "0.59.0",
+ "version": "0.61.1",
  "page": "https://zgenmedia.github.io/phone-tv/download.html",
- "notes": "Phone TV 0.59.0 for computers. A new install is asked once: try the demo, or set it up yourself.",
+ "notes": "Phone TV 0.61.1 for computers. Continue watching is in order, newest first, and sync buttons from add-ons are no longer listed as sources.",
  "files": {
-  "PhoneTV-0.59.0-windows.msi": {
-   "sha256": "2ccccbbfb06656d00f09695185db9b1467b5276ec6e4ce33665dabb41c8762e9",
-   "size": 120999315
+  "PhoneTV-0.61.1-mac-arm64.dmg": {
+   "sha256": "ac0bbd607f053635f1a67d33618400a2bae0cf19e347d71e52ce9e15ff8c5084",
+   "size": 102243352
   },
-  "PhoneTV-0.59.0-windows-portable.zip": {
-   "sha256": "9096cd12c2b231a9919fe863d0b9302f85fbb0e2629fac99e56ee8d7e099372d",
-   "size": 117335991
+  "PhoneTV-0.61.1-mac-intel.dmg": {
+   "sha256": "933184121cf5c991c93b2961b0530118ee596b93b9ea6b58651d0fd18dd2f813",
+   "size": 111495362
   },
-  "PhoneTV-0.59.0-mac-arm64.dmg": {
-   "sha256": "3d9c2895f4337f5bd6887cd1b59682499d31933a4b77ac61037c285395bea417",
-   "size": 102255772
+  "PhoneTV-0.61.1-windows-portable.zip": {
+   "sha256": "72c2d23402d5ddd94278b874062b15a420875a6a52fe5e7d5c2099be13259e63",
+   "size": 117338452
   },
-  "PhoneTV-0.59.0-mac-intel.dmg": {
-   "sha256": "06afec9be30538e55dedf4d5606443a2aa7f0a9d706eddd4ccced31c1133aa92",
-   "size": 111520648
+  "PhoneTV-0.61.1-windows.msi": {
+   "sha256": "755d057b98b499ecf01350b10400533d5d8d79ea6575cc2fc8e95f72633e1f8a",
+   "size": 121003411
   }
  },
- "previous": "0.57.1"
+ "previous": "0.59.0"
 }
