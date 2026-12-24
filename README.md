@@ -81,7 +81,7 @@ Home screens on TVs and boxes fill up with ads and sponsored rows, and plenty of
 | **Discover** | Search titles and actors; browse popular, top rated, by year or by streaming service (with a TMDB key), by genre |
 | **Profiles** | Separate saved titles, actors, history and Continue watching for each person in the house |
 | **Make it yours** | Accent colors, pure black, card size and corners, banner layout, and a switch for each row |
-| **Made for old hardware** | The video player, its decoders and the torrent engine are the only large dependencies, about 57 MB APK, lazy image loading, downsized disk cache, background-priority threads, spring scrolling |
+| **Made for old hardware** | The video player, its decoders and the torrent engine are the only large dependencies, about 54 MB APK, lazy image loading, downsized disk cache, background-priority threads, spring scrolling |
 | **Fullscreen** | Hides status and navigation bars; portrait and landscape layouts |
 | **Private** | No accounts, analytics or ads. Network calls: the public catalog and image CDN, Wikidata, Wikimedia Commons, Wikipedia and TVmaze (banner tuning, actors, casts), and your Plex server, Trakt, TMDB or add-ons if you set them up |
 
