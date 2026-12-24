@@ -192,3 +192,5 @@ h2.ways[hidden],.chips[hidden],.field[hidden]{display:none}
 @media (hover:hover){.shop:hover{border-color:var(--ring)}}
 a.pill{text-decoration:none}
 .line.ready{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px}
+.photo,.logo,.face{position:relative}
+img.wait{position:absolute;inset:0;opacity:0}

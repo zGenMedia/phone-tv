@@ -706,6 +706,7 @@
     } else if (part === 'people') {
       var faces = el('div', 'grid people'); page.appendChild(faces);
       byNewest(setup.library.people).forEach(function (p) { faces.appendChild(personCard(p)); });
+      findFaces(setup.library.people);
       if (!setup.library.people.length) page.insertBefore(el('div', 'pad dim', 'No one saved yet. Open a film or show, pick a name from its cast, and choose Save.'), faces);
     } else if (part === 'studios') {
       var makers = el('div', 'grid makers'); page.appendChild(makers);
@@ -824,17 +825,45 @@
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (o) { return o.results.bindings; });
   }
   function val(row, k) { return row[k] ? row[k].value : ''; }
+  // Puts a picture over the letter or name in `holder` once it is in. It sits on the page from the start, unseen:
+  // a browser only fetches a lazy picture that is on the page. A busy picture server gets two more tries.
+  function pictureIn(holder, src, alt) {
+    var im = el('img', 'wait'), tries = 0;
+    im.alt = ''; im.loading = 'lazy';
+    im.onload = function () { im.alt = alt || ''; while (holder.firstChild !== im) holder.removeChild(holder.firstChild); im.className = ''; };
+    im.onerror = function () {
+      if (++tries > 2) { im.remove(); return; }
+      setTimeout(function () { if (document.body.contains(im)) { im.removeAttribute('src'); im.src = src; } }, tries * 2500 + Math.random() * 1500);
+    };
+    holder.appendChild(im); im.src = src;
+  }
+  // Saved people with no picture yet are looked up together, once a visit, and what is found is kept.
+  var facesAsked = {};
+  function findFaces(people) {
+    var bare = people.filter(function (p) { return !p.photo && /^Q\d+$/.test(p.id) && !facesAsked[p.id]; }).slice(0, 60);
+    if (!bare.length) return;
+    bare.forEach(function (p) { facesAsked[p.id] = 1; });
+    sparql('SELECT ?p (SAMPLE(?i) AS ?img) WHERE { VALUES ?p { ' + bare.map(function (p) { return 'wd:' + p.id; }).join(' ') + ' } ?p wdt:P18 ?i } GROUP BY ?p').then(function (rows) {
+      rows.forEach(function (r) {
+        var id = val(r, 'p').split('/').pop(), who = setup && setup.library.people.filter(function (p) { return p.id === id; })[0];
+        if (!who || who.photo) return;
+        who.photo = val(r, 'img').replace(/^http:/, 'https:') + '?width=330';
+        [].forEach.call(document.querySelectorAll('.who-card[data-id="' + id + '"] .photo'), function (ph) { pictureIn(ph, who.photo); });
+      });
+      if (rows.length && setup) keep();
+    }).catch(function () { });
+  }
   function personCard(p) {
     var b = button('who-card', null, function () { go('#/person/' + encodeURIComponent(p.id) + '/' + encodeURIComponent(p.name)); });
     var ph = el('span', 'photo', p.name.trim().charAt(0));
-    if (p.photo) { var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.onload = function () { ph.textContent = ''; ph.appendChild(im); }; im.src = p.photo; }
+    b.dataset.id = p.id; if (p.photo) pictureIn(ph, p.photo);
     b.appendChild(ph); b.appendChild(el('span', 'name', p.name));
     return b;
   }
   function companyCard(c) {
     var b = button('maker-card', null, function () { go('#/company/' + encodeURIComponent(c.id) + '/' + encodeURIComponent(c.name)); });
     var box = el('span', 'logo', c.name);
-    if (c.logo) { var im = el('img'); im.alt = c.name; im.loading = 'lazy'; im.onload = function () { box.textContent = ''; box.appendChild(im); }; im.src = c.logo; }
+    if (c.logo) pictureIn(box, c.logo, c.name);
     b.appendChild(box); b.appendChild(el('span', 'name one', c.name)); b.appendChild(el('span', 'dim one', c.kind === 'network' ? 'Network' : 'Studio'));
     return b;
   }
@@ -844,6 +873,7 @@
     var box = el('section'), line = el('div', 'row faces');
     box.appendChild(el('h2', 'rowtitle', 'Saved actors and studios')); box.appendChild(line); into.appendChild(box);
     people.slice(0, 20).forEach(function (p) { line.appendChild(personCard(p)); });
+    findFaces(people);
     makers.slice(0, 12).forEach(function (c) { line.appendChild(companyCard(c)); });
   }
   function works(rows) { // one card per catalog id, with the year when it is known
@@ -889,7 +919,7 @@
       if (location.hash !== here || !rows.length) return;
       var r = rows[0], b = val(r, 'born'), d = val(r, 'died');
       if (!kept.name && val(r, 'name')) { kept.name = val(r, 'name'); h.textContent = kept.name; }
-      if (!kept.photo && val(r, 'img')) { kept.photo = val(r, 'img').replace(/^http:/, 'https:') + '?width=330'; picture(kept.photo); }
+      if (!kept.photo && val(r, 'img')) { kept.photo = val(r, 'img').replace(/^http:/, 'https:') + '?width=330'; picture(kept.photo); if (setup.library.people.indexOf(kept) >= 0) keep(); }
       if (b) {
         var bd = new Date(b), end = d ? new Date(d) : new Date(), age = end.getUTCFullYear() - bd.getUTCFullYear() - (end.getUTCMonth() < bd.getUTCMonth() || (end.getUTCMonth() === bd.getUTCMonth() && end.getUTCDate() < bd.getUTCDate()) ? 1 : 0);
         var day = bd.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
@@ -1013,7 +1043,7 @@
     var f = el('span', 'face', name ? name.trim().charAt(0).toUpperCase() : '\u2261'), n = 0, i;
     for (i = 0; i < (name || '').length; i++) n = (n * 31 + name.charCodeAt(i)) % 8;
     f.className += ' hue' + n;
-    if (/^https?:\/\//.test(logo || '')) { var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.onload = function () { f.textContent = ''; f.appendChild(im); }; im.src = logo; }
+    if (/^https?:\/\//.test(logo || '')) pictureIn(f, logo);
     return f;
   }
 
