@@ -172,3 +172,10 @@ body.lean .backdrop > .inner { padding-top:clamp(190px, 30vh, 340px); }
 .cast { display:flex; flex-wrap:wrap; gap:8px; }
 .card .year { display:block; font-size:12px; padding:0 4px; }
 @media (max-width:700px) { .profile { gap:16px; } .bio { display:-webkit-box; -webkit-line-clamp:7; -webkit-box-orient:vertical; overflow:hidden; } body.lean #bar { position:sticky; background:var(--bg); } body.lean .hero { height:clamp(320px, 88vw, 60vh); } }
+
+/* the account */
+.signin{display:grid;gap:10px;max-width:420px}
+.signin form{display:grid;gap:8px}
+.signin .gbtn{min-height:44px;color-scheme:light}
+.signin .or{font-size:.9em}
+.start .have{margin-top:18px;display:grid;justify-items:center;text-align:left}

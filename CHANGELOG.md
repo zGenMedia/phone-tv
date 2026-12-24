@@ -3,6 +3,31 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.61.0 (2026-12-24)
+
+### New
+- **An account, if you want one.** Settings, System, Account. Sign in and your
+  settings, library, history, Continue watching and scenes follow you to your
+  other devices and to the web version. Two ways in: a username and password
+  (no email address is asked for, so a forgotten password can't be reset), or
+  Google.
+- **Sign a TV in with your phone.** The TV shows a code and a picture of it.
+  Scan it, sign in on the phone with Google or your username, and the TV
+  follows on its own. The code lasts 15 minutes and works once.
+- **The web version has the same account**, under Setup, and on its first page
+  for people who already have one.
+- **Delete my account** on both removes the account and its copy for good.
+
+### What an account never holds
+- Add-on links, Live TV playlists and logins, TV guide addresses, the address
+  a stream played from, and sign-ins or keys for Plex, Trakt, TMDB, download
+  services, Home Assistant and the rest. Those stay on the device.
+
+### Notes
+- Nothing changes for anyone who doesn't sign in. The app works as before with
+  no account.
+- The Windows and Mac app gets the account in its next build.
+
 ## 0.60.1 (2026-12-24)
 
 ### Fixed

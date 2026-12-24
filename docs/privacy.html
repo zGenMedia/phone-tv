@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-site-verification" content="phs6eQf1gvvDpA9SRlPcB2UgIqhf0m0U4cPG6Hy3JvI">
 <title>Privacy | Phone TV by zGenMedia</title>
-<meta name="description" content="What Phone TV keeps, what it sends and to whom. No accounts, analytics or ads.">
+<meta name="description" content="What Phone TV keeps, what it sends and to whom. No analytics or ads, and an account only if you want one.">
 <meta name="author" content="zGenMedia">
 <meta name="theme-color" content="#070918">
 <link rel="canonical" href="https://zgenmedia.github.io/phone-tv/privacy.html">
@@ -245,7 +245,7 @@ section{padding:72px 0}
     <div class="wrap">
       <p class="eyebrow">Privacy</p>
       <h1 style="margin-top:16px;max-width:18ch">Your TV, <em>your business.</em></h1>
-      <p class="lead" style="margin:22px 0 0">Phone TV has no accounts, no analytics, no ads and no server of its own. This page lists everything it keeps and every place it talks to. Last updated 23 December 2026.</p>
+      <p class="lead" style="margin:22px 0 0">Phone TV has no analytics and no ads, and it works without an account. This page lists everything it keeps and every place it talks to. Last updated 24 December 2026.</p>
     </div>
   </section>
 
@@ -256,7 +256,19 @@ section{padding:72px 0}
         <li>Your settings, your Library (saved titles, saved actors, watch history) and cached artwork and catalog pages.</li>
         <li>Profiles, Continue watching positions, your add-on list, and your favorite scenes with a small picture of each.</li>
         <li>Sign-in tokens for Plex and Trakt, your TMDB key, and the key for a download service (Real-Debrid, TorBox or Premiumize), if you add them. They are kept out of Android's cloud backup and device-to-device transfer.</li>
-        <li>Nothing is collected, sold or shared by zGenMedia. We never see any of it.</li>
+        <li>Nothing is sold or shared by zGenMedia. Unless you sign in to a Phone TV account (below), we never see any of it.</li>
+      </ul>
+
+      <h2 style="margin-top:40px" id="account">A Phone TV account, if you make one</h2>
+      <ul class="lead" style="margin-top:18px">
+        <li>An account is optional. Its only job is to carry your settings and history between your devices and the web version.</li>
+        <li><b>What is kept with it:</b> your look and home screen settings, your Library (saved titles, actors and studios), watch history, where you stopped, and your favorite scenes.</li>
+        <li><b>What is never sent:</b> your add-on links, Live TV playlists and logins, your TV guide address, the address a stream played from, and your sign-ins and keys for Plex, Trakt, TMDB, download services, Home Assistant or anything else.</li>
+        <li><b>With a username:</b> we keep the username and a scrambled form of the password. No email address is asked for, so a forgotten password cannot be reset.</li>
+        <li><b>With Google:</b> Google confirms who you are and passes on your name, email address and profile picture address. Your Google password never reaches Phone TV. Google's own privacy policy covers its side.</li>
+        <li><b>Where it is kept:</b> in zGenMedia's database, hosted by Supabase. Each person can read and change only their own copy. It is not used for ads, not sold and not shared.</li>
+        <li><b>Signing a TV in with a phone:</b> the code on the TV lasts 15 minutes and works once.</li>
+        <li><b>Deleting it:</b> Settings › System › Account › Delete my account (or Setup in the web version) removes the account and its copy from the database at once. What is on your devices stays there.</li>
       </ul>
 
       <h2 style="margin-top:40px">Where Phone TV connects</h2>
@@ -269,7 +281,7 @@ section{padding:72px 0}
         <li><b>GitHub Pages</b> (this site) to check for updates and download them.</li>
         <li><b>Plex</b>, only if you link it: plex.tv to sign in, then your own Plex server for your libraries, Continue watching and watch history.</li>
         <li><b>Trakt</b>, only if you sign in or add a username or lists: to read your watch history, watchlist, collection and public lists, and, while you are signed in, to add the films and episodes you finish (or mark as watched) to your Trakt history. Settings has a switch for that, and for Live TV separately. The web version also adds the titles you save to your Trakt watchlist. Signing out removes the token from the device and asks Trakt to cancel it.</li>
-<li><b>The web version</b> keeps your add-ons, library and Trakt sign-in in your own browser's storage. Nothing is sent to zGenMedia. Clearing the site's data, or Setup, Forget this browser's setup, removes it.</li>
+<li><b>The web version</b> keeps your add-ons, library and Trakt sign-in in your own browser's storage. Nothing is sent to zGenMedia unless you sign in to a Phone TV account, and then only what is listed above. Clearing the site's data, or Setup, Forget this browser's setup, removes it.</li>
         <li><b>Set up from a phone or computer</b>: while that screen is open, Phone TV serves one small page to your own home network so you can paste add-on links and keys from another device. It needs the code shown on the TV, closes with the screen, and nothing leaves your network.</li>
         <li><b>Shared links</b>: a link you share names only the subject (its kind, public catalog id and name), nothing about you. The link opens a page on zgenmedia.com, which, like any website, sees the address of whoever opens it; it keeps no record of links or of who opens them.</li>
         <li><b>Top 10s you post</b>, only if you say yes when you first share one (or turn on "Post shared top 10s" in Settings): the list (the title, each scene's time, its episode and the name you gave it) and the display name you choose, if any, are kept on zgenmedia.com/tv/scenes, where anyone can see them. With it goes a random key made on your device, so that device can update or take down its own list; the site keeps only a scrambled copy of the key, and it says nothing about who you are. Votes work the same way: one per device or browser, kept as a scrambled key, with no account. Changing the list, or "Take it off zgenmedia.com", replaces or removes it. Other people's lists are fetched from the same place to show on a title's page; turn that off in Settings and they aren't.</li>
@@ -285,7 +297,7 @@ section{padding:72px 0}
         <li><b>Your TV guide</b>, only if you give its address: Phone TV downloads the guide from that address a few times a day and keeps it on the device. To find artwork, the names of a few films in it are looked up in the public catalog.</li>
         <li><b>Add-ons you install</b>, only if you add them: Phone TV asks each one for catalogs, sources and subtitles for the title you open. Each add-on is run by its own author and its own privacy policy applies. Phone TV doesn't host or provide any content.</li>
         <li><b>Stremio</b>, only if you use <i>Import from Stremio</i>: a one-time sign-in code reads your add-on list, then the session is signed out. Phone TV never sees your Stremio password.</li>
-        <li>When you choose to watch something, the app you pick (Stremio, Nuvio, Plex, YouTube) opens and its own privacy policy applies. Playback in Phone TV's own player stays on your device; what you watched and where you stopped is kept only on the device.</li>
+        <li>When you choose to watch something, the app you pick (Stremio, Nuvio, Plex, YouTube) opens and its own privacy policy applies. Playback in Phone TV's own player stays on your device; what you watched and where you stopped is kept on the device (and with your Phone TV account, if you signed in to one).</li>
       </ul>
 
       <h2 style="margin-top:40px">Moving to another device</h2>

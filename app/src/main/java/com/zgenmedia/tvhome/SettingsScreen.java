@@ -1092,6 +1092,23 @@ final class SettingsScreen implements Overlay {
             });
         }
 
+        // An account is optional: it only carries settings and history from one device to the next.
+        LinearLayout acct = group(R.string.set_group_account);
+        final Account account = Account.of(a);
+        if (account.signedIn()) {
+            long at = account.lastSync();
+            info(acct, a.getString(R.string.account_signed_in_as, account.name())
+                    + (at > 0 ? "\n" + a.getString(R.string.account_last_sync, android.text.format.DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)) : ""));
+            action(acct, "accountSync", a.getString(R.string.account_sync_now), a.getString(R.string.account_sync_hint), null, () -> a.accountSync(true));
+            action(acct, "accountOut", a.getString(R.string.account_sign_out), a.getString(R.string.account_sign_out_hint), null, a::accountSignOut);
+            action(acct, "accountDelete", a.getString(R.string.account_delete), a.getString(R.string.account_delete_hint), null, a::accountDelete);
+        } else {
+            info(acct, a.getString(R.string.account_about));
+            action(acct, "accountPhone", a.getString(R.string.account_phone), a.getString(R.string.account_phone_hint), null, a::accountByPhone);
+            action(acct, "accountIn", a.getString(R.string.account_sign_in), a.getString(R.string.account_sign_in_hint), null, () -> a.accountForm(false));
+            action(acct, "accountNew", a.getString(R.string.account_create), a.getString(R.string.account_create_hint), null, () -> a.accountForm(true));
+        }
+
         LinearLayout setup = group(R.string.set_group_setup);
         action(setup, "setupBrowser", a.getString(R.string.browser_setup_title), a.getString(R.string.browser_setup_hint), null, a::setupFromBrowser);
         action(setup, "setupSend", a.getString(R.string.set_setup_send), a.getString(R.string.set_setup_send_hint), null, a::sendSetup);

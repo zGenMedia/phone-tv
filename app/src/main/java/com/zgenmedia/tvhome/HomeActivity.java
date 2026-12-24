@@ -349,6 +349,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        accountSyncQuietly();
         applySystemBars();
         keepKeeperOn();
         if (keeperAsked) {
@@ -421,6 +422,7 @@ public class HomeActivity extends Activity {
     protected void onPause() {
         super.onPause();
         keepSetup(false);
+        accountSyncQuietly();
         resumed = false;
         guide.pause();
         household.rest();
@@ -1372,6 +1374,183 @@ public class HomeActivity extends Activity {
     }
 
     /** The whole setup as one JSON text: settings (no sign-ins) and the Library. */
+    // ---- the optional account: settings and history that follow a person
+
+    /** What goes to the account: settings that are safe to send, the library, history, positions and scenes. Never add-ons or sign-ins. */
+    JSONObject accountSetup() throws JSONException {
+        return Account.safe(prefs.exportForAccount(), new JSONObject(library.export()),
+                new JSONArray(Progress.of(this).export()), new JSONObject(Scenes.of(this).export()), BuildConfig.VERSION_NAME);
+    }
+
+    private boolean accountBusy;
+    private long accountTried;
+
+    /**
+     * Brings this device and the account's copy together: what another device added is
+     * merged in (nothing here is removed), its settings are taken when they are newer
+     * then ours, and then this device's copy is sent up.
+     *
+     * @param said whether to say how it went (a press on a button) or stay quiet (in the background)
+     */
+    void accountSync(final boolean said) {
+        final Account account = Account.of(this);
+        if (!account.signedIn() || accountBusy) return;
+        accountBusy = true;
+        accountTried = System.currentTimeMillis();
+        new Thread(() -> {
+            String problem = null;
+            try {
+                final JSONObject theirs = account.pull();
+                final boolean news = theirs != null && account.pulledIsNews();
+                final java.util.concurrent.CountDownLatch taken = new java.util.concurrent.CountDownLatch(1);
+                main.post(() -> {
+                    try {
+                        if (news && theirs.optInt("phoneTvSetup") == 1) {
+                            JSONObject settings = theirs.optJSONObject("settings");
+                            if (settings != null) prefs.importSettings(settings);
+                            if (theirs.optJSONObject("library") != null) mergeData(theirs);
+                            Ui.applyTheme(prefs);
+                            applyLook();
+                            if (!isFinishing() && !isDestroyed()) { render(); for (Overlay page : pages) page.rebuild(); }
+                        }
+                    } catch (JSONException | RuntimeException e) { /* a copy that can't be read is left alone; ours goes up next */ }
+                    taken.countDown();
+                });
+                taken.await(20, java.util.concurrent.TimeUnit.SECONDS);
+                if (news) account.pulledTaken();
+                final JSONObject[] mine = new JSONObject[1];
+                final java.util.concurrent.CountDownLatch built = new java.util.concurrent.CountDownLatch(1);
+                main.post(() -> { try { mine[0] = accountSetup(); } catch (JSONException | RuntimeException e) { mine[0] = null; } built.countDown(); });
+                built.await(20, java.util.concurrent.TimeUnit.SECONDS);
+                if (mine[0] != null) account.push(mine[0]);
+            } catch (Account.Refused e) {
+                problem = e.status == 401 || e.status == 400 || e.status == 403 ? getString(R.string.account_ended) : getString(R.string.account_sync_failed, e.getMessage());
+            } catch (IOException | JSONException e) {
+                problem = getString(R.string.account_sync_failed, String.valueOf(e.getMessage()));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            final String told = problem;
+            main.post(() -> {
+                accountBusy = false;
+                if (said) toast(told == null ? getString(R.string.account_synced) : told);
+                if (said && overlay instanceof SettingsScreen) overlay.rebuild();
+            });
+        }, "phonetv-account").start();
+    }
+
+    /** In the background, and not more then once every few minutes. */
+    private void accountSyncQuietly() {
+        if (Account.of(this).signedIn() && System.currentTimeMillis() - accountTried > 5 * 60_000L) accountSync(false);
+    }
+
+    /** Create an account, or sign in to one, with a username and a password typed here. */
+    void accountForm(final boolean fresh) {
+        final EditText name = new EditText(this), pass = new EditText(this);
+        name.setSingleLine(true);
+        name.setHint(R.string.account_name_hint);
+        name.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        pass.setSingleLine(true);
+        pass.setHint(R.string.account_pass_hint);
+        pass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        keyboardOnSelect(name);
+        keyboardOnSelect(pass);
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(fresh ? R.string.account_create : R.string.account_sign_in)
+                .setView(dialogForm(dialogText(getString(fresh ? R.string.account_create_about : R.string.account_sign_in_about)), name, pass))
+                .setPositiveButton(fresh ? R.string.account_create : R.string.account_sign_in, (d, w) -> {
+                    final String n = name.getText().toString().trim(), p = pass.getText().toString();
+                    if (!Account.goodName(n)) { toast(getString(R.string.account_bad_name)); return; }
+                    if (!Account.goodPassword(p)) { toast(getString(R.string.account_bad_pass)); return; }
+                    toast(getString(R.string.account_working));
+                    new Thread(() -> {
+                        String problem = null;
+                        try {
+                            if (fresh) Account.of(this).create(n, p); else Account.of(this).signIn(n, p);
+                        } catch (Account.Refused e) {
+                            problem = "user_already_exists".equals(e.code) ? getString(R.string.account_name_taken)
+                                    : "invalid_credentials".equals(e.code) ? getString(R.string.account_wrong)
+                                    : e.status == 429 ? getString(R.string.account_slow_down)
+                                    : getString(R.string.account_sync_failed, e.getMessage());
+                        } catch (IOException | JSONException e) {
+                            problem = getString(R.string.account_sync_failed, String.valueOf(e.getMessage()));
+                        }
+                        final String told = problem;
+                        main.post(() -> {
+                            if (told != null) { toast(told); return; }
+                            if (overlay instanceof SettingsScreen) overlay.rebuild();
+                            accountSync(true);
+                        });
+                    }, "phonetv-account").start();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    /**
+     * Sign in on a phone and this device follows: a code and a picture of it for the
+     * phone's camera, and a wait while the phone signs in (with Google, or a username)
+     * and says yes.
+     */
+    void accountByPhone() {
+        toast(getString(R.string.account_working));
+        new Thread(() -> {
+            final Account.Link link;
+            try { link = Account.of(this).startLink(); }
+            catch (IOException | JSONException e) { main.post(() -> toast(getString(R.string.account_sync_failed, String.valueOf(e.getMessage())))); return; }
+            main.post(() -> {
+                LinearLayout qrRow = new LinearLayout(this);
+                qrRow.setGravity(Gravity.CENTER);
+                android.graphics.Bitmap code = QrCode.of(link.page(), ui.dp(200));
+                if (code != null) {
+                    ImageView qr = new ImageView(this);
+                    qr.setImageBitmap(code);
+                    qr.setContentDescription(getString(R.string.share_qr_label));
+                    qrRow.addView(qr, new LinearLayout.LayoutParams(ui.dp(200), ui.dp(200)));
+                }
+                TextView shown = dialogText(link.code.substring(0, 4) + " " + link.code.substring(4));
+                shown.setTextSize(26);
+                shown.setGravity(Gravity.CENTER);
+                shown.setLetterSpacing(0.12f);
+                final boolean[] open = {true};
+                final android.app.Dialog box = new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.account_phone_title)
+                        .setView(dialogForm(dialogText(getString(R.string.account_phone_about)), qrRow, shown))
+                        .setNegativeButton(R.string.cancel, null)
+                        .show();
+                box.setOnDismissListener(x -> open[0] = false);
+                new Thread(() -> {
+                    long until = System.currentTimeMillis() + 14 * 60_000L;
+                    boolean in = false;
+                    while (open[0] && !in && System.currentTimeMillis() < until) {
+                        try { Thread.sleep(3_000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+                        try { in = Account.of(this).finishLink(link); } catch (IOException | JSONException e) { /* try again in a moment */ }
+                    }
+                    final boolean done = in;
+                    main.post(() -> {
+                        if (open[0]) box.dismiss();
+                        if (!done) return;
+                        if (overlay instanceof SettingsScreen) overlay.rebuild();
+                        accountSync(true);
+                    });
+                }, "phonetv-account-link").start();
+            });
+        }, "phonetv-account").start();
+    }
+
+    void accountSignOut() {
+        new Thread(() -> { Account.of(this).signOut(); main.post(() -> { toast(getString(R.string.account_signed_out)); if (overlay instanceof SettingsScreen) overlay.rebuild(); }); }, "phonetv-account").start();
+    }
+
+    void accountDelete() {
+        showNotice(getString(R.string.account_delete), getString(R.string.account_delete_about),
+                new String[]{getString(R.string.cancel), getString(R.string.account_delete_yes)},
+                new Runnable[]{null, () -> new Thread(() -> {
+                    String problem = null;
+                    try { Account.of(this).delete(); } catch (IOException | JSONException e) { problem = getString(R.string.account_sync_failed, String.valueOf(e.getMessage())); }
+                    final String told = problem;
+                    main.post(() -> { toast(told == null ? getString(R.string.account_deleted) : told); if (overlay instanceof SettingsScreen) overlay.rebuild(); });
+                }, "phonetv-account").start()});
+    }
+
     /**
      * Everything that makes this install the user's own: every setting, the add-on list, and
      * for each profile its library and where it stopped watching. Sign-ins are left out on

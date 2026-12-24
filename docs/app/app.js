@@ -1,5 +1,6 @@
-// Phone TV on the web. Everything stays in this browser: the setup (your add-ons and list) is
-// kept in its storage, add-ons are asked straight from here, and nothing goes to a server of ours.
+// Phone TV on the web. The setup (your add-ons and list) is kept in this browser's storage and
+// add-ons are asked straight from here. Nothing goes to a server of ours unless you sign in to
+// a Phone TV account, and then only your library, history and settings do (never your add-ons).
 (function () {
   'use strict';
   var CINEMETA = 'https://v3-cinemeta.strem.io';
@@ -29,6 +30,7 @@
   }
   function keep() {
     localStorage.setItem('phonetv.setup', JSON.stringify(setup));
+    accountSoon();
     try { localStorage.setItem('phonetv.manifests', JSON.stringify(manifests)); } catch (e) { /* a full store only costs a refetch */ }
   }
   function baseOf(link) { return String(link).trim().replace(/^stremio:\/\//, 'https://').replace(/\/manifest\.json.*$/, '').replace(/\/+$/, ''); }
@@ -49,6 +51,245 @@
     });
     if (!ok || (types.length && types.indexOf(type) < 0)) return false;
     return !prefixes || !prefixes.length || prefixes.some(function (p) { return id.indexOf(p) === 0; });
+  }
+
+
+  // ---------------------------------------------------------------- the account
+
+  // Optional. Signed in, the library, history and where things were stopped follow you to the
+  // apps and other browsers. Add-on links and sign-ins to other services are never sent.
+  var SERVER = 'https://mzyjylpadxopiafkeily.supabase.co';
+  var KEY = 'sb_publishable_polYfu9yMcwvOWLw1WEThQ_kgs5dBfZ'; // public by design: the rules on the server decide what anyone may read
+  var GOOGLE = '488559443312-dc10b87l6p53bmqajlcmf1545cagslum.apps.googleusercontent.com';
+  var NAMES_AT = '@phonetv.zgenmedia.com'; // usernames become addresses under this name; no mail is ever sent to them
+  var account = null, accountRest = {}, accountBusy = false, accountTimer = 0;
+  try { account = JSON.parse(localStorage.getItem('phonetv.account') || 'null'); } catch (e) { account = null; }
+  try { accountRest = JSON.parse(localStorage.getItem('phonetv.account.rest') || '{}') || {}; } catch (e) { accountRest = {}; }
+
+  function accountKeep() {
+    if (account) localStorage.setItem('phonetv.account', JSON.stringify(account));
+    else { localStorage.removeItem('phonetv.account'); localStorage.removeItem('phonetv.account.rest'); accountRest = {}; }
+  }
+  function api(method, path, token, body, prefer) {
+    var h = { apikey: KEY };
+    if (token) h.Authorization = 'Bearer ' + token;
+    if (body != null) h['Content-Type'] = 'application/json';
+    if (prefer) h.Prefer = prefer;
+    return fetch(SERVER + path, { method: method, headers: h, body: body == null ? undefined : JSON.stringify(body) }).then(function (r) {
+      return r.text().then(function (text) {
+        var o = null; try { o = text ? JSON.parse(text) : null; } catch (e) { o = null; }
+        if (r.ok) return o;
+        var err = new Error((o && (o.msg || o.message)) || 'The server answered ' + r.status);
+        err.status = r.status; err.code = (o && (o.error_code || o.code)) || '';
+        throw err;
+      });
+    });
+  }
+  function sessionOf(o, typed) {
+    var u = o.user || {}, name = typed || (u.user_metadata && u.user_metadata.username) || u.email || '';
+    if (name.slice(-NAMES_AT.length) === NAMES_AT) name = name.slice(0, -NAMES_AT.length);
+    return { access: o.access_token, refresh: o.refresh_token, expires: Date.now() + (o.expires_in || 3600) * 1000, id: u.id || '', name: name, rev: '' };
+  }
+  function accountToken() { // good for the next request, renewed first when it is about to run out
+    if (!account) return Promise.reject(new Error('Signed out'));
+    if (Date.now() < account.expires - 60000) return Promise.resolve(account.access);
+    return api('POST', '/auth/v1/token?grant_type=refresh_token', null, { refresh_token: account.refresh }).then(function (o) {
+      var next = sessionOf(o, account.name); next.rev = account.rev; next.id = next.id || account.id; account = next; accountKeep();
+      return account.access;
+    }, function (err) {
+      if (err.status === 400 || err.status === 401 || err.status === 403) { account = null; accountKeep(); } // ended somewhere else
+      throw err;
+    });
+  }
+  function goodName(n) { return /^[a-z0-9][a-z0-9._-]{2,23}$/.test(n.trim().toLowerCase()); }
+  function nameSignIn(name, pass, fresh) {
+    var mail = name.trim().toLowerCase() + NAMES_AT;
+    return fresh
+      ? api('POST', '/auth/v1/signup', null, { email: mail, password: pass, data: { username: name.trim() } })
+      : api('POST', '/auth/v1/token?grant_type=password', null, { email: mail, password: pass });
+  }
+  function sayWhy(err) {
+    return err.code === 'user_already_exists' ? 'That username is taken. Try another, or sign in if it is yours.'
+      : err.code === 'invalid_credentials' ? 'That username and password don\u2019t match an account.'
+      : err.status === 429 ? 'Too many tries. Wait a minute and try again.'
+      : 'That didn\u2019t work: ' + err.message;
+  }
+
+  // What may leave this browser: the same shape the apps use, without anything that could sign in anywhere.
+  function picture(u) {
+    u = String(u || ''); var low = u.toLowerCase();
+    return /^https:\/\//.test(low) && !/username=|password=|token=|key=/.test(low) && !/^[a-z]+:\/\/[^\/]*@/.test(low) ? u : '';
+  }
+  function cleanList(list, positions) {
+    return (list || []).filter(function (o) { return o && !/^(live|plex|file):/.test(o.id || '') && o.source !== 'plex'; }).map(function (o) {
+      var c = JSON.parse(JSON.stringify(o));
+      ['poster', 'backdrop', 'logo', 'photo'].forEach(function (k) { if (k in c) c[k] = picture(c[k]); });
+      if (positions) { c.url = ''; c.headers = {}; }
+      return c;
+    });
+  }
+  function accountCopy() {
+    var lib = {}; ['titles', 'people', 'companies', 'watched'].forEach(function (k) { lib[k] = cleanList(setup.library[k], false); });
+    return { phoneTvSetup: 1, version: 'web', settings: accountRest.settings || {}, library: lib,
+      progress: cleanList(setup.progress, true), scenes: accountRest.scenes || { scenes: [] } };
+  }
+  function accountTake(theirs) { // only ever adds: nothing already in this browser is removed
+    var lib = theirs.library || {};
+    ['titles', 'people', 'companies'].forEach(function (k) {
+      (lib[k] || []).forEach(function (t) { if (t && t.id && !setup.library[k].some(function (x) { return x.id === t.id; })) setup.library[k].push(t); });
+    });
+    (lib.watched || []).forEach(function (w) {
+      var mine = setup.library.watched.filter(function (x) { return x.id === w.id && (x.episode || '') === (w.episode || ''); })[0];
+      if (!mine) setup.library.watched.push(w);
+      else { mine.times = Math.max(mine.times || 1, w.times || 1); if ((w.at || 0) > (mine.at || 0)) { mine.at = w.at; mine.via = w.via; } }
+    });
+    (theirs.progress || []).forEach(function (p) { // whichever side stopped later wins
+      var mine = setup.progress.filter(function (x) { return x.id === p.id; })[0];
+      if (!mine) setup.progress.push(p); else if ((p.updated || 0) > (mine.updated || 0)) setup.progress[setup.progress.indexOf(mine)] = p;
+    });
+    accountRest = { settings: theirs.settings || {}, scenes: theirs.scenes || { scenes: [] } };
+    try { localStorage.setItem('phonetv.account.rest', JSON.stringify(accountRest)); } catch (e) { /* asked for again next time */ }
+  }
+  function accountSync() {
+    if (!account || accountBusy) return Promise.resolve(false);
+    accountBusy = true; clearTimeout(accountTimer); accountTimer = 0;
+    return accountToken().then(function (token) {
+      return api('GET', '/rest/v1/setups?select=data,updated_at', token).then(function (rows) {
+        var row = rows && rows[0], changed = false;
+        if (!setup) setup = tidy({});
+        if (row && row.data && row.data.phoneTvSetup === 1) {
+          changed = row.updated_at !== account.rev;
+          accountTake(row.data);
+          localStorage.setItem('phonetv.setup', JSON.stringify(setup));
+        }
+        return api('POST', '/rest/v1/setups?on_conflict=user_id&select=updated_at', token,
+          { user_id: account.id, data: accountCopy(), updated_at: 'now()' }, 'resolution=merge-duplicates,return=representation').then(function (back) {
+          account.rev = back && back[0] ? back[0].updated_at : ''; account.synced = Date.now(); accountKeep();
+          return changed;
+        });
+      });
+    }).then(function (changed) { accountBusy = false; return changed; }, function (err) { accountBusy = false; throw err; });
+  }
+  // A change here goes up a little later, so a run of changes is one trip.
+  function accountSoon() {
+    if (!account || accountBusy || accountTimer) return;
+    accountTimer = setTimeout(function () { accountTimer = 0; accountSync().catch(function () { }); }, 20000);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && account && accountTimer) accountSync().catch(function () { });
+    if (!document.hidden && account && Date.now() - (account.synced || 0) > 5 * 60000) accountSync().then(function (changed) { if (changed) render(); }, function () { });
+  });
+  function signedIn(o, typed) {
+    account = sessionOf(o, typed); accountKeep();
+    return accountSync();
+  }
+  function accountOut() {
+    var token = account && account.access;
+    account = null; accountKeep();
+    if (token) api('POST', '/auth/v1/logout?scope=local', token, {}).catch(function () { });
+  }
+
+  // Google's own button. Google confirms who it is and hands back a signed proof; no Google password comes near this page.
+  var googleReady = null;
+  function googleLoad() {
+    if (!googleReady) googleReady = new Promise(function (ok, fail) {
+      var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+      sc.onload = ok; sc.onerror = function () { googleReady = null; fail(new Error('Google could not be reached')); };
+      document.head.appendChild(sc);
+    });
+    return googleReady;
+  }
+  function hex(buf) { return [].map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function sha256(text) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(hex); }
+  function googleButton(into, done, note) {
+    var raw = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
+    Promise.all([googleLoad(), sha256(raw)]).then(function (got) {
+      if (!window.google || !document.body.contains(into)) return;
+      google.accounts.id.initialize({ client_id: GOOGLE, nonce: got[1], use_fedcm_for_prompt: true, callback: function (res) {
+        note.textContent = 'One moment\u2026';
+        api('POST', '/auth/v1/token?grant_type=id_token', null, { provider: 'google', id_token: res.credential, nonce: raw })
+          .then(done).catch(function (err) { note.textContent = sayWhy(err); });
+      } });
+      google.accounts.id.renderButton(into, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with' });
+    }).catch(function (err) { note.textContent = err.message + '. A username works without it.'; });
+  }
+
+  /** The sign-in form: Google, or a username and a password. `done` gets the new session. */
+  function signInForm(done) {
+    var box = el('div', 'signin'), g = el('div', 'gbtn'), form = el('form'), name = el('input', 'field'), pass = el('input', 'field'), note = el('div', 'dim');
+    name.placeholder = 'Username'; name.autocomplete = 'username'; name.autocapitalize = 'none'; name.spellcheck = false;
+    pass.placeholder = 'Password (8 or more)'; pass.type = 'password'; pass.autocomplete = 'current-password';
+    function send(fresh) {
+      var n = name.value.trim(), p = pass.value;
+      if (!goodName(n)) { note.textContent = 'A username is 3 to 24 letters, numbers, dots or dashes.'; return; }
+      if (p.length < 8 || p.length > 72) { note.textContent = 'A password needs 8 or more characters.'; return; }
+      note.textContent = 'One moment\u2026';
+      nameSignIn(n, p, fresh).then(function (o) {
+        if (!o || !o.refresh_token) throw new Error('no session came back');
+        return done(o, n);
+      }).catch(function (err) { note.textContent = sayWhy(err); });
+    }
+    form.addEventListener('submit', function (e) { e.preventDefault(); send(false); });
+    var acts = el('div', 'actions'), go1 = el('button', 'pill primary', 'Sign in'); go1.type = 'submit';
+    acts.appendChild(go1); acts.appendChild(button('pill', 'Create an account', function () { send(true); }));
+    form.appendChild(name); form.appendChild(pass); form.appendChild(acts);
+    box.appendChild(g); box.appendChild(el('div', 'dim or', 'or with a username'));
+    box.appendChild(form);
+    box.appendChild(el('div', 'dim', 'A username asks for no email address, so a forgotten password can\u2019t be reset. Keep it somewhere safe.'));
+    box.appendChild(note);
+    googleButton(g, function (o) { return Promise.resolve(done(o, '')).catch(function (err) { note.textContent = sayWhy(err); }); }, note);
+    return box;
+  }
+
+  function accountSection(box) {
+    box.appendChild(el('h2', null, 'Account'));
+    if (!account) {
+      box.appendChild(el('div', 'dim', 'Optional. Sign in and your library, history and where you stopped follow you to the Phone TV apps and to other browsers. Your add-ons and your sign-ins to other services stay in this browser.'));
+      box.appendChild(signInForm(function (o, typed) { return signedIn(o, typed).then(render); }));
+    } else {
+      var note = el('div', 'dim', 'Signed in as ' + account.name + '. Your library, history and where you stopped are kept in step with your other devices.');
+      box.appendChild(note);
+      var acts = el('div', 'actions');
+      acts.appendChild(button('pill primary', 'Sync now', function () {
+        note.textContent = 'One moment\u2026';
+        accountSync().then(function () { note.textContent = 'Your account is up to date.'; }, function (err) { note.textContent = 'The account couldn\u2019t be reached: ' + err.message; if (!account) render(); });
+      }));
+      acts.appendChild(button('pill', 'Sign out', function () { accountOut(); render(); }));
+      acts.appendChild(button('pill', 'Delete my account', function () {
+        notice('Delete your account?', 'This removes your account and the copy of your library and history kept with it, for good. What is in this browser stays as it is.', [['Delete it', function () {
+          accountToken().then(function (t) { return api('POST', '/rest/v1/rpc/delete_account', t, {}); }).then(function () { account = null; accountKeep(); render(); },
+            function (err) { notice('That didn\u2019t work', err.message); });
+        }]]);
+      }));
+      box.appendChild(acts);
+    }
+    box.appendChild(el('h2', null, 'Sign a TV in'));
+    box.appendChild(el('div', 'dim', 'On the TV open Settings, System, Account and choose Sign in with a phone. Scan its picture, or type its code here.'));
+    var form = el('form', 'split'), code = el('input', 'field'); code.placeholder = 'The 8 letters on the TV'; code.maxLength = 9; code.autocapitalize = 'characters';
+    var send = el('button', 'pill', 'Next'); send.type = 'submit'; form.appendChild(code); form.appendChild(send);
+    form.addEventListener('submit', function (e) { e.preventDefault(); var c = code.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length === 8) go('#/link/' + c); });
+    box.appendChild(form);
+  }
+
+  // "#/link/CODE": a TV is waiting. Signing in here makes a sign-in of its own for the TV and hands it over.
+  function linkPage(code) {
+    var box = el('div', 'pad'); box.style.display = 'grid'; box.style.gap = '12px'; box.style.maxWidth = '560px';
+    code = String(code || '').toUpperCase();
+    box.appendChild(el('h2', null, 'Sign your TV in'));
+    if (!/^[A-Z2-9]{8}$/.test(code)) { box.appendChild(el('div', 'dim', 'That code doesn\u2019t look right. It is the 8 letters shown on the TV.')); page.appendChild(box); return; }
+    box.appendChild(el('div', 'dim', 'The TV showing ' + code.slice(0, 4) + ' ' + code.slice(4) + ' is waiting. Sign in here and it follows on its own. Only do this for a screen that is yours.'));
+    var form = signInForm(function (o, typed) {
+      return api('POST', '/rest/v1/rpc/link_approve', o.access_token, { p_code: code, p_token: o.refresh_token }).then(function (ok) {
+        if (ok !== true) throw new Error('That code has run out. Start again on the TV.');
+        box.textContent = '';
+        box.appendChild(el('h2', null, 'Your TV is signed in'));
+        box.appendChild(el('div', 'dim', 'It will show your library in a moment. You can close this page.'));
+        if (!account) box.appendChild(el('div', 'dim', 'To use the account in this browser too, sign in under Setup.'));
+        var home = el('a', 'pill', 'Open Phone TV here'); home.href = '#/'; home.style.justifySelf = 'start'; box.appendChild(home);
+      });
+    });
+    box.appendChild(form);
+    page.appendChild(box);
   }
 
   // ---------------------------------------------------------------- small parts
@@ -117,6 +358,12 @@
     drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
     drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
     box.appendChild(el('div', 'dim', 'Phone TV comes with no content. It shows what your own add-ons offer. Everything you set up here stays in this browser; save a setup file to keep it or to carry it to another device.'));
+    var have = el('div', 'have');
+    have.appendChild(button('pill', 'I have a Phone TV account', function () {
+      have.textContent = '';
+      have.appendChild(signInForm(function (o, typed) { return signedIn(o, typed).then(function () { keep(); render(); }); }));
+    }));
+    box.appendChild(have);
     page.appendChild(box);
   }
 
@@ -846,6 +1093,7 @@
       notice('Forget everything here?', 'Your add-ons and list are removed from this browser. A setup file you saved stays where you put it.', [['Forget it', function () { localStorage.removeItem('phonetv.setup'); localStorage.removeItem('phonetv.manifests'); setup = null; manifests = {}; go('#/'); render(); }]]);
     }));
     box.appendChild(acts);
+    accountSection(box);
     box.appendChild(el('h2', null, 'What the web version does'));
     box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and plays sources that are direct links in formats a browser handles (MP4, WebM, HLS). For other files it hands the link to a player on your device. Torrents, Live TV, Plex and service sign-ins are in the apps: Android, Windows and Mac.'));
     var get = el('a', 'pill', 'Get the apps'); get.href = '../'; get.style.justifySelf = 'start'; box.appendChild(get);
@@ -859,9 +1107,10 @@
     page.textContent = ''; layer.textContent = ''; window.scrollTo(0, 0);
     var old = document.getElementById('player'); if (old) old.remove();
     document.getElementById('bar').hidden = !setup;
+    if (!setup && at === 'link') { linkPage(parts[1]); return; }
     if (!setup) { start(); return; }
     tabs.textContent = '';
-    var under = at === 'person' || at === 'company' ? 'list' : at;
+    var under = at === 'person' || at === 'company' ? 'list' : at === 'link' ? 'setup' : at;
     TABS.forEach(function (t) { var a = el('a', 'tab' + (t[0] === under ? ' on' : ''), t[1]); a.href = '#/' + t[0]; tabs.appendChild(a); });
     document.body.classList.toggle('lean', at === '' || at === 'movies' || at === 'shows' || at === 'title');
     if (at === 'movies') browse('movie');
@@ -869,6 +1118,7 @@
     else if (at === 'list') myList(parts[1]);
     else if (at === 'addons') addonsPage();
     else if (at === 'setup') setupPage();
+    else if (at === 'link') linkPage(parts[1]);
     else if (at === 'search') results(decodeURIComponent(parts.slice(1).join('/')));
     else if (at === 'title') title(parts[1], decodeURIComponent(parts[2] || ''));
     else if (at === 'person') person(decodeURIComponent(parts[1] || ''), decodeURIComponent(parts[2] || ''));
@@ -941,4 +1191,5 @@
   }
   if (setup) tidy(setup);
   render();
+  if (account && setup) accountSync().then(function (changed) { if (changed && !document.getElementById('player')) render(); }, function () { });
 })();

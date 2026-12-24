@@ -741,6 +741,27 @@ final class Prefs {
     }
 
     /**
+     * The settings that go with a Phone TV account. Stricter then a setup file: nothing
+     * that signs in anywhere, nothing holding a web address (a guide link or a last-used
+     * source can carry a login), and nothing about Live TV sources.
+     */
+    JSONObject exportForAccount() throws JSONException {
+        JSONObject all = exportSettings(), out = new JSONObject();
+        java.util.List<String> secret = signIns(all.keys());
+        for (java.util.Iterator<String> it = all.keys(); it.hasNext(); ) {
+            String k = it.next();
+            JSONObject one = all.getJSONObject(k);
+            if (secret.contains(k) || k.startsWith("iptv") || k.startsWith("epg") || k.startsWith("last")
+                    || k.startsWith("trakt") || k.startsWith("simkl") || k.startsWith("mdb") || k.toLowerCase(java.util.Locale.ROOT).contains("key")
+                    || k.toLowerCase(java.util.Locale.ROOT).contains("token") || k.toLowerCase(java.util.Locale.ROOT).contains("secret")
+                    || k.toLowerCase(java.util.Locale.ROOT).contains("password")) continue;
+            if ("s".equals(one.optString("t")) && one.optString("v").contains("://")) continue;
+            out.put(k, one);
+        }
+        return out;
+    }
+
+    /**
      * The settings a setup file leaves out (sign-ins and what is this device's own), for the
      * encrypted copy that stays on this device through a reinstall. Plex is left out: its link
      * names this exact install and is made again in a minute.

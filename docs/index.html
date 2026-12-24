@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-site-verification" content="phs6eQf1gvvDpA9SRlPcB2UgIqhf0m0U4cPG6Hy3JvI">
 <title>Phone TV | A TV home screen for Android phones, TV boxes, Windows, Mac and the web</title>
-<meta name="description" content="Phone TV is a free, open-source lean-back launcher and media suite. One TV home screen for an old Android phone, a Shield or Fire TV, a Windows PC, a Mac, or a browser tab. No ads, no sign-up.">
+<meta name="description" content="Phone TV is a free, open-source lean-back launcher and media suite. One TV home screen for an old Android phone, a Shield or Fire TV, a Windows PC, a Mac, or a browser tab. No ads, no sign-up needed.">
 <meta name="keywords" content="leanback launcher, android tv launcher for phone, tv launcher for windows, tv launcher for mac, google tv launcher apk, turn old phone into tv box, fire tv launcher, nvidia shield launcher, open source tv launcher, web tv launcher, plex launcher, iptv launcher">
 <meta name="author" content="zGenMedia">
 <meta name="theme-color" content="#070918">
@@ -38,7 +38,7 @@
   "applicationSubCategory": "Launcher",
   "operatingSystem": "Android 7.1+; Android TV; Google TV; Fire OS 6+; Windows 10 and 11; macOS; any modern web browser",
   "screenshot": ["https://zgenmedia.github.io/phone-tv/assets/screens/pc-bluestacks-landscape.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/phone-portrait.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/details-page.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/settings-page.jpg"],
-  "softwareVersion": "0.60.1",
+  "softwareVersion": "0.61.0",
   "fileSize": "7MB",
   "downloadUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
   "url": "https://zgenmedia.github.io/phone-tv/",
@@ -66,7 +66,7 @@
     {"@type": "Question", "name": "Does Phone TV work with Plex?",
      "acceptedAnswer": {"@type": "Answer", "text": "Yes. Link your account with a 4-character code at plex.tv/link to get Continue Watching and Recently Added rows from your own Plex Media Server."}},
     {"@type": "Question", "name": "Is Phone TV free?",
-     "acceptedAnswer": {"@type": "Answer", "text": "Yes. It is free and open source under the GPL-3.0 license, with no ads, accounts or tracking."}}
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. It is free and open source under the GPL-3.0 license, with no ads and no tracking, and it works without an account."}}
   ]
 }
 </script>
@@ -389,7 +389,7 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
   <div class="hero">
     <div class="wrap">
       <div>
-        <span class="badge"><i></i>Free and open source, version 0.60.1</span>
+        <span class="badge"><i></i>Free and open source, version 0.61.0</span>
         <h1>One TV home screen. Every screen you own.</h1>
         <p class="lead">Phone TV is a lean-back launcher and media suite for the devices already in your house: an old Android phone, a Shield or Fire TV, a Windows PC, a Mac, or a browser tab. Your apps, your add-ons, Plex, Live TV and one library that follows you.</p>
         <div class="row">
@@ -419,7 +419,7 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
       <div class="sec-head center">
         <span class="kicker">A suite, not a single app</span>
         <h2>Pick your screen. It's the same Phone TV.</h2>
-        <p class="lead">No ads, no account, nothing to pay. Free forever and open source under GPL-3.0.</p>
+        <p class="lead">No ads, no account needed, nothing to pay. Free forever and open source under GPL-3.0.</p>
       </div>
       <div class="devs">
         <article class="dev" id="dev-android">
@@ -552,7 +552,8 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
         <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5V15h8v-1.5A6 6 0 0012 3z"/></svg></span><h3>Lights that follow the film</h3><p>Philips Hue or Home Assistant: the room dims when something plays, comes up a little on pause, and goes back as it was at the end.</p></article>
         <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg></span><h3>Language packs</h3><p>English, French, Portuguese, Russian, Chinese and Japanese so far, picked in Settings. The packs are still being filled in; what is not translated yet shows in English.</p></article>
         <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3v4M15 3v4M7 7h10v5a5 5 0 01-10 0zM12 17v4"/></svg></span><h3>A small base, plug-ins if you want them</h3><p>The base app is under 4 MB: the launcher, the player and every menu. The heavy engines are plug-ins added from Settings: extra sound and picture formats and playing torrents on the device (about 7 MB each), and a second player engine for files the usual player can't read (about 13 MB). Android installs them and refuses anything not signed by Phone TV.</p></article>
-        <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></span><h3>Private by default</h3><p>No accounts, analytics or ads. Plex tokens stay on the device and are excluded from backups.</p></article>
+        <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></span><h3>Private by default</h3><p>No analytics or ads, and no account needed. Plex tokens stay on the device and are excluded from backups.</p></article>
+        <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg></span><h3>An account, if you want one</h3><p>Sign in with Google or a username and your settings, library and history follow you between your devices and the web version. Add-ons and other sign-ins stay on the device.</p></article>
       </div>
     </div>
   </section>
@@ -810,6 +811,12 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
       </div>
       <div class="box">
       <div class="log">
+<h3>v0.61.0 <span>December 2026</span></h3>
+<ul>
+<li><b>An account, if you want one.</b> Sign in with Google or a username and your settings, library, history and Continue watching follow you between your devices and the web version. The app works the same without one.</li>
+<li><b>Sign a TV in with your phone.</b> The TV shows a code, you sign in on the phone, and the TV follows.</li>
+<li><b>Add-ons and other sign-ins stay on the device.</b> An account never holds add-on links, Live TV logins or keys. Delete my account removes it for good.</li>
+</ul>
 <h3>v0.60.1 <span>December 2026</span></h3>
 <ul>
 <li><b>Continue watching was out of order</b> after a setup came over from another device. It is newest first again, and things paused in other apps through Trakt are placed by their time.</li>
@@ -1082,7 +1089,7 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
       <details class="faq"><summary>Can the banner show only the films I like?</summary><p>Yes. Tap <em>Tune</em> on the banner and type two or three words, like “asian romance”, “latest spanish”, “nigerian comedy” or “korean horror”. Phone TV understands languages, countries, genres and years, and fills the banner with matching titles. Tap it again and choose <em>Back to trending</em> to reset.</p></details>
       <details class="faq"><summary>Can I add my own movie lists?</summary><p>Yes, if you're comfortable with an API key. Settings › Sources › Trakt lists (advanced) takes your free Trakt Client ID and up to five public list links, and shows each list as a row. It's a simple way to put Black cinema, international film or any niche you love front and center. Leave it off and nothing changes.</p></details>
       <details class="faq"><summary>How do updates work?</summary><p>From v0.8.0, Phone TV checks for new versions by itself, downloads them in the background and shows an <em>Update ready</em> card. One tap installs it over the top, keeping your favorites and settings. Android asks once to allow Phone TV to install updates.</p></details>
-      <details class="faq"><summary>Is it really free?</summary><p>Yes. Open source (GPL-3.0), no ads, no accounts, no tracking. If it saved you buying a streaming box, a coffee on Ko-fi keeps development going.</p></details>
+      <details class="faq"><summary>Is it really free?</summary><p>Yes. Open source (GPL-3.0), no ads, no tracking, and no account needed. If it saved you buying a streaming box, a coffee on Ko-fi keeps development going.</p></details>
     </div>
   </section>
 
