@@ -12,6 +12,11 @@ version is shown in the app's footer and at the top of Settings.
 - **Shared links have "See it now"**, which opens in the browser with nothing to
   install, on iPhone too.
 - Actor photos and studio logos show on the home page.
+- **A new page for choosing where to play.** The title's art fills the screen
+  with its logo in the open, and the choices sit in one frosted panel: beside
+  it on a computer or a tablet on its side, under it on a phone or an upright
+  tablet. Filter by service or add-on along the top. Each add-on has its own
+  group, with placeholders while it is being asked.
 
 ## 0.61.1 (2026-12-24)
 

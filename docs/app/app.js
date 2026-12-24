@@ -1026,7 +1026,7 @@
         var a = serviceLink('shop' + (has[s.name] ? ' has' : ''), s, has[s.name], name, null), w = el('span', 'w');
         a.appendChild(face(s.name, ''));
         w.appendChild(el('b', null, s.name));
-        w.appendChild(el('span', 'dim', has[s.name] ? 'Opens this title' : s.find ? 'Searches for it' : 'Opens it, name copied'));
+        w.appendChild(el('span', 'dim', has[s.name] ? 'Opens this title' : s.find ? 'Searches for it' : 'Copies the name'));
         a.appendChild(w); a.appendChild(el('span', 'go', '\u2197')); into.appendChild(a);
       });
     });
@@ -1056,64 +1056,127 @@
     return f;
   }
 
+  // Where to play it. The title's art fills the screen with its logo in the open, and everything there is to
+  // choose from sits in one frosted panel: beside the logo on a wide screen, under it on a tall one.
   function watch(type, id) {
-    var parts = id.split(':'), m = seen[parts[0]] || {};
-    var wrap = el('div', 'backdrop sources'), art = el('img'), inner = el('div', 'inner'), about = el('div', 'facts');
-    art.alt = ''; if (m.backdrop) art.src = m.backdrop;
-    if (m.poster) { var cover = el('img', 'cover'); cover.alt = ''; cover.src = m.poster; cover.onerror = function () { cover.remove(); }; inner.appendChild(cover); }
-    about.appendChild(el('h1', null, m.title || 'Ways to watch'));
-    about.appendChild(el('div', 'dim', dots(m.year, parts.length === 3 ? 'Season ' + parts[1] + ', episode ' + parts[2] : '', m.rating && 'IMDb ' + m.rating)));
-    var note = el('div', 'dim', ''); about.appendChild(note);
-    inner.appendChild(about); wrap.appendChild(art); wrap.appendChild(inner); page.appendChild(wrap);
-    var box = el('div', 'pad under'), chips = el('div', 'chips who'), list = el('div', 'srcs'); chips.style.padding = '0 0 12px';
-    var shops = el('div', 'shops'), own = el('h2', 'ways', 'From your own add-ons'); own.hidden = true;
-    box.appendChild(el('h2', 'ways', 'Watch it on')); box.appendChild(shops); 
-    if (m.title || !/^tt/.test(parts[0])) services(shops, type, parts[0], m.title);
-    else getJson(CINEMETA + '/meta/' + type + '/' + parts[0] + '.json').then(function (o) { // opened straight from a link: the name comes first
-      m = item(o.meta || { id: parts[0] }, type); if (location.hash !== here) return;
-      if (m.title) about.querySelector('h1').textContent = m.title; if (m.backdrop) art.src = m.backdrop;
-      services(shops, type, parts[0], m.title);
-    }).catch(function () { if (location.hash === here) services(shops, type, parts[0], ''); });
-    box.appendChild(own); box.appendChild(chips); box.appendChild(list); page.appendChild(box); chips.hidden = true;
-    var bases = addonsOn(), left = bases.length, found = 0, here = location.hash, only = null, counts = {};
-    if (!left) return;
-    function narrow(name) {
-      only = name;
-      [].forEach.call(chips.children, function (c) { c.classList.toggle('on', (c.dataset.addon || null) === only); });
-      [].forEach.call(list.children, function (c) { c.hidden = !!only && c.dataset.addon !== only; });
+    var parts = id.split(':'), ep = parts.length === 3, here = location.hash, m = seen[parts[0]] || {}, name = m.title || '';
+    var wrap = el('div', 'pick'), bg = el('div', 'bg'), who = el('div', 'billing'), sheet = el('div', 'sheet');
+    var mark = el('h1'), sub = el('div', 'sub'), plot = el('p', 'plot'), chips = el('div', 'chips who'), list = el('div', 'groups');
+    who.appendChild(mark); who.appendChild(sub); who.appendChild(plot);
+    sheet.appendChild(chips); sheet.appendChild(list);
+    wrap.appendChild(bg); wrap.appendChild(who); wrap.appendChild(sheet); page.appendChild(wrap);
+
+    // The art, largest first. A title with none gets its poster, out of focus.
+    var arts = [];
+    if (/^tt/.test(parts[0])) arts.push(['https://images.metahub.space/background/big/' + parts[0] + '/img', '']);
+    if (m.backdrop) arts.push([m.backdrop, '']);
+    if (m.poster) arts.push([m.poster, 'soft']);
+    (function next() {
+      var a = arts.shift(); if (!a) return;
+      var im = el('img', a[1]); im.alt = ''; im.onload = function () { im.classList.add('in'); }; im.onerror = function () { im.remove(); next(); };
+      im.src = a[0]; bg.appendChild(im);
+    })();
+
+    function heading() {
+      if (mark.querySelector('img.in')) return;
+      mark.textContent = name || 'Ways to watch';
+      if (!/^tt/.test(parts[0])) return;
+      var lg = el('img'); lg.alt = name; lg.onload = function () { mark.textContent = ''; lg.className = 'in'; mark.appendChild(lg); };
+      lg.src = 'https://images.metahub.space/logo/medium/' + parts[0] + '/img';
     }
-    var allChip = button('chip who on', null, function () { narrow(null); }), allCount = el('b', 'n', '0');
-    allChip.appendChild(face('', '')); allChip.appendChild(el('span', null, 'All sources')); allChip.appendChild(allCount); chips.appendChild(allChip);
-    function done() { if (!--left) note.textContent = found ? found + (found === 1 ? ' source' : ' sources') + ' from your own add-ons, further down.' : ''; }
-    bases.forEach(function (base) {
-      var chip = null, n = null;
+    function describe(video) {
+      sub.textContent = '';
+      if (ep) sub.appendChild(el('b', null, 'Season ' + parts[1] + ', episode ' + parts[2]));
+      if (video && (video.name || video.title)) sub.appendChild(el('span', 'eptitle', video.name || video.title));
+      if (!ep) sub.appendChild(el('span', null, dots(m.year, m.genres, m.rating && 'IMDb ' + m.rating)));
+      plot.textContent = (video && (video.overview || video.description)) || (ep ? '' : m.summary) || '';
+      var p = setup.progress.filter(function (x) { return x.id === parts[0] && (x.episodeId || '') === (ep ? id : ''); })[0];
+      if (p && p.position > 60000 && p.duration > 0 && p.position / p.duration < 0.9) {
+        var t = Math.round(p.position / 1000), h = Math.floor(t / 3600), two = function (n) { return ('0' + n).slice(-2); };
+        sub.appendChild(el('span', 'resume', 'You stopped at ' + (h ? h + ':' + two(Math.floor(t % 3600 / 60)) : Math.floor(t / 60)) + ':' + two(t % 60)));
+      }
+    }
+    heading(); describe(null);
+
+    // ---- the panel: a chip and a group for the services, and one of each for every add-on that is asked
+    var only = null, total = 0, pending = 0;
+    function narrow(key) {
+      only = key;
+      [].forEach.call(chips.children, function (c) { var on = (c.dataset.key || null) === only; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+      [].forEach.call(list.children, function (g) { g.hidden = !!only && g.dataset.key !== only; });
+      strip(); list.scrollTop = 0;
+    }
+    // Next to add-ons the services are one row to swipe, so the sources under it are in view. Alone, or picked, they get the room.
+    function strip() { list.classList.toggle('mixed', !only && list.children.length > 1); }
+    function chipFor(key, label, logo) {
+      var c = button('chip who', null, function () { narrow(key); }), n = el('b', 'n wait', '\u2026');
+      if (key) { c.dataset.key = key; c.appendChild(face(label, logo)); }
+      c.appendChild(el('span', 'one', label)); c.appendChild(n); chips.appendChild(c);
+      return { el: c, n: n };
+    }
+    function groupFor(key, label, logo) {
+      var g = el('section', 'group'), head = el('h2'), body = el('div', 'srcs');
+      g.dataset.key = key; g.hidden = !!only && only !== key;
+      head.appendChild(face(label, logo)); head.appendChild(el('span', 'one', label)); g.appendChild(head); g.appendChild(body); list.appendChild(g); strip();
+      for (var k = 0; k < 3; k++) { var bone = el('div', 'bone'); bone.appendChild(el('i')); bone.appendChild(el('span')); body.appendChild(bone); }
+      return { el: g, body: body };
+    }
+    var all = chipFor(null, 'All', ''); all.el.classList.add('on');
+    function tally() { all.n.className = 'n' + (pending ? ' wait' : ''); all.n.textContent = pending && !total ? '\u2026' : total; }
+
+    var shopChip = chipFor('shops', 'Streaming services', ''), shopGroup = groupFor('shops', 'Streaming services', '');
+    shopGroup.body.className = 'shops';
+    function shops() {
+      shopGroup.body.textContent = '';
+      services(shopGroup.body, type, parts[0], name);
+      var n = watchApps().length; total += n; shopChip.n.className = 'n' + (n ? '' : ' none'); shopChip.n.textContent = n || 'Off'; tally();
+    }
+
+    // The name, the year and this episode's own title, from the catalog.
+    if (/^tt/.test(parts[0]) && (ep || !name)) getJson(CINEMETA + '/meta/' + type + '/' + parts[0] + '.json').then(function (o) {
+      if (location.hash !== here) return;
+      var meta = o.meta || {}, had = name; if (meta.name) { m = item(meta, type); name = m.title; }
+      heading(); describe((meta.videos || []).filter(function (v) { return v.id === id || (v.season === +parts[1] && (v.episode || v.number) === +parts[2]); })[0]);
+      if (!had) shops();
+    }).catch(function () { if (location.hash === here && !name) shops(); });
+    if (name || !/^tt/.test(parts[0])) shops();
+
+    addonsOn().forEach(function (base) {
+      var chip = null, group = null, key = base;
+      pending++;
       manifest(base).then(function (man) {
-        if (!serves(man, 'stream', type, id)) return [];
-        own.hidden = chips.hidden = false;
-        chip = button('chip who', null, function () { narrow(man.name); }); chip.dataset.addon = man.name; chip.disabled = true;
-        n = el('b', 'n wait', '\u2026'); chip.appendChild(face(man.name, man.logo)); chip.appendChild(el('span', 'one', man.name)); chip.appendChild(n); chips.appendChild(chip);
-        return getJson(base + '/stream/' + type + '/' + encodeURIComponent(id) + '.json').then(function (o) { return (o.streams || []).filter(function (s) { return !chore(s); }).map(function (s) { s.addon = man.name; s.logo = man.logo; return s; }); });
+        if (location.hash !== here || !serves(man, 'stream', type, id)) return [];
+        chip = chipFor(key, man.name, man.logo); group = groupFor(key, man.name, man.logo); tally();
+        return getJson(base + '/stream/' + type + '/' + encodeURIComponent(id) + '.json').then(function (o) {
+          return (o.streams || []).filter(function (s) { return !chore(s); }).map(function (s) { s.addon = man.name; s.logo = man.logo; return s; });
+        });
       }).catch(function () { return []; }).then(function (streams) {
         if (location.hash !== here) return;
-        if (chip) { n.className = 'n' + (streams.length ? '' : ' none'); n.textContent = streams.length || 'Nothing'; chip.disabled = !streams.length; }
-        streams.forEach(function (s, i) {
-          var direct = /^https?:\/\//.test(s.url || ''), out = !direct && (s.externalUrl || s.ytId), f = facts(s);
-          var b = button('src' + (direct || out ? '' : ' off'), null, function () { play(s, m.title || ''); });
-          b.dataset.addon = s.addon; b.hidden = !!only && only !== s.addon; b.style.animationDelay = Math.min(i, 10) * 35 + 'ms';
-          b.appendChild(el('span', 'q q' + (f.quality || 'x'), f.quality || '\u25B6'));
-          var words = el('span', 'w'), rows = String(s.title || s.description || '').split('\n').filter(function (r) { return r.trim(); });
-          words.appendChild(el('span', 'name', rows[0] || String(s.name || s.addon).replace(/\n/g, ' ')));
-          if (f.tags.length) { var tags = el('span', 'tags'); f.tags.forEach(function (t) { tags.appendChild(el('i', t[1], t[0])); }); words.appendChild(tags); }
-          var from = el('span', 'from dim'); from.appendChild(face(s.addon, s.logo));
-          from.appendChild(el('span', 'one', dots(String(s.name || s.addon).replace(/\n/g, ' '), direct ? '' : s.infoHash ? 'Torrent, can\u2019t play in a browser' : s.ytId ? 'Opens in YouTube' : s.externalUrl ? 'Opens a web page' : '')));
-          words.appendChild(from); b.appendChild(words);
-          b.appendChild(el('span', 'go', direct ? '\u25B6' : out ? '\u2197' : ''));
-          list.appendChild(b); found++;
-        });
-        allCount.textContent = found;
-        done();
+        pending--; total += streams.length;
+        if (chip) {
+          chip.n.className = 'n' + (streams.length ? '' : ' none'); chip.n.textContent = streams.length || 'Nothing'; chip.el.disabled = !streams.length;
+          if (!streams.length) { group.el.remove(); strip(); if (only === key) narrow(null); }
+          else { group.body.textContent = ''; streams.forEach(function (s, i) { group.body.appendChild(source(s, i, name)); }); }
+        }
+        tally();
       });
     });
+    tally();
+  }
+  // One source: its picture quality, what the add-on calls it, and what it comes with.
+  function source(s, i, title) {
+    var direct = /^https?:\/\//.test(s.url || ''), out = !direct && (s.externalUrl || s.ytId), f = facts(s);
+    var b = button('src' + (direct || out ? '' : ' off'), null, function () { play(s, title); });
+    b.style.animationDelay = Math.min(i, 10) * 35 + 'ms';
+    b.appendChild(el('span', 'q q' + (f.quality || 'x'), f.quality || '\u25B6'));
+    var words = el('span', 'w'), rows = String(s.title || s.description || '').split('\n').filter(function (r) { return r.trim(); }), label = String(s.name || s.addon).replace(/\s*\n\s*/g, ' ');
+    words.appendChild(el('span', 'name', label));
+    if (rows.length) words.appendChild(el('span', 'say dim', rows.join('\n')));
+    var why = direct ? '' : s.infoHash ? 'Torrent, can\u2019t play in a browser' : s.ytId ? 'Opens in YouTube' : s.externalUrl ? 'Opens a web page' : '';
+    if (f.tags.length || why) { var tags = el('span', 'tags'); f.tags.forEach(function (t) { tags.appendChild(el('i', t[1], t[0])); }); if (why) tags.appendChild(el('i', '', why)); words.appendChild(tags); }
+    b.appendChild(words);
+    b.appendChild(el('span', 'go', direct ? '\u25B6' : out ? '\u2197' : ''));
+    return b;
   }
 
   // VLC on a computer answers to no web link, so a page can't start it. It does own .xspf playlists: one of those opens it.
@@ -1271,7 +1334,8 @@
     tabs.textContent = '';
     var under = at === 'person' || at === 'company' ? 'list' : at === 'link' ? 'setup' : at;
     TABS.forEach(function (t) { var a = el('a', 'tab' + (t[0] === under ? ' on' : ''), t[1]); a.href = '#/' + t[0]; tabs.appendChild(a); });
-    document.body.classList.toggle('lean', at === '' || at === 'movies' || at === 'shows' || at === 'title');
+    document.body.classList.toggle('lean', at === '' || at === 'movies' || at === 'shows' || at === 'title' || at === 'watch');
+    document.body.classList.toggle('picking', at === 'watch');
     if (at === 'movies') browse('movie');
     else if (at === 'shows') browse('series');
     else if (at === 'list') myList(parts[1]);
