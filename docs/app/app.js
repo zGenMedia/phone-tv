@@ -219,20 +219,29 @@
     var box = el('div', 'signin'), g = el('div', 'gbtn'), form = el('form'), name = el('input', 'field'), pass = el('input', 'field'), note = el('div', 'dim');
     name.placeholder = 'Username'; name.autocomplete = 'username'; name.autocapitalize = 'none'; name.spellcheck = false;
     pass.placeholder = 'Password (8 or more)'; pass.type = 'password'; pass.autocomplete = 'current-password';
-    function send(fresh) {
+    // Making an account asks for the password twice: there is no email to reset it by, so a typo would lock them out.
+    var again = el('input', 'field'), fresh = false; again.placeholder = 'The same password again'; again.type = 'password'; again.autocomplete = 'new-password'; again.hidden = true;
+    function mode(on) {
+      fresh = on; again.hidden = !on; again.value = ''; note.textContent = '';
+      pass.autocomplete = on ? 'new-password' : 'current-password';
+      go1.textContent = on ? 'Create my account' : 'Sign in'; other.textContent = on ? 'I have an account' : 'Create an account';
+      (name.value ? pass : name).focus();
+    }
+    function send() {
       var n = name.value.trim(), p = pass.value;
       if (!goodName(n)) { note.textContent = 'A username is 3 to 24 letters, numbers, dots or dashes.'; return; }
       if (p.length < 8 || p.length > 72) { note.textContent = 'A password needs 8 or more characters.'; return; }
+      if (fresh && p !== again.value) { note.textContent = again.value ? 'The two passwords are not the same. Type them again.' : 'Type the password a second time.'; again.value = ''; again.focus(); return; }
       note.textContent = 'One moment\u2026';
       nameSignIn(n, p, fresh).then(function (o) {
         if (!o || !o.refresh_token) throw new Error('no session came back');
         return done(o, n);
       }).catch(function (err) { note.textContent = sayWhy(err); });
     }
-    form.addEventListener('submit', function (e) { e.preventDefault(); send(false); });
+    form.addEventListener('submit', function (e) { e.preventDefault(); send(); });
     var acts = el('div', 'actions'), go1 = el('button', 'pill primary', 'Sign in'); go1.type = 'submit';
-    acts.appendChild(go1); acts.appendChild(button('pill', 'Create an account', function () { send(true); }));
-    form.appendChild(name); form.appendChild(pass); form.appendChild(acts);
+    acts.appendChild(go1); var other = button('pill', 'Create an account', function () { mode(!fresh); }); acts.appendChild(other);
+    form.appendChild(name); form.appendChild(pass); form.appendChild(again); form.appendChild(acts);
     box.appendChild(g); box.appendChild(el('div', 'dim or', 'or with a username'));
     box.appendChild(form);
     box.appendChild(el('div', 'dim', 'A username asks for no email address, so a forgotten password can\u2019t be reset. Keep it somewhere safe.'));
@@ -357,7 +366,7 @@
     drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
     drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
     drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
-    box.appendChild(el('div', 'dim', 'Phone TV comes with no content. It shows what your own add-ons offer. Everything you set up here stays in this browser; save a setup file to keep it or to carry it to another device.'));
+    box.appendChild(el('div', 'dim', 'Phone TV comes with no films or shows of its own. Watch opens the streaming services you already have. Everything you set up here stays in this browser; save a setup file to keep it or to carry it to another device.'));
     var have = el('div', 'have');
     have.appendChild(button('pill', 'I have a Phone TV account', function () {
       have.textContent = '';
@@ -367,13 +376,13 @@
     page.appendChild(box);
   }
 
-  // The demo: a sample list to look around with. It brings no sources, so nothing plays untill add-ons are added.
+  // The demo: a sample list to look around with. Watch opens the streaming services, the same as anywhere here.
   function demo() {
     fetch('demo-setup.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (o) {
       setup = tidy(o);
       keep();
       go('#/'); render();
-      notice('This is the demo', 'A sample list is in, so have a look around. Phone TV comes with no films or shows of its own, so nothing plays until you add your own add-ons under Add-ons. Everything in the demo can be changed or removed.');
+      notice('This is the demo', 'A sample list is in, so have a look around. Phone TV comes with no films or shows of its own, so Watch opens Netflix, Prime Video and the other services you already have. Pick yours under Add-ons. Everything in the demo can be changed or removed.');
     }).catch(function () { notice('The demo didn\u2019t load', 'Check the connection and try again, or start fresh.'); });
   }
 
@@ -728,7 +737,15 @@
     art.alt = ''; if (known.backdrop) art.src = known.backdrop;
     var name = el('h1', null, known.title), meta = el('div', 'dim', dots(known.year, known.genres)), acts = el('div', 'actions');
     var summary = el('div', null, known.summary), cast = el('div', 'dim'), eps = el('div');
-    if (type !== 'series') acts.appendChild(button('pill primary', 'Play', function () { go('#/watch/movie/' + encodeURIComponent(id)); }));
+    // The streaming service that has it comes first. The other ways to watch are one press further.
+    var ways = button('pill primary', '\u25B6  Watch', function () { go('#/watch/' + type + '/' + encodeURIComponent(id)); }), here = location.hash;
+    acts.appendChild(ways);
+    whereIs(type, id).then(function (has) {
+      var first = watchApps().filter(function (s) { return has[s.name]; })[0];
+      if (!first || location.hash !== here) return;
+      acts.insertBefore(serviceLink('pill primary', first, has[first.name], (seen[id] || known).title, '\u25B6  Watch on ' + first.name), ways);
+      ways.textContent = 'More ways to watch'; ways.classList.remove('primary');
+    });
     var save = button('pill', '', function () {
       if (saved(id)) unsaveTitle(id);
       else { var m = seen[id] || known; saveTitle({ id: id, type: type, title: m.title, year: m.year || '', genres: m.genres || '', rating: m.rating || '', summary: m.summary || '', savedAt: Date.now() }); }
@@ -916,6 +933,66 @@
     }).catch(function () { wait.textContent = 'The catalog didn\u2019t answer. Try again in a moment.'; });
   }
 
+  // ---- the streaming services, there from the start. Each one opens the service itself, in its own app
+  // where the device has it (phones and tablets hand the link over) and on its website everywhere else.
+  // prop: Wikidata's properties for a film's and a show's number there. page: that number's page. find: a search for a name.
+  var WATCH_AT = [
+    { name: 'Netflix', home: 'https://www.netflix.com/browse', app: 'com.netflix.mediaclient', prop: ['P1874', 'P1874'], page: ['https://www.netflix.com/title/', 'https://www.netflix.com/title/'], find: 'https://www.netflix.com/search?q=' },
+    { name: 'Prime Video', home: 'https://www.primevideo.com/', app: 'com.amazon.avod.thirdpartyclient', find: 'https://www.primevideo.com/search?phrase=' }, // its page numbers only work in one country
+    { name: 'Disney+', home: 'https://www.disneyplus.com/', app: 'com.disney.disneyplus', prop: ['P7595', 'P7596'], page: ['https://www.disneyplus.com/movies/-/', 'https://www.disneyplus.com/series/-/'] },
+    { name: 'HBO Max', home: 'https://play.hbomax.com/', app: 'com.wbd.stream' },
+    { name: 'Hulu', home: 'https://www.hulu.com/', app: 'com.hulu.plus', prop: ['P6466', 'P6467'], page: ['https://www.hulu.com/movie/', 'https://www.hulu.com/series/'] },
+    { name: 'Paramount+', home: 'https://www.paramountplus.com/search/', app: 'com.cbs.app' },
+    { name: 'Peacock', home: 'https://www.peacocktv.com/', app: 'com.peacocktv.peacockandroid' },
+    { name: 'Tubi', home: 'https://tubitv.com/', app: 'com.tubitv', find: 'https://tubitv.com/search/' },
+    { name: 'Apple TV', home: 'https://tv.apple.com/', app: 'com.apple.atve.androidtv.appletv', prop: ['P9586', 'P9751'], page: ['https://tv.apple.com/movie/', 'https://tv.apple.com/show/'], find: 'https://tv.apple.com/search?term=' }
+  ];
+  function watchApps() { var off = setup.watchOff || []; return WATCH_AT.filter(function (s) { return off.indexOf(s.name) < 0; }); }
+  /** The title's own page on each service that is known to have one, by the service's name. Empty when the lookup can't be had. */
+  var whereKnown = {};
+  function whereIs(type, id) {
+    var tt = id.split(':')[0], n = type === 'series' ? 1 : 0;
+    if (!/^tt\d+$/.test(tt)) return Promise.resolve({});
+    if (whereKnown[tt]) return whereKnown[tt];
+    var props = WATCH_AT.filter(function (s) { return s.prop; }).map(function (s) { return 'wdt:' + s.prop[n]; }).join(' ');
+    var asked = sparql('SELECT ?p ?v WHERE { ?t wdt:P345 "' + tt + '". VALUES ?p { ' + props + ' } ?t ?p ?v } LIMIT 40').then(function (rows) {
+      var out = {};
+      rows.forEach(function (r) {
+        var p = val(r, 'p').split('/').pop(), v = val(r, 'v');
+        WATCH_AT.forEach(function (s) { if (s.prop && s.prop[n] === p && !out[s.name] && /^[\w.-]+$/.test(v)) out[s.name] = s.page[n] + v; });
+      });
+      return out;
+    }).catch(function () { delete whereKnown[tt]; return {}; });
+    // A slow answer doesn't hold the buttons back: they search for the name instead.
+    whereKnown[tt] = Promise.race([asked, new Promise(function (ok) { setTimeout(function () { if (whereKnown[tt]) whereKnown[tt] = asked; ok({}); }, 5000); })]);
+    return whereKnown[tt];
+  }
+  function serviceLink(cls, s, link, name, text) {
+    var a = el('a', cls, text), to = link || (s.find && name ? s.find + encodeURIComponent(name) : s.home);
+    if (/Android/i.test(navigator.userAgent)) a.href = 'intent://' + to.replace(/^https:\/\//, '') + '#Intent;scheme=https;package=' + s.app + ';S.browser_fallback_url=' + encodeURIComponent(to) + ';end';
+    else { a.href = to; a.target = '_blank'; }
+    a.rel = 'noopener noreferrer';
+    // No page and no search to link to: the name is copied, ready to paste into the service's own search.
+    if (!link && !s.find && name) a.addEventListener('click', function () { if (navigator.clipboard) navigator.clipboard.writeText(name).catch(function () { }); });
+    return a;
+  }
+  function services(into, type, id, name) {
+    var on = watchApps(), here = location.hash;
+    if (!on.length) { into.appendChild(el('div', 'dim', 'Every streaming service is turned off. Turn on the ones you have under Add-ons.')); return; }
+    into.appendChild(el('div', 'dim', 'Looking up where it is\u2026'));
+    whereIs(type, id).then(function (has) {
+      if (location.hash !== here) return;
+      into.textContent = '';
+      on.slice().sort(function (a, b) { return (has[b.name] ? 1 : 0) - (has[a.name] ? 1 : 0); }).forEach(function (s) {
+        var a = serviceLink('shop' + (has[s.name] ? ' has' : ''), s, has[s.name], name, null), w = el('span', 'w');
+        a.appendChild(face(s.name, ''));
+        w.appendChild(el('b', null, s.name));
+        w.appendChild(el('span', 'dim', has[s.name] ? 'Opens this title' : s.find ? 'Searches for it' : 'Opens it, name copied'));
+        a.appendChild(w); a.appendChild(el('span', 'go', '\u2197')); into.appendChild(a);
+      });
+    });
+  }
+
   // What an add-on wrote about a source, read for the few things a viewer chooses by.
   function facts(s) {
     var all = (String(s.name || '') + ' ' + String(s.title || s.description || '') + ' ' + ((s.behaviorHints || {}).filename || '')).toLowerCase();
@@ -927,6 +1004,10 @@
     var size = /(\d+(?:[.,]\d+)?)\s*(gb|gib|mb|mib)\b/.exec(all);
     if (size) tags.push([size[1].replace(',', '.') + ' ' + (size[2][0] === 'g' ? 'GB' : 'MB'), '']);
     return { quality: q, tags: tags };
+  }
+  // Some add-ons list a button of their own among the sources ("Sync debrid account library now"). It plays nothing, so it isn't shown.
+  function chore(s) {
+    return /\bsync\b.{0,40}\bdebrid\b.{0,40}\blibrary\b/i.test([s.name, s.title, s.description].join(' ').replace(/\s+/g, ' '));
   }
   function face(name, logo) { // an add-on's picture in a circle; its first letter untill the picture is in
     var f = el('span', 'face', name ? name.trim().charAt(0).toUpperCase() : '\u2261'), n = 0, i;
@@ -941,14 +1022,22 @@
     var wrap = el('div', 'backdrop sources'), art = el('img'), inner = el('div', 'inner'), about = el('div', 'facts');
     art.alt = ''; if (m.backdrop) art.src = m.backdrop;
     if (m.poster) { var cover = el('img', 'cover'); cover.alt = ''; cover.src = m.poster; cover.onerror = function () { cover.remove(); }; inner.appendChild(cover); }
-    about.appendChild(el('h1', null, m.title || 'Sources'));
+    about.appendChild(el('h1', null, m.title || 'Ways to watch'));
     about.appendChild(el('div', 'dim', dots(m.year, parts.length === 3 ? 'Season ' + parts[1] + ', episode ' + parts[2] : '', m.rating && 'IMDb ' + m.rating)));
-    var note = el('div', 'dim', 'Asking your add-ons\u2026'); about.appendChild(note);
+    var note = el('div', 'dim', ''); about.appendChild(note);
     inner.appendChild(about); wrap.appendChild(art); wrap.appendChild(inner); page.appendChild(wrap);
     var box = el('div', 'pad under'), chips = el('div', 'chips who'), list = el('div', 'srcs'); chips.style.padding = '0 0 12px';
-    box.appendChild(chips); box.appendChild(list); page.appendChild(box);
+    var shops = el('div', 'shops'), own = el('h2', 'ways', 'From your own add-ons'); own.hidden = true;
+    box.appendChild(el('h2', 'ways', 'Watch it on')); box.appendChild(shops); 
+    if (m.title || !/^tt/.test(parts[0])) services(shops, type, parts[0], m.title);
+    else getJson(CINEMETA + '/meta/' + type + '/' + parts[0] + '.json').then(function (o) { // opened straight from a link: the name comes first
+      m = item(o.meta || { id: parts[0] }, type); if (location.hash !== here) return;
+      if (m.title) about.querySelector('h1').textContent = m.title; if (m.backdrop) art.src = m.backdrop;
+      services(shops, type, parts[0], m.title);
+    }).catch(function () { if (location.hash === here) services(shops, type, parts[0], ''); });
+    box.appendChild(own); box.appendChild(chips); box.appendChild(list); page.appendChild(box); chips.hidden = true;
     var bases = addonsOn(), left = bases.length, found = 0, here = location.hash, only = null, counts = {};
-    if (!left) { note.textContent = 'No add-ons yet. Phone TV has no sources of its own: add a Stremio add-on that offers streams.'; about.appendChild(button('pill primary', 'Open Add-ons', function () { go('#/addons'); })); return; }
+    if (!left) return;
     function narrow(name) {
       only = name;
       [].forEach.call(chips.children, function (c) { c.classList.toggle('on', (c.dataset.addon || null) === only); });
@@ -956,14 +1045,15 @@
     }
     var allChip = button('chip who on', null, function () { narrow(null); }), allCount = el('b', 'n', '0');
     allChip.appendChild(face('', '')); allChip.appendChild(el('span', null, 'All sources')); allChip.appendChild(allCount); chips.appendChild(allChip);
-    function done() { if (!--left) note.textContent = found ? found + (found === 1 ? ' source' : ' sources') + '. Pick one to play.' : 'Your add-ons have nothing for this one.'; }
+    function done() { if (!--left) note.textContent = found ? found + (found === 1 ? ' source' : ' sources') + ' from your own add-ons, further down.' : ''; }
     bases.forEach(function (base) {
       var chip = null, n = null;
       manifest(base).then(function (man) {
         if (!serves(man, 'stream', type, id)) return [];
+        own.hidden = chips.hidden = false;
         chip = button('chip who', null, function () { narrow(man.name); }); chip.dataset.addon = man.name; chip.disabled = true;
         n = el('b', 'n wait', '\u2026'); chip.appendChild(face(man.name, man.logo)); chip.appendChild(el('span', 'one', man.name)); chip.appendChild(n); chips.appendChild(chip);
-        return getJson(base + '/stream/' + type + '/' + encodeURIComponent(id) + '.json').then(function (o) { return (o.streams || []).map(function (s) { s.addon = man.name; s.logo = man.logo; return s; }); });
+        return getJson(base + '/stream/' + type + '/' + encodeURIComponent(id) + '.json').then(function (o) { return (o.streams || []).filter(function (s) { return !chore(s); }).map(function (s) { s.addon = man.name; s.logo = man.logo; return s; }); });
       }).catch(function () { return []; }).then(function (streams) {
         if (location.hash !== here) return;
         if (chip) { n.className = 'n' + (streams.length ? '' : ' none'); n.textContent = streams.length || 'Nothing'; chip.disabled = !streams.length; }
@@ -982,10 +1072,20 @@
           list.appendChild(b); found++;
         });
         allCount.textContent = found;
-        if (left > 1) note.textContent = 'Asking your add-ons\u2026 ' + found + ' so far';
         done();
       });
     });
+  }
+
+  // VLC on a computer answers to no web link, so a page can't start it. It does own .xspf playlists: one of those opens it.
+  function vlcFile(url, name) {
+    function safe(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    var a = el('a');
+    a.href = URL.createObjectURL(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n<playlist version="1" xmlns="http://xspf.org/ns/0/"><trackList><track><location>' + safe(url)
+      + '</location><title>' + safe(name || 'Phone TV') + '</title></track></trackList></playlist>\n'], { type: 'application/xspf+xml' }));
+    a.download = 'phone-tv.xspf'; document.body.appendChild(a); a.click(); a.remove();
+    notice('One more click', 'A browser isn\u2019t allowed to start VLC by itself, so a small file called phone-tv.xspf was saved. Open it from your browser\u2019s downloads and VLC plays it. If another program opens instead: copy the link, then in VLC choose Media, Open Network Stream (File, Open Network on a Mac) and paste it.', [
+      ['Copy the link', function () { if (navigator.clipboard) navigator.clipboard.writeText(url); }]]);
   }
 
   function play(s, name) {
@@ -1001,9 +1101,15 @@
     function keys(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
     function elsewhere() {
       var body = el('div', 'dim', 'Browsers can\u2019t play every kind of film file (MKV, HEVC and some sound formats are common ones). Open it in a player on this device instead. The playlist file opens in VLC or any player with a double click.');
+      var phone = /Android/i.test(navigator.userAgent), apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       notice('Play it in another player', body, [
         ['Download a playlist file', function () { var a = el('a'); a.href = URL.createObjectURL(new Blob(['#EXTM3U\n#EXTINF:-1,' + (name || 'Phone TV') + '\n' + url + '\n'], { type: 'audio/x-mpegurl' })); a.download = 'phone-tv.m3u'; document.body.appendChild(a); a.click(); a.remove(); }],
-        ['Open in VLC', function () { location.href = 'vlc://' + url; }],
+        ['Open in VLC', function () {
+          var bare = url.replace(/#.*$/, '');
+          if (phone) location.href = 'intent://' + bare.replace(/^https?:\/\//, '') + '#Intent;scheme=' + bare.split(':')[0] + ';action=android.intent.action.VIEW;package=org.videolan.vlc;type=video/*;S.title=' + encodeURIComponent(name || 'Phone TV') + ';end';
+          else if (apple) location.href = 'vlc-x-callback://x-callback-url/stream?url=' + encodeURIComponent(bare);
+          else vlcFile(bare, name);
+        }],
         ['Copy the link', function () { if (navigator.clipboard) navigator.clipboard.writeText(url); }]]);
     }
     top.appendChild(button('pill', 'Back', close)); top.appendChild(el('div', 'one', name)); 
@@ -1076,9 +1182,21 @@
         line.appendChild(button('pill', 'Remove', function () { setup.addons = setup.addons.filter(function (x) { return baseOf(x) !== base; }); keep(); fill(); }));
         list.appendChild(line);
       });
-      if (!setup.addons.length) list.appendChild(el('div', 'dim', 'No add-ons yet. Phone TV works with Stremio add-ons: catalogs and sources.'));
+      if (!setup.addons.length) list.appendChild(el('div', 'dim', 'None added. Phone TV can also use add-ons you bring yourself, by their link.'));
     }
-    box.appendChild(el('h2', null, 'Add-ons')); form.style.margin = '12px 0 8px'; box.appendChild(form); note.style.marginBottom = '12px'; box.appendChild(note); box.appendChild(list);
+    box.appendChild(el('h2', null, 'Add-ons')); 
+    box.appendChild(el('div', 'dim', 'These come ready. Watch opens the service itself, in its app where this device has it, with your own subscription. Turn off the ones you don\u2019t have.'));
+    var ready = el('div'); ready.style.margin = '12px 0 24px'; box.appendChild(ready);
+    WATCH_AT.forEach(function (s) {
+      var line = el('div', 'line ready'), words = el('div'), b = button('pill', '', function () {
+        var off = setup.watchOff || [], at = off.indexOf(s.name); if (at < 0) off.push(s.name); else off.splice(at, 1);
+        setup.watchOff = off; keep(); label();
+      });
+      function label() { var off = (setup.watchOff || []).indexOf(s.name) >= 0; words.textContent = s.name + (off ? '  (off)' : ''); b.textContent = off ? 'Turn on' : 'Turn off'; }
+      label(); line.appendChild(words); line.appendChild(b); ready.appendChild(line);
+    });
+    box.appendChild(el('h2', null, 'Your own'));
+    form.style.margin = '12px 0 8px'; box.appendChild(form); note.style.marginBottom = '12px'; box.appendChild(note); box.appendChild(list);
     page.appendChild(box); fill();
   }
 
@@ -1090,12 +1208,12 @@
     acts.appendChild(button('pill primary', 'Save a setup file', saveFile));
     acts.appendChild(button('pill', 'Open a setup file', pickFile));
     acts.appendChild(button('pill', 'Forget this browser\u2019s setup', function () {
-      notice('Forget everything here?', 'Your add-ons and list are removed from this browser. A setup file you saved stays where you put it.', [['Forget it', function () { localStorage.removeItem('phonetv.setup'); localStorage.removeItem('phonetv.manifests'); setup = null; manifests = {}; go('#/'); render(); }]]);
+      notice('Forget everything here?', 'Your add-ons and list are removed from this browser, and it is signed out of your Phone TV account. A setup file you saved stays where you put it.', [['Forget it', function () { localStorage.removeItem('phonetv.setup'); localStorage.removeItem('phonetv.manifests'); accountOut(); setup = null; manifests = {}; go('#/'); render(); }]]);
     }));
     box.appendChild(acts);
     accountSection(box);
     box.appendChild(el('h2', null, 'What the web version does'));
-    box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and plays sources that are direct links in formats a browser handles (MP4, WebM, HLS). For other files it hands the link to a player on your device. Torrents, Live TV, Plex and service sign-ins are in the apps: Android, Windows and Mac.'));
+    box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and opens a title in Netflix, Prime Video, Disney+ and the other services you have. Add-ons you bring yourself work too: it plays sources that are direct links in formats a browser handles (MP4, WebM, HLS). For other files it hands the link to a player on your device. Torrents, Live TV, Plex and service sign-ins are in the apps: Android, Windows and Mac.'));
     var get = el('a', 'pill', 'Get the apps'); get.href = '../'; get.style.justifySelf = 'start'; box.appendChild(get);
     page.appendChild(box);
   }

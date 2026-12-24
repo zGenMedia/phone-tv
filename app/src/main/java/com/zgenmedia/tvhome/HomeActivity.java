@@ -1445,8 +1445,12 @@ public class HomeActivity extends Activity {
     }
 
     /** Create an account, or sign in to one, with a username and a password typed here. */
-    void accountForm(final boolean fresh) {
-        final EditText name = new EditText(this), pass = new EditText(this);
+    void accountForm(final boolean fresh) { accountForm(fresh, ""); }
+
+    /** @param typed the username to start with, so a slip in the password doesn't mean typing it all again */
+    private void accountForm(final boolean fresh, String typed) {
+        final EditText name = new EditText(this), pass = new EditText(this), again = new EditText(this);
+        name.setText(typed);
         name.setSingleLine(true);
         name.setHint(R.string.account_name_hint);
         name.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -1455,12 +1459,19 @@ public class HomeActivity extends Activity {
         pass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         keyboardOnSelect(name);
         keyboardOnSelect(pass);
+        // Asked for twice when it is new: there is no email to reset it by, so a typo would lock them out.
+        again.setSingleLine(true);
+        again.setHint(R.string.account_pass_again_hint);
+        again.setInputType(pass.getInputType());
+        again.setVisibility(fresh ? View.VISIBLE : View.GONE);
+        keyboardOnSelect(again);
         new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(fresh ? R.string.account_create : R.string.account_sign_in)
-                .setView(dialogForm(dialogText(getString(fresh ? R.string.account_create_about : R.string.account_sign_in_about)), name, pass))
+                .setView(dialogForm(dialogText(getString(fresh ? R.string.account_create_about : R.string.account_sign_in_about)), name, pass, again))
                 .setPositiveButton(fresh ? R.string.account_create : R.string.account_sign_in, (d, w) -> {
                     final String n = name.getText().toString().trim(), p = pass.getText().toString();
-                    if (!Account.goodName(n)) { toast(getString(R.string.account_bad_name)); return; }
-                    if (!Account.goodPassword(p)) { toast(getString(R.string.account_bad_pass)); return; }
+                    if (!Account.goodName(n)) { toast(getString(R.string.account_bad_name)); accountForm(fresh, n); return; }
+                    if (!Account.goodPassword(p)) { toast(getString(R.string.account_bad_pass)); accountForm(fresh, n); return; }
+                    if (fresh && !p.equals(again.getText().toString())) { toast(getString(R.string.account_pass_differ)); accountForm(true, n); return; }
                     toast(getString(R.string.account_working));
                     new Thread(() -> {
                         String problem = null;
@@ -1476,7 +1487,7 @@ public class HomeActivity extends Activity {
                         }
                         final String told = problem;
                         main.post(() -> {
-                            if (told != null) { toast(told); return; }
+                            if (told != null) { toast(told); if (!isFinishing()) accountForm(fresh, n); return; }
                             if (overlay instanceof SettingsScreen) overlay.rebuild();
                             accountSync(true);
                         });

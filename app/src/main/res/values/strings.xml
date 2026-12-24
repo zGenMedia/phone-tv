@@ -25,6 +25,8 @@
     <string name="account_create_about">Pick a username (3 to 24 letters or numbers) and a password of 8 or more. No email address is asked for, so a forgotten password can\'t be reset. Keep it somewhere safe.</string>
     <string name="account_name_hint">Username</string>
     <string name="account_pass_hint">Password</string>
+    <string name="account_pass_again_hint">The same password again</string>
+    <string name="account_pass_differ">The two passwords are not the same. Type them again</string>
     <string name="account_bad_name">A username is 3 to 24 letters, numbers, dots or dashes</string>
     <string name="account_bad_pass">A password needs 8 or more characters</string>
     <string name="account_name_taken">That username is taken. Try another, or sign in if it is yours</string>

@@ -3,6 +3,28 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.61.1 (2026-12-24)
+
+### New
+- **Web version: Watch opens the services you already have.** Netflix, Prime
+  Video, Disney+, HBO Max, Hulu, Paramount+, Peacock, Tubi and Apple TV come
+  ready under Add-ons, each with its own switch. When a title is known to be on
+  one, the button on its page says so ("Watch on Netflix") and opens it there,
+  in the service's app where a phone or tablet has it. Add-ons you bring
+  yourself still work and are listed below.
+
+### Fixed
+- **Creating an account asks for the password twice**, on Android and the web,
+  and a slip no longer clears the username you typed.
+- **"Sync debrid account library now" is not listed as a source any more**, on
+  Android, Windows, Mac and the web.
+- **Open in VLC did nothing** in the web version on a computer. VLC answers to
+  no web link there, so it now saves a small file that opens in VLC. On Android,
+  iPhone and iPad the button hands the film to the VLC app.
+- **Forget this browser's setup** also signs the browser out of its Phone TV
+  account, so the next person to use it starts empty.
+- Windows and Mac: Continue watching is in order, newest first.
+
 ## 0.61.0 (2026-12-24)
 
 ### New

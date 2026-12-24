@@ -40,7 +40,7 @@ Phone TV is a free, open-source suite that brings a TV-style launcher, a media l
 | **TV box or stick** (Shield, Google TV, Fire TV) | The same app with full remote support, in front of the stock home screen | Sideload the same APK |
 | **Windows PC** | A computer app, no emulator. Installer or portable zip. Updates from inside the app | [Download page](https://zgenmedia.github.io/phone-tv/download.html) |
 | **Mac** (Apple chip or Intel) | A computer app, no emulator. Updates from inside the app | [Download page](https://zgenmedia.github.io/phone-tv/download.html) |
-| **Any browser** | Catalog, add-ons, library and Trakt, laid out for phones, tablets and desktops. Nothing to install | [Open the web version](https://zgenmedia.github.io/phone-tv/app/) |
+| **Any browser** | Catalog, library and Trakt, with Watch opening Netflix, Prime Video and the other services you have, plus your own add-ons. Laid out for phones, tablets and desktops. Nothing to install | [Open the web version](https://zgenmedia.github.io/phone-tv/app/) |
 
 The Android app has the most in it. The computer app and the web version cover browsing, add-ons, the library and playing; launcher features, Live TV and actor pages are in the Android app. An iPhone and iPad edition is in `ios/` and is not released yet.
 
@@ -143,7 +143,7 @@ Plug the computer into a TV and you have a lean-back screen without buying a str
 
 ## In a browser
 
-Open [zgenmedia.github.io/phone-tv/app](https://zgenmedia.github.io/phone-tv/app/) on a phone, tablet or computer. Open a setup file saved from the Android app, try the demo, or start fresh. Everything stays in that browser's own storage.
+Open [zgenmedia.github.io/phone-tv/app](https://zgenmedia.github.io/phone-tv/app/) on a phone, tablet or computer. Open a setup file saved from the Android app, try the demo, or start fresh. Watch opens the title in the streaming service you have. Everything stays in that browser's own storage.
 
 ## Building from source
 

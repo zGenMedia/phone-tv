@@ -277,7 +277,7 @@ final class Addons {
                 List<Stream> mine = new ArrayList<>();
                 try {
                     JSONArray arr = new JSONObject(get(a.base + "/stream/" + type + "/" + Uri.encode(id) + ".json")).optJSONArray("streams");
-                    if (arr != null) for (int k = 0; k < arr.length(); k++) mine.add(stream(arr.getJSONObject(k), a.name));
+                    if (arr != null) for (int k = 0; k < arr.length(); k++) { if (!chore(arr.getJSONObject(k))) mine.add(stream(arr.getJSONObject(k), a.name)); }
                 } catch (IOException | JSONException | RuntimeException nothing) { /* this add-on had nothing or failed */ }
                 List<Stream> soFar = new ArrayList<>();
                 java.util.Set<String> still = new java.util.HashSet<>();
@@ -297,6 +297,13 @@ final class Addons {
             }, "phonetv-streams").start();
         }
     }
+
+    /** Some add-ons list a button of their own among the sources ("Sync debrid account library now"). It plays nothing, so it isn't shown. */
+    static boolean chore(JSONObject o) {
+        String all = (o.optString("name") + " " + o.optString("title") + " " + o.optString("description")).replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+        return CHORE.matcher(all).find();
+    }
+    private static final java.util.regex.Pattern CHORE = java.util.regex.Pattern.compile("\\bsync\\b.{0,40}\\bdebrid\\b.{0,40}\\blibrary\\b");
 
     static Stream stream(JSONObject o, String addon) {
         Stream s = new Stream();

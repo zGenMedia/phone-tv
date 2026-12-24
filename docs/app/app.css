@@ -179,3 +179,16 @@ body.lean .backdrop > .inner { padding-top:clamp(190px, 30vh, 340px); }
 .signin .gbtn{min-height:44px;color-scheme:light}
 .signin .or{font-size:.9em}
 .start .have{margin-top:18px;display:grid;justify-items:center;text-align:left}
+
+/* where to watch: the streaming services */
+h2.ways{margin:18px 0 10px}
+h2.ways[hidden],.chips[hidden],.field[hidden]{display:none}
+.shops{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));max-width:1100px}
+.shop{display:flex;align-items:center;gap:12px;padding:12px 14px;border:2px solid transparent;border-radius:16px;background:rgba(255,255,255,.07);color:inherit;text-decoration:none}
+.shop.has{background:rgba(255,255,255,.18)}
+.shop .w{flex:1;min-width:0;display:grid;gap:2px}
+.shop .w .dim{font-size:13px}
+.shop:focus-visible{outline:none;border-color:var(--ring);background:rgba(255,255,255,.22)}
+@media (hover:hover){.shop:hover{border-color:var(--ring)}}
+a.pill{text-decoration:none}
+.line.ready{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px}

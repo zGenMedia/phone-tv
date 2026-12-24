@@ -38,7 +38,7 @@
   "applicationSubCategory": "Launcher",
   "operatingSystem": "Android 7.1+; Android TV; Google TV; Fire OS 6+; Windows 10 and 11; macOS; any modern web browser",
   "screenshot": ["https://zgenmedia.github.io/phone-tv/assets/screens/pc-bluestacks-landscape.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/phone-portrait.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/details-page.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/settings-page.jpg"],
-  "softwareVersion": "0.61.0",
+  "softwareVersion": "0.61.1",
   "fileSize": "7MB",
   "downloadUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
   "url": "https://zgenmedia.github.io/phone-tv/",
@@ -389,7 +389,7 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
   <div class="hero">
     <div class="wrap">
       <div>
-        <span class="badge"><i></i>Free and open source, version 0.61.0</span>
+        <span class="badge"><i></i>Free and open source, version 0.61.1</span>
         <h1>One TV home screen. Every screen you own.</h1>
         <p class="lead">Phone TV is a lean-back launcher and media suite for the devices already in your house: an old Android phone, a Shield or Fire TV, a Windows PC, a Mac, or a browser tab. Your apps, your add-ons, Plex, Live TV and one library that follows you.</p>
         <div class="row">
@@ -467,7 +467,7 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
 <tr><th scope="row">TV box or stick</th><td class="y">In front of the stock home</td><td class="y">Catalog and add-ons</td><td class="y">Your TV apps, hide the rest</td><td class="y">M3U or Xtream, with a guide</td><td class="y">Linked with a code</td><td class="y">Built in</td><td class="y">Saved, history, Trakt</td></tr>
 <tr><th scope="row">Windows PC</th><td class="y">A full-screen program</td><td class="y">Catalog and add-ons</td><td class="n">Not yet</td><td class="n">Not yet</td><td class="n">Not yet</td><td class="y">Built in</td><td class="y">Saved, continue watching</td></tr>
 <tr><th scope="row">Mac</th><td class="y">A full-screen app</td><td class="y">Catalog and add-ons</td><td class="n">Not yet</td><td class="n">Not yet</td><td class="n">Not yet</td><td class="y">Built in</td><td class="y">Saved, continue watching</td></tr>
-<tr><th scope="row">Any browser</th><td class="y">A tab</td><td class="y">Catalog and add-ons</td><td class="n">Not in a browser</td><td class="n">Not in a browser</td><td class="n">Not in a browser</td><td class="p">Common formats only</td><td class="y">Saved, history, Trakt</td></tr>
+<tr><th scope="row">Any browser</th><td class="y">A tab</td><td class="y">Catalog, streaming services and add-ons</td><td class="n">Not in a browser</td><td class="n">Not in a browser</td><td class="n">Not in a browser</td><td class="p">Common formats only</td><td class="y">Saved, history, Trakt</td></tr>
 <tr><th scope="row">iPhone or iPad</th><td class="y">Add to Home Screen</td><td class="y">Catalog and add-ons</td><td class="n">Not on iOS</td><td class="n">Not on iOS</td><td class="n">Not on iOS</td><td class="p">Common formats only</td><td class="y">Saved, history, Trakt</td></tr>
 </tbody></table>
         </div>
@@ -674,7 +674,7 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
       <div>
         <span class="kicker">The web version</span>
         <h2>No install at all. Just open a tab.</h2>
-        <p class="lead" style="margin-top:18px">It runs in any modern browser, on a borrowed laptop, a work computer, an iPhone or an iPad. Browse and search, add your add-ons, and play sources a browser can handle; for the rest it hands the link to a player on your device.</p>
+        <p class="lead" style="margin-top:18px">It runs in any modern browser, on a borrowed laptop, a work computer, an iPhone or an iPad. Browse, search, and press Watch to open a title in Netflix, Prime Video, Disney+ or another service you have. Add-ons you bring yourself work too.</p>
         <div class="row" style="margin-top:26px">
           <a class="btn btn-gold" href="app/"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>Open the web version</a>
           <a class="btn btn-line" href="download.html">See every version</a>
@@ -811,6 +811,12 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
       </div>
       <div class="box">
       <div class="log">
+<h3>v0.61.1 <span>December 2026</span></h3>
+<ul>
+<li><b>In the web version, Watch opens the services you already have.</b> Netflix, Prime Video, Disney+ and six more come ready, each with its own switch. A title known to be on one opens right there.</li>
+<li><b>A new account asks for the password twice</b>, so a typo can't lock you out.</li>
+<li><b>Open in VLC works from the web version</b>, and "Sync debrid account library now" is no longer listed as a source anywhere.</li>
+</ul>
 <h3>v0.61.0 <span>December 2026</span></h3>
 <ul>
 <li><b>An account, if you want one.</b> Sign in with Google or a username and your settings, library, history and Continue watching follow you between your devices and the web version. The app works the same without one.</li>
@@ -1079,7 +1085,7 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
       <details class="faq"><summary>Is this the real Android TV or Google TV?</summary><p>No. Google's TV software only runs on certified TV hardware. Phone TV is an independent launcher that recreates the TV experience on a phone and runs the Android TV editions of apps you install.</p></details>
       <details class="faq"><summary>Does it work on NVIDIA Shield or a Fire TV Stick?</summary><p>Yes. Sideload the APK and open Phone TV from your apps row; it's built for the remote. TV platforms don't let you pick a different Home app, so by default it runs as an app. A setting can put it in front of the stock home screen, and on newer Google TV boxes Phone TV can do that setup on the TV itself.</p></details>
       <details class="faq"><summary>Does it work on a Windows PC?</summary><p>Yes. Phone TV for Windows is a real program with its own player: download the installer from the <a href="download.html">download page</a>, no emulator needed. It has the catalog, your add-ons, your library and Send to a TV. Live TV and Plex are in the Android app only for now, so if you want those on a PC you can still run the Android app in BlueStacks (<a href="pc.html">Windows guide</a>).</p></details>
-      <details class="faq"><summary>Is there a version with nothing to install?</summary><p>Yes, the <a href="app/">web version</a>. It runs in any browser, iPhone and iPad included: browse and search, add your add-ons, keep a library of saved titles and history, and play sources a browser can handle. Sign in to Trakt there and your library is the same one on your TV.</p></details>
+      <details class="faq"><summary>Is there a version with nothing to install?</summary><p>Yes, the <a href="app/">web version</a>. It runs in any browser, iPhone and iPad included: browse and search, open a title in Netflix, Prime Video or another service you have, and keep a library of saved titles and history. Add-ons you bring yourself work too. Sign in to Trakt there and your library is the same one on your TV.</p></details>
       <details class="faq"><summary>Can my history follow me between devices?</summary><p>Yes. Sign in to Trakt (free) in the Android app and in the web version, and a film or episode you finish in one shows in the other's history. Without Trakt, a setup file or a setup code carries your add-ons, saved titles and where you stopped from one device to the next.</p></details>
       <details class="faq"><summary>Does it work on a Mac?</summary><p>Yes. Phone TV for Mac is a real app for Apple silicon and Intel Macs, on the <a href="download.html">download page</a>. Live TV and Plex are in the Android app only for now; on an Apple silicon Mac the Android app also runs in BlueStacks Air (<a href="mac.html">Mac guide</a>).</p></details>
       <details class="faq"><summary>Which phones work?</summary><p>Any Android phone, tablet or TV box on Android 7.1 or newer (Fire OS 6+). It was built to run cool on older, low-memory hardware.</p></details>
