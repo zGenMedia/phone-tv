@@ -109,6 +109,9 @@ final class Progress {
     synchronized List<Entry> recent() {
         List<Entry> out = new ArrayList<>(entries.values());
         Collections.reverse(out);
+        // Newest first by when each was last watched. The order they were stored in is only
+        // right untill another device's positions are merged in, wich lands them out of place.
+        Collections.sort(out, (a, b) -> Long.compare(b.updatedAt, a.updatedAt));
         return out;
     }
 

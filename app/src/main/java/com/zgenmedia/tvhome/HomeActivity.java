@@ -2656,8 +2656,10 @@ public class HomeActivity extends Activity {
     private void continueRow(LinearLayout column) {
         List<MediaItem> items = new ArrayList<>();
         Map<String, Runnable> actions = new HashMap<>();
+        final Map<String, Long> when = new HashMap<>();
         for (Progress.Entry e : Progress.of(this).recent()) {
             MediaItem m = e.item();
+            when.put(m.id, e.updatedAt);
             if (e.finished()) {
                 if (e.episodeId.isEmpty()) continue;
                 CatalogRepository.Details d = catalog.cachedDetails(m);
@@ -2676,9 +2678,12 @@ public class HomeActivity extends Activity {
         for (MediaItem m : traktPaused) {
             if (actions.containsKey(m.id)) continue;
             items.add(m);
+            when.put(m.id, m.pausedAt);
             actions.put(m.id, () -> showDetails(m));
         }
         if (items.isEmpty()) return;
+        // One line, newest first, wherever each was watched. One with no time known goes last.
+        Collections.sort(items, (a, b) -> Long.compare(when.get(b.id), when.get(a.id)));
         column.addView(rowTitle(getString(R.string.row_continue)));
         LinearLayout row = rowContainer(column);
         int w = cardWidth(land() ? 280 : 236), h = w * 9 / 16;

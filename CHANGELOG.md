@@ -3,6 +3,14 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.60.1 (2026-12-24)
+
+### Fixed
+- **Continue watching was out of order** after a setup was brought over from
+  another device. The row is now newest first by when each title was last
+  watched, wherever that was, and things paused in other apps through Trakt
+  are placed by their time too, not added at the end.
+
 ## 0.60.0 (2026-12-24)
 
 ### Changed

@@ -257,6 +257,15 @@ final class TraktClient {
      * Things paused part-way in any app that reports to Trakt (Stremio, Kodi…), newest
      * first, with how far along they are. Reading only: Phone TV doesn't write progress back.
      */
+    /** A Trakt time ("2026-12-24T01:02:03.000Z") as milliseconds, or 0 when it can't be read. */
+    static long when(String stamp) {
+        if (stamp == null || stamp.length() < 19) return 0;
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        try { java.util.Date d = f.parse(stamp.substring(0, 19)); return d == null ? 0 : d.getTime(); }
+        catch (java.text.ParseException e) { return 0; }
+    }
+
     List<MediaItem> paused() throws IOException, JSONException {
         JSONArray arr = new JSONArray(authorized("/sync/playback?extended=full&limit=30"));
         List<MediaItem> out = new ArrayList<>();
@@ -270,6 +279,7 @@ final class TraktClient {
             MediaItem m = MediaItem.catalog(imdb, movie ? "movie" : "series", about.optString("title"),
                     about.isNull("year") ? "" : String.valueOf(about.optInt("year")));
             m.progressPercent = (int) Math.round(o.optDouble("progress", 0));
+            m.pausedAt = when(o.optString("paused_at", ""));
             JSONObject ep = o.optJSONObject("episode");
             m.subtitle = (ep == null ? "" : Library.episodeLabel(ep.optInt("season"), ep.optInt("number")) + "  ·  ") + "Trakt";
             out.add(m);
