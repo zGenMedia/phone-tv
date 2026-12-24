@@ -3,6 +3,38 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.62.0 (2026-12-24)
+
+### Changed
+- **What an account carries.** Your watch history, where you stopped, your
+  add-ons, and your Live TV playlists, guide and channel favorites. Which
+  add-ons are on or off, the home screen, its look, pictures, saved list,
+  plug-ins and every other setting stay with each device. A setup file still
+  carries everything.
+- Add-on links and playlists can hold a login, and are now stored with the
+  account. If you signed in before this version they are not sent until you
+  press Sync now or sign in again.
+
+### New
+- **A new page for choosing a source** on Android, Windows and Mac: the title's
+  art fills the screen with its logo in the open, and the sources sit in one
+  frosted panel with a filter for each add-on. Beside the logo on a wide
+  screen, under it on a phone.
+- **Windows and Mac:** sign in with Google or a username; actor and studio
+  pages; the cast and makers on every title; a Library with people, studios and
+  history; saved actors on the home page; and the extra home rows under a
+  "More" heading that folds away.
+- **Removals travel.** An add-on or playlist you take out, or history you clear,
+  goes from your other signed-in devices too.
+- **Shared devices.** When someone else signs in, Phone TV asks whether to use
+  only their setup or put the two together. Before, they were mixed.
+
+### Fixed
+- Windows and Mac: "Remove from my list" cleared the title's watch history and
+  left it on the list. It now takes it off the list and leaves history alone.
+- Web version: actor and studio pages show a title's own name where they showed
+  its catalog number.
+
 ## Web version (2026-12-24)
 
 - **The first page says what this is.** Posters, one line on what it does, and

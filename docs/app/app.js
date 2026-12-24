@@ -1,6 +1,6 @@
 // Phone TV on the web. The setup (your add-ons and list) is kept in this browser's storage and
 // add-ons are asked straight from here. Nothing goes to a server of ours unless you sign in to
-// a Phone TV account, and then only your library, history and settings do (never your add-ons).
+// a Phone TV account, and then your history and add-ons do.
 (function () {
   'use strict';
   var CINEMETA = 'https://v3-cinemeta.strem.io';
@@ -16,6 +16,12 @@
   var manifests = {};
   try { manifests = JSON.parse(localStorage.getItem('phonetv.manifests') || '{}'); } catch (e) { manifests = {}; }
 
+  /** Copies times from one list of removals to another, the later one winning, and drops the oldest past 400. */
+  function newer(into, from) {
+    Object.keys(from || {}).forEach(function (k) { if (!(into[k] >= from[k])) into[k] = from[k]; });
+    Object.keys(into).sort(function (a, b) { return into[b] - into[a]; }).slice(400).forEach(function (k) { delete into[k]; });
+    return into;
+  }
   function tidy(s) {
     s.phoneTvSetup = 1;
     if (!Array.isArray(s.addons)) s.addons = [];
@@ -26,6 +32,9 @@
     if (!Array.isArray(s.library.people)) s.library.people = [];
     if (!Array.isArray(s.library.companies)) s.library.companies = [];
     if (!Array.isArray(s.progress)) s.progress = []; // where things were stopped, in the TV app's own form
+    if (!s.library.gone || typeof s.library.gone !== 'object') s.library.gone = {}; // what was taken off the lists, and when: see accountTake
+    if (!s.progressGone) s.progressGone = {};
+    s.progress = s.progress.filter(function (p) { if (p && p.gone) newer(s.progressGone, p.gone); return p && p.id; }); // the app keeps its own in an entry with no id
     return s;
   }
   function keep() {
@@ -56,19 +65,19 @@
 
   // ---------------------------------------------------------------- the account
 
-  // Optional. Signed in, the library, history and where things were stopped follow you to the
-  // apps and other browsers. Add-on links and sign-ins to other services are never sent.
+  // Optional. Signed in, history, where things were stopped, add-ons and Live TV follow you to the apps
+  // and other browsers. Sign-ins to other services are never sent, and neither is how a device is set up.
   var SERVER = 'https://mzyjylpadxopiafkeily.supabase.co';
   var KEY = 'sb_publishable_polYfu9yMcwvOWLw1WEThQ_kgs5dBfZ'; // public by design: the rules on the server decide what anyone may read
   var GOOGLE = '488559443312-dc10b87l6p53bmqajlcmf1545cagslum.apps.googleusercontent.com';
   var NAMES_AT = '@phonetv.zgenmedia.com'; // usernames become addresses under this name; no mail is ever sent to them
-  var account = null, accountRest = {}, accountBusy = false, accountTimer = 0;
+  var account = null, accountBusy = false, accountTimer = 0;
   try { account = JSON.parse(localStorage.getItem('phonetv.account') || 'null'); } catch (e) { account = null; }
-  try { accountRest = JSON.parse(localStorage.getItem('phonetv.account.rest') || '{}') || {}; } catch (e) { accountRest = {}; }
+  localStorage.removeItem('phonetv.account.rest'); // an earlier version kept a part here that is no longer sent
 
   function accountKeep() {
     if (account) localStorage.setItem('phonetv.account', JSON.stringify(account));
-    else { localStorage.removeItem('phonetv.account'); localStorage.removeItem('phonetv.account.rest'); accountRest = {}; }
+    else { localStorage.removeItem('phonetv.account'); }
   }
   function api(method, path, token, body, prefer) {
     var h = { apikey: KEY };
@@ -94,7 +103,7 @@
     if (!account) return Promise.reject(new Error('Signed out'));
     if (Date.now() < account.expires - 60000) return Promise.resolve(account.access);
     return api('POST', '/auth/v1/token?grant_type=refresh_token', null, { refresh_token: account.refresh }).then(function (o) {
-      var next = sessionOf(o, account.name); next.rev = account.rev; next.id = next.id || account.id; account = next; accountKeep();
+      var next = sessionOf(o, account.name); next.rev = account.rev; next.logins = account.logins; next.seen = account.seen; next.synced = account.synced; next.id = next.id || account.id; account = next; accountKeep();
       return account.access;
     }, function (err) {
       if (err.status === 400 || err.status === 401 || err.status === 403) { account = null; accountKeep(); } // ended somewhere else
@@ -128,43 +137,62 @@
       return c;
     });
   }
-  function accountCopy() {
-    var lib = {}; ['titles', 'people', 'companies', 'watched'].forEach(function (k) { lib[k] = cleanList(setup.library[k], false); });
-    return { phoneTvSetup: 1, version: 'web', settings: accountRest.settings || {}, library: lib,
-      progress: cleanList(setup.progress, true), scenes: accountRest.scenes || { scenes: [] } };
+  function travels(gone) { var out = {}; Object.keys(gone || {}).forEach(function (k) { if (!/plex:|live:|file:|local:/.test(k)) out[k] = gone[k]; }); return out; }
+  /** Two lists that were the same when last seen as `before`: what either added is in, what either took out is out. */
+  function together(mine, theirs, before) {
+    return mine.filter(function (x) { return theirs.indexOf(x) >= 0 || before.indexOf(x) < 0; })
+      .concat(theirs.filter(function (x) { return mine.indexOf(x) < 0 && before.indexOf(x) < 0; }));
   }
-  function accountTake(theirs) { // only ever adds: nothing already in this browser is removed
-    var lib = theirs.library || {};
-    ['titles', 'people', 'companies'].forEach(function (k) {
-      (lib[k] || []).forEach(function (t) { if (t && t.id && !setup.library[k].some(function (x) { return x.id === t.id; })) setup.library[k].push(t); });
-    });
+  // What an account holds: history, where things were stopped, the add-ons, and Live TV. This version has no Live TV,
+  // so it hands that part back as it came and keeps none of it here. On or off, looks and the saved list stay put.
+  function shareable() { return setup.addons.map(baseOf).filter(function (b) { return !/^https?:\/\/(localhost|127\.)/.test(b); }); } // one on this computer is no use to another
+  function accountCopy(theirs) {
+    var gone = travels(setup.library.gone), h = {}; Object.keys(gone).forEach(function (k) { if (/^h:/.test(k)) h[k] = gone[k]; });
+    var places = cleanList(setup.progress, true); if (Object.keys(setup.progressGone).length) places.push({ id: '', gone: travels(setup.progressGone) });
+    var out = { phoneTvSetup: 1, version: 'web', library: { watched: cleanList(setup.library.watched, false), gone: h }, progress: places };
+    if (account.logins) out.addons = shareable().map(function (b) { return b + '/manifest.json'; });
+    else if (theirs && theirs.addons) out.addons = theirs.addons;
+    if (theirs && theirs.iptv) out.iptv = theirs.iptv;
+    return out;
+  }
+  function accountTake(theirs) { // what was added on either side is on both after this, and so is what was removed
+    var lib = theirs.library || {}, h = {}; Object.keys(lib.gone || {}).forEach(function (k) { if (/^h:/.test(k)) h[k] = lib.gone[k]; });
+    var gone = newer(setup.library.gone, h);
     (lib.watched || []).forEach(function (w) {
       var mine = setup.library.watched.filter(function (x) { return x.id === w.id && (x.episode || '') === (w.episode || ''); })[0];
       if (!mine) setup.library.watched.push(w);
       else { mine.times = Math.max(mine.times || 1, w.times || 1); if ((w.at || 0) > (mine.at || 0)) { mine.at = w.at; mine.via = w.via; } }
     });
+    setup.library.watched = setup.library.watched.filter(function (w) { return !(gone['h:*'] >= (w.at || 0)) && !(gone['h:' + w.id] >= (w.at || 0)); });
     (theirs.progress || []).forEach(function (p) { // whichever side stopped later wins
+      if (p && p.gone) { newer(setup.progressGone, p.gone); return; }
       var mine = setup.progress.filter(function (x) { return x.id === p.id; })[0];
       if (!mine) setup.progress.push(p); else if ((p.updated || 0) > (mine.updated || 0)) setup.progress[setup.progress.indexOf(mine)] = p;
     });
-    accountRest = { settings: theirs.settings || {}, scenes: theirs.scenes || { scenes: [] } };
-    try { localStorage.setItem('phonetv.account.rest', JSON.stringify(accountRest)); } catch (e) { /* asked for again next time */ }
+    setup.progress = setup.progress.filter(function (p) { return !(setup.progressGone[p.id] >= (p.updated || 0)); });
+    if (account.logins && Array.isArray(theirs.addons))
+      setup.addons = together(setup.addons.map(baseOf), theirs.addons.map(baseOf), account.seen || []).map(function (b) { return b + '/manifest.json'; });
   }
+  // Whose list this browser holds. It outlives signing out, so the next person to sign in isn't handed it.
+  function listOf() { return localStorage.getItem('phonetv.account.listOf') || ''; }
+  function holdsList() { return !!setup && (setup.addons.length + setup.library.watched.length + setup.progress.length) > 0; }
+  function someoneElses() { return !!account && !!listOf() && listOf() !== account.id && holdsList(); }
   function accountSync() {
-    if (!account || accountBusy) return Promise.resolve(false);
+    if (!account || accountBusy || someoneElses()) return Promise.resolve(false);
     accountBusy = true; clearTimeout(accountTimer); accountTimer = 0;
     return accountToken().then(function (token) {
       return api('GET', '/rest/v1/setups?select=data,updated_at', token).then(function (rows) {
         var row = rows && rows[0], changed = false;
         if (!setup) setup = tidy({});
+        if (!account.rev) { setup.library.gone = {}; setup.progressGone = {}; } // removals from before this sign-in aren't this account's
         if (row && row.data && row.data.phoneTvSetup === 1) {
           changed = row.updated_at !== account.rev;
           accountTake(row.data);
           localStorage.setItem('phonetv.setup', JSON.stringify(setup));
         }
         return api('POST', '/rest/v1/setups?on_conflict=user_id&select=updated_at', token,
-          { user_id: account.id, data: accountCopy(), updated_at: 'now()' }, 'resolution=merge-duplicates,return=representation').then(function (back) {
-          account.rev = back && back[0] ? back[0].updated_at : ''; account.synced = Date.now(); accountKeep();
+          { user_id: account.id, data: accountCopy(row && row.data), updated_at: 'now()' }, 'resolution=merge-duplicates,return=representation').then(function (back) {
+          account.rev = back && back[0] ? back[0].updated_at : ''; account.synced = Date.now(); if (account.logins) account.seen = shareable(); accountKeep(); localStorage.setItem('phonetv.account.listOf', account.id);
           return changed;
         });
       });
@@ -180,8 +208,16 @@
     if (!document.hidden && account && Date.now() - (account.synced || 0) > 5 * 60000) accountSync().then(function (changed) { if (changed) render(); }, function () { });
   });
   function signedIn(o, typed) {
-    account = sessionOf(o, typed); accountKeep();
-    return accountSync();
+    account = sessionOf(o, typed); account.logins = true; accountKeep(); // the form said add-on links go with it
+    if (!someoneElses()) return accountSync();
+    return new Promise(function (ok, fail) {
+      function on(keepIt) {
+        if (!keepIt) { setup.library.watched = []; setup.library.gone = {}; setup.progress = []; setup.progressGone = {}; setup.addons = []; }
+        localStorage.setItem('phonetv.account.listOf', account.id); accountSync().then(ok, fail);
+      }
+      notice('Whose setup is this?', 'This browser has history or add-ons from another account. They haven\u2019t been added to ' + account.name + '. Using only yours takes them out of this browser.',
+        [['Use only mine', function () { on(false); }], ['Put them together', function () { on(true); }]], function () { ok(false); });
+    });
   }
   function accountOut() {
     var token = account && account.access;
@@ -253,19 +289,20 @@
   function accountSection(box) {
     box.appendChild(el('h2', null, 'Account'));
     if (!account) {
-      box.appendChild(el('div', 'dim', 'Optional. Sign in and your library, history and where you stopped follow you to the Phone TV apps and to other browsers. Your add-ons and your sign-ins to other services stay in this browser.'));
+      box.appendChild(el('div', 'dim', 'Optional. Sign in and your watch history, where you stopped, your add-ons and your Live TV playlists (with their logins) follow you to your other devices. Which add-ons are on or off, how each device looks, and your saved list stay where they are.'));
       box.appendChild(signInForm(function (o, typed) { return signedIn(o, typed).then(render); }));
     } else {
-      var note = el('div', 'dim', 'Signed in as ' + account.name + '. Your library, history and where you stopped are kept in step with your other devices.');
+      var note = el('div', 'dim', 'Signed in as ' + account.name + '. Your history, where you stopped and your add-ons are kept in step with your other devices.');
       box.appendChild(note);
       var acts = el('div', 'actions');
       acts.appendChild(button('pill primary', 'Sync now', function () {
+        account.logins = true;
         note.textContent = 'One moment\u2026';
         accountSync().then(function () { note.textContent = 'Your account is up to date.'; }, function (err) { note.textContent = 'The account couldn\u2019t be reached: ' + err.message; if (!account) render(); });
       }));
       acts.appendChild(button('pill', 'Sign out', function () { accountOut(); render(); }));
       acts.appendChild(button('pill', 'Delete my account', function () {
-        notice('Delete your account?', 'This removes your account and the copy of your library and history kept with it, for good. What is in this browser stays as it is.', [['Delete it', function () {
+        notice('Delete your account?', 'This removes your account and the history, add-on links and playlists kept with it, for good. What is in this browser stays as it is.', [['Delete it', function () {
           accountToken().then(function (t) { return api('POST', '/rest/v1/rpc/delete_account', t, {}); }).then(function () { account = null; accountKeep(); render(); },
             function (err) { notice('That didn\u2019t work', err.message); });
         }]]);
@@ -339,13 +376,13 @@
     return getJson(base + '/catalog/' + type + '/' + encodeURIComponent(id) + (extra ? '/' + extra : '') + '.json')
       .then(function (o) { return (o.metas || []).map(function (x) { return item(x, type); }); });
   }
-  function notice(title, body, buttons) {
+  function notice(title, body, buttons, closed) {
     layer.textContent = '';
     var p = el('div', 'panel'); p.appendChild(el('h2', null, title));
     if (typeof body === 'string') p.appendChild(el('div', 'dim', body)); else if (body) p.appendChild(body);
     var acts = el('div', 'actions');
     (buttons || []).forEach(function (b) { acts.appendChild(button('pill', b[0], function () { layer.textContent = ''; if (b[1]) b[1](); })); });
-    var close = button('pill primary', 'Close', function () { layer.textContent = ''; });
+    var close = button('pill primary', 'Close', function () { layer.textContent = ''; if (closed) closed(); });
     acts.appendChild(close); p.appendChild(acts); layer.appendChild(p); close.focus();
   }
   function saved(id) { return setup.library.titles.some(function (t) { return t.id === id; }) || (trakt && traktData.watchlist.some(function (t) { return t.id === id; })); }
@@ -667,7 +704,7 @@
   }
   function unsaveTitle(id) {
     var gone = setup.library.titles.filter(function (t) { return t.id === id; }).concat(traktData.watchlist.filter(function (t) { return t.id === id; }));
-    setup.library.titles = setup.library.titles.filter(function (t) { return t.id !== id; });
+    setup.library.titles = setup.library.titles.filter(function (t) { return t.id !== id; }); removed('t', id);
     traktData.watchlist = traktData.watchlist.filter(function (t) { return t.id !== id; });
     keep();
     if (gone.length) traktSend('/sync/watchlist/remove', [gone[0]]).catch(function () { });
@@ -889,14 +926,14 @@
     var out = [], have = {};
     rows.forEach(function (r) {
       var id = val(r, 'imdb'); if (!/^tt\d+$/.test(id) || have[id]) return; have[id] = 1;
-      out.push(item({ id: id, name: val(r, 'title') || id, releaseInfo: (val(r, 'date') || '').slice(0, 4) }, val(r, 'show') === 'true' ? 'series' : 'movie'));
+      out.push(item({ id: id, name: val(r, 'title') || 'Title not known', releaseInfo: (val(r, 'date') || '').slice(0, 4) }, val(r, 'show') === 'true' ? 'series' : 'movie'));
     });
     return out;
   }
   function saveToggle(list, entry, into) {
     function has() { return list.some(function (x) { return x.id === entry.id; }); }
     var b = button('pill', '', function () {
-      if (has()) { var i; for (i = list.length - 1; i >= 0; i--) if (list[i].id === entry.id) list.splice(i, 1); } else { entry.savedAt = Date.now(); list.push(entry); }
+      if (has()) { var i; for (i = list.length - 1; i >= 0; i--) if (list[i].id === entry.id) list.splice(i, 1); removed(list === setup.library.people ? 'p' : 'c', entry.id); } else { entry.savedAt = Date.now(); list.push(entry); }
       keep(); label();
     });
     function label() { b.textContent = has() ? '\u2713  Saved' : 'Save'; b.classList.toggle('primary', has()); }
@@ -941,7 +978,7 @@
     page.appendChild(title); page.appendChild(wait); page.appendChild(grid);
     sparql('SELECT ?imdb (SAMPLE(?en) AS ?title) (MIN(?d) AS ?date) (SAMPLE(?isShow) AS ?show) WHERE { '
       + '{ ?f wdt:P161 wd:' + id + ' } UNION { wd:' + id + ' (p:P166|p:P1411) ?award. ?award pq:P1686 ?f } '
-      + '?f wdt:P345 ?imdb. OPTIONAL { ?f rdfs:label ?en. FILTER(LANG(?en) = "en") } FILTER NOT EXISTS { ?f wdt:P31 wd:Q21191270 } '
+      + '?f wdt:P345 ?imdb. OPTIONAL { ?f rdfs:label ?l1. FILTER(LANG(?l1) = "en") } OPTIONAL { ?f rdfs:label ?l2. FILTER(LANG(?l2) = "mul") } OPTIONAL { ?f wdt:P1476 ?l3 } BIND(COALESCE(?l1, ?l2, ?l3) AS ?en) FILTER NOT EXISTS { ?f wdt:P31 wd:Q21191270 } '
       + 'OPTIONAL { ?f wdt:P577 ?d } OPTIONAL { ?f wdt:P580 ?d } BIND(EXISTS { ?f wdt:P31/wdt:P279* wd:Q5398426 } AS ?isShow) } GROUP BY ?imdb ORDER BY DESC(?date) LIMIT 300').then(function (rows) {
       if (location.hash !== here) return;
       var list = works(rows); wait.remove();
@@ -962,7 +999,7 @@
     page.appendChild(title); page.appendChild(wait); page.appendChild(grid);
     sparql('SELECT ?imdb (SAMPLE(?t) AS ?title) (MIN(?d) AS ?date) (MAX(?links) AS ?fame) (SAMPLE(?aired) AS ?show) WHERE { '
       + '?f wdt:P272|wdt:P449 wd:' + id + '; wdt:P345 ?imdb; wikibase:sitelinks ?links. FILTER(STRSTARTS(?imdb, "tt")) '
-      + 'OPTIONAL { ?f rdfs:label ?t. FILTER(LANG(?t) = "en") } OPTIONAL { ?f wdt:P577|wdt:P580 ?d } '
+      + 'OPTIONAL { ?f rdfs:label ?l1. FILTER(LANG(?l1) = "en") } OPTIONAL { ?f rdfs:label ?l2. FILTER(LANG(?l2) = "mul") } OPTIONAL { ?f wdt:P1476 ?l3 } BIND(COALESCE(?l1, ?l2, ?l3) AS ?t) OPTIONAL { ?f wdt:P577|wdt:P580 ?d } '
       + 'BIND(EXISTS { ?f wdt:P449 [] } AS ?aired) } GROUP BY ?imdb ORDER BY DESC(?fame) LIMIT 200').then(function (rows) {
       if (location.hash !== here) return;
       var list = works(rows); wait.remove();
@@ -1310,7 +1347,7 @@
     acts.appendChild(button('pill primary', 'Save a setup file', saveFile));
     acts.appendChild(button('pill', 'Open a setup file', pickFile));
     acts.appendChild(button('pill', 'Forget this browser\u2019s setup', function () {
-      notice('Forget everything here?', 'Your add-ons and list are removed from this browser, and it is signed out of your Phone TV account. A setup file you saved stays where you put it.', [['Forget it', function () { localStorage.removeItem('phonetv.setup'); localStorage.removeItem('phonetv.manifests'); accountOut(); setup = null; manifests = {}; go('#/'); render(); }]]);
+      notice('Forget everything here?', 'Your add-ons and list are removed from this browser, and it is signed out of your Phone TV account. A setup file you saved stays where you put it.', [['Forget it', function () { localStorage.removeItem('phonetv.setup'); localStorage.removeItem('phonetv.manifests'); accountOut(); localStorage.removeItem('phonetv.account.listOf'); setup = null; manifests = {}; go('#/'); render(); }]]);
     }));
     box.appendChild(acts);
     accountSection(box);

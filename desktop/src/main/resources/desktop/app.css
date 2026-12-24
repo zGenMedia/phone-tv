@@ -39,3 +39,25 @@
 .context-menu { -fx-background-color: #151924; }
 .menu-item .label { -fx-text-fill: #f2f3f7; }
 .menu-item:focused { -fx-background-color: #2a3350; }
+.glass { -fx-background-color: rgba(13,15,21,0.70); -fx-background-radius: 26; -fx-border-color: rgba(255,255,255,0.12); -fx-border-radius: 26; }
+.chip.who { -fx-padding: 5 13 5 7; }
+.count { -fx-background-color: #f2f3f7; -fx-text-fill: #10131a; -fx-background-radius: 999; -fx-padding: 1 8 1 8; -fx-font-size: 12px; -fx-font-weight: bold; }
+.chip.on .label { -fx-text-fill: #10131a; }
+.chip.on .count { -fx-background-color: #10131a; -fx-text-fill: #f2f3f7; }
+.source { -fx-background-color: rgba(255,255,255,0.09); -fx-padding: 14 16 14 14; -fx-background-radius: 16; -fx-border-radius: 16; }
+.source:focused, .source:hover { -fx-background-color: rgba(255,255,255,0.20); }
+.quality { -fx-min-width: 60; -fx-min-height: 60; -fx-alignment: center; -fx-background-radius: 14; -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white; -fx-background-color: linear-gradient(to bottom right, #4a5060, #2b303c); }
+.q4K { -fx-background-color: linear-gradient(to bottom right, #f0b13f, #b9791c); }
+.q1080 { -fx-background-color: linear-gradient(to bottom right, #5b8def, #2f5cc4); }
+.q720 { -fx-background-color: linear-gradient(to bottom right, #3bb59a, #1f7f6b); }
+.tag { -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 1 8 1 8; -fx-background-radius: 7; -fx-border-radius: 7; -fx-border-color: rgba(255,255,255,0.35); -fx-background-color: rgba(255,255,255,0.10); }
+.tag.dv { -fx-text-fill: #c9a4ff; -fx-border-color: #8d63d6; -fx-background-color: rgba(141,99,214,0.25); }
+.tag.hdr { -fx-text-fill: #ffbf73; -fx-border-color: #c98534; -fx-background-color: rgba(201,133,52,0.25); }
+.tag.atmos { -fx-text-fill: #8adcf5; -fx-border-color: #3f9dbd; -fx-background-color: rgba(63,157,189,0.25); }
+.go { -fx-min-width: 40; -fx-min-height: 40; -fx-alignment: center; -fx-background-radius: 999; -fx-background-color: rgba(255,255,255,0.16); }
+.bone { -fx-background-color: rgba(255,255,255,0.06); -fx-background-radius: 16; -fx-padding: 14; }
+.bonetile { -fx-min-width: 60; -fx-min-height: 60; -fx-background-radius: 14; -fx-background-color: rgba(255,255,255,0.10); }
+.boneline { -fx-min-width: 260; -fx-min-height: 14; -fx-max-height: 14; -fx-background-radius: 6; -fx-background-color: rgba(255,255,255,0.10); }
+.epname { -fx-font-size: 18px; -fx-font-weight: bold; }
+.logo { -fx-background-color: #f2f3f7; -fx-background-radius: 14; -fx-padding: 10; }
+.fold { -fx-font-size: 17px; -fx-font-weight: bold; }

@@ -123,4 +123,29 @@ final class SourceArt {
         }
         return box;
     }
+
+    /** A picture as soft colour: shrunk to a thumbnail and averaged with its neighbours, three times over. */
+    static android.graphics.Bitmap soften(android.graphics.Bitmap in) {
+        if (in == null || in.getWidth() < 1) return in;
+        int w = 72, h = Math.max(8, Math.min(144, 72 * in.getHeight() / in.getWidth())), r = 5;
+        android.graphics.Bitmap small = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        new android.graphics.Canvas(small).drawBitmap(in, null, new android.graphics.Rect(0, 0, w, h), new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+        int[] px = new int[w * h], out = new int[w * h];
+        small.getPixels(px, 0, w, 0, 0, w, h);
+        for (int pass = 0; pass < 6; pass++) { // sideways, then up and down, three times
+            boolean across = pass % 2 == 0;
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+                int red = 0, green = 0, blue = 0;
+                for (int k = -r; k <= r; k++) {
+                    int c = across ? px[y * w + Math.max(0, Math.min(w - 1, x + k))] : px[Math.max(0, Math.min(h - 1, y + k)) * w + x];
+                    red += c >> 16 & 255; green += c >> 8 & 255; blue += c & 255;
+                }
+                int n = 2 * r + 1;
+                out[y * w + x] = 0xFF000000 | red / n << 16 | green / n << 8 | blue / n;
+            }
+            int[] t = px; px = out; out = t;
+        }
+        small.setPixels(px, 0, w, 0, 0, w, h);
+        return small;
+    }
 }

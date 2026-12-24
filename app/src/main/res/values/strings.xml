@@ -12,7 +12,7 @@
     <!-- Rows -->
     <string name="row_your_apps">Your apps</string>
     <string name="set_group_account">Account</string>
-    <string name="account_about">Optional. Sign in and your settings and history follow you to your other devices and the web version. Your add-ons and your sign-ins to other services stay on this device.</string>
+    <string name="account_about">Optional. Sign in and your watch history, Continue watching, add-ons and Live TV playlists (with their logins) follow you to your other devices. Which add-ons are on or off, your home screen, its look, your saved list and plug-ins stay on this device.</string>
     <string name="account_phone">Sign in with a phone</string>
     <string name="account_phone_hint">With Google or a username. Easiest on a TV: scan a code, sign in on the phone</string>
     <string name="account_phone_title">Sign in on your phone</string>
@@ -23,6 +23,10 @@
     <string name="account_create">Create an account</string>
     <string name="account_create_hint">A username and a password. No email address is asked for</string>
     <string name="account_create_about">Pick a username (3 to 24 letters or numbers) and a password of 8 or more. No email address is asked for, so a forgotten password can\'t be reset. Keep it somewhere safe.</string>
+    <string name="account_whose">Whose setup is this?</string>
+    <string name="account_whose_about">This device has history, add-ons or Live TV playlists from another account. They haven\'t been added to %1$s. Using only yours takes them off this device.</string>
+    <string name="account_whose_mine">Use only mine</string>
+    <string name="account_whose_both">Put them together</string>
     <string name="account_name_hint">Username</string>
     <string name="account_pass_hint">Password</string>
     <string name="account_pass_again_hint">The same password again</string>
@@ -44,8 +48,8 @@
     <string name="account_sign_out_hint">Everything stays on this device. It just stops going to the account</string>
     <string name="account_signed_out">Signed out</string>
     <string name="account_delete">Delete my account</string>
-    <string name="account_delete_hint">Removes the account and its copy of your settings and history from the server</string>
-    <string name="account_delete_about">This removes your account and the copy of your settings and history kept with it, for good. What is on this device stays as it is.</string>
+    <string name="account_delete_hint">Removes the account and everything kept with it from the server</string>
+    <string name="account_delete_about">This removes your account and the history, add-on links and playlists kept with it, for good. What is on this device stays as it is.</string>
     <string name="account_delete_yes">Delete it</string>
     <string name="account_deleted">Your account is gone</string>
     <string name="row_more">More</string>
@@ -1080,7 +1084,6 @@
     <string name="sources_none">None of your add-ons have a source for this. Try again later, or add another add-on in Settings › Add-ons.</string>
     <string name="sources_all">All · %1$d</string>
     <string name="sources_all_tile">All sources</string>
-    <string name="sources_addons_heading">YOUR ADD-ONS</string>
     <string name="sources_addon_none">Nothing</string>
     <string name="sources_addon_asking">still looking</string>
     <string name="details_next_airs">New episode: %1$s  ·  %2$s</string>

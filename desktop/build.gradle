@@ -15,7 +15,7 @@ if (project.hasProperty('fxPlatform')) fx = project.property('fxPlatform')
 
 // The parts of the Android app that are plain logic. A file goes on this list once it builds
 // against the small android.* stand-ins in shim/.
-def shared = ['Http', 'MediaItem', 'CatalogRepository', 'Addons', 'Prefs', 'Debrid', 'MdbList', 'Library', 'Profiles', 'Studios', 'People', 'Progress', 'Scenes', 'PictureSource', 'GoogleDrive', 'Cast']
+def shared = ['Http', 'MediaItem', 'CatalogRepository', 'Addons', 'Prefs', 'Debrid', 'MdbList', 'Library', 'Profiles', 'Studios', 'People', 'Progress', 'Scenes', 'PictureSource', 'GoogleDrive', 'Cast', 'Account', 'SourceLabel']
 
 def genDir = layout.buildDirectory.dir('generated/shared')
 tasks.register('shareCore') {

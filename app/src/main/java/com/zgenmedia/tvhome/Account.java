@@ -23,9 +23,10 @@ import java.util.Locale;
  * An optional Phone TV account, so a person's settings and history follow them from one
  * device to the next. Nothing here is needed to use the app.
  *
- * What is kept on the server is one copy of the setup per person: settings, the library,
- * history, where things were stopped, and scenes. Add-on links, Live TV logins and
- * sign-ins to other services never leave the device (see {@link Prefs#exportForAccount}).
+ * What is kept on the server is one copy per person: watch history and where things were
+ * stopped, the add-ons they use, and their Live TV playlists and guide. Nothing else goes:
+ * not wich add-ons are switched off here, not the home screen, look, pictures, saved list
+ * or plug-ins, and not the sign-ins to other services. Those belong to the device.
  *
  * There are two ways in. A username and password, typed here: no email address is asked
  * for, so a forgotten password can't be recovered. Or any sign-in done on a phone, handed
@@ -58,6 +59,22 @@ final class Account {
         return shared;
     }
 
+    /** Signed out, but whose list this device holds is remembered, so the next person isn't handed it. */
+    private void leave() {
+        String whose = sp.getString("listOf", "");
+        sp.edit().clear().putString("listOf", whose).apply();
+    }
+
+    /** True when the list on this device was kept with a different account then the one now signed in. */
+    boolean listIsSomeoneElses() {
+        String whose = sp.getString("listOf", "");
+        return signedIn() && !whose.isEmpty() && !whose.equals(sp.getString("id", ""));
+    }
+    /** The list here is this person's from now on. */
+    void listIsOurs() { sp.edit().putString("listOf", sp.getString("id", "")).apply(); }
+    /** Nothing has been exchanged since this sign-in. */
+    boolean firstTime() { return sp.getString("rev", "").isEmpty(); }
+
     boolean signedIn() { return !sp.getString("refresh", "").isEmpty(); }
     /** The username, or the Google address, to show as "Signed in as". */
     String name() { return sp.getString("name", ""); }
@@ -74,17 +91,19 @@ final class Account {
         JSONObject got = new JSONObject(call("POST", "/auth/v1/signup", null, body.toString()));
         if (got.optString("refresh_token").isEmpty()) throw new Refused(0, "no_session", "no session");
         keep(got, username.trim());
+        agree();
     }
 
     void signIn(String username, String password) throws IOException, JSONException {
         JSONObject body = new JSONObject().put("email", address(username)).put("password", password);
         keep(new JSONObject(call("POST", "/auth/v1/token?grant_type=password", null, body.toString())), username.trim());
+        agree();
     }
 
     /** Signs this device out. The copy on the server stays for the next sign-in. */
     void signOut() {
         String token = sp.getString("access", "");
-        sp.edit().clear().apply();
+        leave();
         if (!token.isEmpty()) {
             try { call("POST", "/auth/v1/logout?scope=local", token, "{}"); } catch (IOException ignored) { /* signed out here either way */ }
         }
@@ -93,7 +112,7 @@ final class Account {
     /** Removes the account and everything kept under it, for good. */
     void delete() throws IOException, JSONException {
         call("POST", "/rest/v1/rpc/delete_account", access(), "{}");
-        sp.edit().clear().apply();
+        leave();
     }
 
     // ---- what may leave the device
@@ -109,29 +128,157 @@ final class Account {
         return login || !low.startsWith("https://") ? "" : url;
     }
 
+    /** What was removed, without anything that was only ever on this device. */
+    private static JSONObject travels(JSONObject gone, String kind) throws JSONException {
+        JSONObject out = new JSONObject();
+        for (java.util.Iterator<String> it = gone.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (k.startsWith(kind) && !k.contains("plex:") && !k.contains("live:") && !k.contains("file:") && !k.contains("local:")) out.put(k, gone.getLong(k));
+        }
+        return out;
+    }
+
     private static JSONArray clean(JSONArray in, boolean positions) throws JSONException {
         JSONArray out = new JSONArray();
         for (int i = 0; in != null && i < in.length(); i++) {
             JSONObject o = new JSONObject(in.getJSONObject(i).toString());
             if (local(o.optString("id")) || local(o.optString("t")) || "plex".equals(o.optString("source"))) continue;
             for (String k : new String[]{"poster", "backdrop", "logo", "photo"}) if (o.has(k)) o.put(k, picture(o.optString(k)));
+            if (o.has("gone")) { out.put(new JSONObject().put("id", "").put("gone", travels(o.getJSONObject("gone"), ""))); continue; }
             if (positions) o.put("url", "").put("headers", new JSONObject()); // where a stream came from can carry a login
             out.put(o);
         }
         return out;
     }
 
+    /** Live TV as a device keeps it. The computer app has none, and passes on what it was given. */
+    interface Playlists {
+        JSONArray all();
+        void add(JSONObject playlist);
+        void remove(JSONObject playlist);
+    }
+    /** Runs something on the screen's own thread and waits: the history is only touched there. */
+    interface Screen { void run(Work w) throws Exception; }
+    interface Work { void run() throws JSONException; }
+
+    /** History and positions, with no address or key in them. */
+    static JSONObject history(JSONObject library, JSONArray progress, String version) throws JSONException {
+        JSONObject lib = new JSONObject().put("watched", clean(library.optJSONArray("watched"), false));
+        if (library.optJSONObject("gone") != null) lib.put("gone", travels(library.getJSONObject("gone"), "h:"));
+        return new JSONObject().put("phoneTvSetup", 1).put("version", version).put("library", lib).put("progress", clean(progress, true));
+    }
+
+    /** Takes in history and positions from the account's copy. Whatever else an older version put there is left alone. */
+    static void takeHistory(Context c, JSONObject theirs) throws JSONException {
+        JSONObject lib = theirs.optJSONObject("library");
+        if (lib != null) Library.of(c).mergeAccount(new JSONObject().put("watched", lib.optJSONArray("watched"))
+                .put("gone", lib.optJSONObject("gone") == null ? new JSONObject() : travels(lib.getJSONObject("gone"), "h:")).toString());
+        if (theirs.optJSONArray("progress") != null) Progress.of(c).mergeAccount(theirs.getJSONArray("progress").toString());
+    }
+
     /**
-     * The setup as it goes to the account: the same shape as a setup file, with everything
-     * removed that could sign in anywhere or that only works on this device.
+     * Two lists that were the same when last seen as {@code before}, each changed since: what
+     * either added is in, what either took out is out.
      */
-    static JSONObject safe(JSONObject settings, JSONObject library, JSONArray progress, JSONObject scenes, String version) throws JSONException {
-        JSONObject lib = new JSONObject();
-        for (String k : new String[]{"titles", "people", "companies", "watched"}) lib.put(k, clean(library.optJSONArray(k), false));
-        JSONObject sc = new JSONObject().put("scenes", clean(scenes.optJSONArray("scenes"), false));
-        if (scenes.has("top")) sc.put("top", scenes.get("top"));
-        return new JSONObject().put("phoneTvSetup", 1).put("version", version).put("settings", settings)
-                .put("library", lib).put("progress", clean(progress, true)).put("scenes", sc);
+    static java.util.List<String> together(java.util.Collection<String> mine, java.util.Collection<String> theirs, java.util.Collection<String> before) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        for (String m : mine) if (theirs.contains(m) || !before.contains(m)) out.add(m);
+        for (String t : theirs) if (!mine.contains(t) && !before.contains(t)) out.add(t);
+        return new java.util.ArrayList<>(out);
+    }
+
+    private static java.util.List<String> strings(JSONArray a) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; a != null && i < a.length(); i++) if (!a.optString(i).isEmpty()) out.add(a.optString(i));
+        return out;
+    }
+    private java.util.List<String> kept(String key) {
+        try { return strings(new JSONArray(sp.getString(key, "[]"))); } catch (JSONException e) { return new java.util.ArrayList<>(); }
+    }
+    private void keepList(String key, java.util.Collection<String> list) { sp.edit().putString(key, new JSONArray(list).toString()).apply(); }
+
+    /** Which playlist this is, whatever number a device gave it. */
+    private static String which(JSONObject playlist) { return playlist.optString("url") + "\n" + playlist.optString("user"); }
+
+    /**
+     * Add-on links and playlists can hold logins. Someone who signed in before they were part
+     * of an account is not taken to have agreed: they go only after a sign-in, or a press on
+     * Sync now, on a screen that says so.
+     */
+    boolean agreed() { return sp.getBoolean("logins", false); }
+    void agree() { sp.edit().putBoolean("logins", true).apply(); }
+
+    /**
+     * The whole exchange: what others changed comes in, then this device's copy goes up. Not on the screen's thread.
+     *
+     * @return true when another device had written since this one last looked
+     */
+    boolean sync(Context c, Prefs prefs, Playlists tv, String version, Screen screen) throws Exception {
+        final JSONObject theirs = pull();
+        final boolean news = theirs != null && pulledIsNews() && theirs.optInt("phoneTvSetup") == 1;
+        JSONArray sendAddons = theirs == null ? null : theirs.optJSONArray("addons");
+        JSONObject sendTv = theirs == null ? null : theirs.optJSONObject("iptv");
+        java.util.List<String> addonsNow = null, listsNow = null;
+        if (agreed()) {
+            addonsNow = addons(c, theirs == null || sendAddons == null ? null : strings(sendAddons));
+            sendAddons = new JSONArray(addonsNow);
+            if (tv != null) {
+                listsNow = new java.util.ArrayList<>();
+                sendTv = liveTv(prefs, tv, sendTv, news, listsNow, kept("listsSeen"));
+            }
+        }
+        final JSONObject[] mine = new JSONObject[1];
+        screen.run(() -> {
+            if (news) takeHistory(c, theirs);
+            mine[0] = history(new JSONObject(Library.of(c).export()), new JSONArray(Progress.of(c).export()), version);
+        });
+        if (mine[0] == null) return news;
+        if (sendAddons != null) mine[0].put("addons", sendAddons);
+        if (sendTv != null) mine[0].put("iptv", sendTv);
+        push(mine[0]);
+        if (addonsNow != null) keepList("addonsSeen", addonsNow);
+        if (listsNow != null) keepList("listsSeen", listsNow);
+        listIsOurs();
+        return news;
+    }
+
+    /** Brings the add-ons in step and says wich the person now has. On or off is each device's own. */
+    private java.util.List<String> addons(Context c, java.util.List<String> theirs) {
+        Addons store = Addons.of(c);
+        java.util.List<String> mine = new java.util.ArrayList<>(), late = kept("addonsLate"), stillLate = new java.util.ArrayList<>();
+        for (Addons.Addon a : new java.util.ArrayList<>(store.all())) if (!a.base.matches("https?://(localhost|127\\.).*")) mine.add(a.base + "/manifest.json");
+        java.util.List<String> have = new java.util.ArrayList<>(mine);
+        for (String l : late) if (!mine.contains(l)) mine.add(l); // not here yet, but the person's all the same
+        java.util.List<String> all = theirs == null ? mine : together(mine, theirs, kept("addonsSeen"));
+        for (Addons.Addon a : new java.util.ArrayList<>(store.all())) {
+            String link = a.base + "/manifest.json";
+            if (have.contains(link) && !all.contains(link)) store.remove(a);
+        }
+        for (String link : all) {
+            if (have.contains(link)) continue;
+            try { store.install(link); }
+            catch (IOException | JSONException | RuntimeException e) { stillLate.add(link); } // its server is down: tried again next time, and not dropped for the others
+        }
+        keepList("addonsLate", stillLate);
+        return all;
+    }
+
+    private static JSONObject liveTv(Prefs prefs, Playlists tv, JSONObject theirs, boolean news, java.util.List<String> now, java.util.List<String> seen) throws JSONException {
+        java.util.Map<String, JSONObject> mine = new java.util.LinkedHashMap<>(), other = new java.util.LinkedHashMap<>();
+        JSONArray a = tv.all(), b = theirs == null ? null : theirs.optJSONArray("playlists");
+        for (int i = 0; i < a.length(); i++) mine.put(which(a.getJSONObject(i)), a.getJSONObject(i));
+        for (int i = 0; b != null && i < b.length(); i++) other.put(which(b.getJSONObject(i)), b.getJSONObject(i));
+        now.addAll(b == null ? mine.keySet() : together(mine.keySet(), other.keySet(), seen));
+        for (java.util.Map.Entry<String, JSONObject> e : mine.entrySet()) if (!now.contains(e.getKey())) tv.remove(e.getValue());
+        for (java.util.Map.Entry<String, JSONObject> e : other.entrySet()) if (now.contains(e.getKey()) && !mine.containsKey(e.getKey())) tv.add(e.getValue());
+        if (news && theirs != null) prefs.importSettings(Prefs.forAccount(theirs.optJSONObject("settings")));
+        JSONArray lists = new JSONArray();
+        for (String k : now) {
+            JSONObject one = new JSONObject((mine.containsKey(k) ? mine.get(k) : other.get(k)).toString());
+            for (String here : new String[]{"loaded", "channels", "onDemand", "error"}) one.remove(here); // how loading went is this device's news
+            lists.put(one);
+        }
+        return new JSONObject().put("playlists", lists).put("settings", prefs.exportForAccount());
     }
 
     // ---- the copy on the server
@@ -189,6 +336,7 @@ final class Account {
         JSONObject session = new JSONObject(call("POST", "/auth/v1/token?grant_type=refresh_token", null,
                 new JSONObject().put("refresh_token", handed).toString()));
         keep(session, "");
+        agree();
         return true;
     }
 
@@ -228,7 +376,7 @@ final class Account {
                     new JSONObject().put("refresh_token", refresh).toString())), "");
         } catch (Refused e) {
             // The sign-in was ended somewhere else (the account was removed, or signed out everywhere).
-            if (e.status == 400 || e.status == 401 || e.status == 403) sp.edit().clear().apply();
+            if (e.status == 400 || e.status == 401 || e.status == 403) leave();
             throw e;
         }
         return sp.getString("access", "");

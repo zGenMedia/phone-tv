@@ -741,23 +741,19 @@ final class Prefs {
     }
 
     /**
-     * The settings that go with a Phone TV account. Stricter then a setup file: nothing
-     * that signs in anywhere, nothing holding a web address (a guide link or a last-used
-     * source can carry a login), and nothing about Live TV sources.
+     * The only settings that go with a Phone TV account: what the viewer set up for Live TV.
+     * The home screen, its look and pictures, the player, the plug-ins and everything else
+     * belong to the device they were set on. (A setup file still carries the lot.) The channel
+     * PIN and what it locks stay put as well: they are about who holds this remote.
      */
-    JSONObject exportForAccount() throws JSONException {
-        JSONObject all = exportSettings(), out = new JSONObject();
-        java.util.List<String> secret = signIns(all.keys());
-        for (java.util.Iterator<String> it = all.keys(); it.hasNext(); ) {
-            String k = it.next();
-            JSONObject one = all.getJSONObject(k);
-            if (secret.contains(k) || k.startsWith("iptv") || k.startsWith("epg") || k.startsWith("last")
-                    || k.startsWith("trakt") || k.startsWith("simkl") || k.startsWith("mdb") || k.toLowerCase(java.util.Locale.ROOT).contains("key")
-                    || k.toLowerCase(java.util.Locale.ROOT).contains("token") || k.toLowerCase(java.util.Locale.ROOT).contains("secret")
-                    || k.toLowerCase(java.util.Locale.ROOT).contains("password")) continue;
-            if ("s".equals(one.optString("t")) && one.optString("v").contains("://")) continue;
-            out.put(k, one);
-        }
+    private static final List<String> LIVE_TV = Arrays.asList("iptvFavs", "iptvHidden", "iptvHiddenGroups", "epgUrl", "epgGroup", "epgFavourites");
+
+    JSONObject exportForAccount() throws JSONException { return forAccount(exportSettings()); }
+
+    /** Only those of these. Also used on what comes back, since an older version wrote more. */
+    static JSONObject forAccount(JSONObject all) throws JSONException {
+        JSONObject out = new JSONObject();
+        for (String k : LIVE_TV) if (all != null && all.optJSONObject(k) != null) out.put(k, all.getJSONObject(k));
         return out;
     }
 

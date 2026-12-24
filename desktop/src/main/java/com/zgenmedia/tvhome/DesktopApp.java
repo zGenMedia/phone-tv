@@ -58,16 +58,16 @@ public class DesktopApp extends Application {
             "Family", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller"};
     private static final String SITE = "https://zgenmedia.github.io/phone-tv/";
 
-    private Context ctx;
-    private Prefs prefs;
-    private Addons addons;
-    private Library library;
+    Context ctx;
+    Prefs prefs;
+    Addons addons;
+    Library library;
     private CatalogRepository catalog;
-    private DesktopImages images;
-    private final ExecutorService io = Executors.newFixedThreadPool(6, r -> { Thread t = new Thread(r, "phonetv-io"); t.setDaemon(true); return t; });
+    DesktopImages images;
+    final ExecutorService io = Executors.newFixedThreadPool(6, r -> { Thread t = new Thread(r, "phonetv-io"); t.setDaemon(true); return t; });
 
     private Stage stage;
-    private StackPane root;
+    StackPane root;
     private BorderPane shell;
     private HBox bar;
     private final List<Button> tabs = new ArrayList<>();
@@ -75,6 +75,8 @@ public class DesktopApp extends Application {
     private TextField search;
     private final DesktopPlayer player = new DesktopPlayer();
     private Node playerPage;
+    private DesktopPeople people;
+    private DesktopAccount account;
 
     static File dataDir() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT), home = System.getProperty("user.home");
@@ -96,6 +98,7 @@ public class DesktopApp extends Application {
         library = Library.of(ctx);
         catalog = new CatalogRepository(ctx, io);
         images = new DesktopImages(ctx.getCacheDir());
+        people = new DesktopPeople(this);
 
         bar = new HBox();
         bar.getStyleClass().add("bar");
@@ -106,7 +109,7 @@ public class DesktopApp extends Application {
         tab("For you", this::home);
         tab("Movies", () -> browse("movie"));
         tab("Shows", () -> browse("series"));
-        tab("My list", this::myList);
+        tab("Library", this::myList);
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
         search = new TextField();
@@ -133,11 +136,15 @@ public class DesktopApp extends Application {
         stage.setFullScreenExitHint("");
         stage.setOnCloseRequest(e -> { player.close(); Platform.exit(); System.exit(0); });
         stage.show();
+        account = new DesktopAccount(this);
         tabs.get(0).fire();
         if (System.getProperty("phonetv.selftest") != null) { selfTest(new File(System.getProperty("phonetv.selftest"))); return; }
         String open = System.getProperty("phonetv.open", "");
         if (open.equals("addons")) tabs.get(4).fire();
         else if (open.equals("settings")) tabs.get(5).fire();
+        else if (open.equals("library")) tabs.get(3).fire();
+        else if (open.startsWith("Q")) { Library.Person p = new Library.Person(); p.id = open; p.name = System.getProperty("phonetv.name", ""); people.open(p); }
+        else if (open.startsWith("play:")) sources(MediaItem.catalog(open.substring(5), "movie", System.getProperty("phonetv.name", ""), ""), null, 0, 0);
         else if (open.startsWith("tt")) push(details(MediaItem.catalog(open, open.contains(":") ? "series" : System.getProperty("phonetv.type", "movie"), "", "")));
         checkForUpdate(false);
         welcome();
@@ -201,7 +208,7 @@ public class DesktopApp extends Application {
     private void show(Node page) { pages.clear(); pages.push(page); shell.setCenter(page); }
 
     /** A page opened from another: Back (Esc, Backspace or the mouse's back button) returns. */
-    private void push(Node page) { pages.push(page); shell.setCenter(page); Platform.runLater(() -> focusFirst(page)); }
+    void push(Node page) { pages.push(page); shell.setCenter(page); Platform.runLater(() -> focusFirst(page)); }
 
     private void back() {
         if (root.getChildren().size() > 1 && playerPage == null) { root.getChildren().remove(root.getChildren().size() - 1); return; } // a notice
@@ -248,12 +255,12 @@ public class DesktopApp extends Application {
         }
     }
 
-    private static <T extends Node> T watchFocus(T n) {
+    static <T extends Node> T watchFocus(T n) {
         n.focusedProperty().addListener((o, was, is) -> { if (is) reveal(n); });
         return n;
     }
 
-    private ScrollPane scroller(Node content) {
+    ScrollPane scroller(Node content) {
         ScrollPane sp = new ScrollPane(content);
         sp.setFitToWidth(true);
         sp.setFocusTraversable(false);
@@ -263,23 +270,23 @@ public class DesktopApp extends Application {
 
     // ------------------------------------------------------------------ parts
 
-    private Button pill(String text, Runnable act) {
+    Button pill(String text, Runnable act) {
         Button b = watchFocus(new Button(text));
         b.getStyleClass().add("pill");
         b.setOnAction(e -> act.run());
         return b;
     }
 
-    private Button primary(String text, Runnable act) { Button b = pill(text, act); b.getStyleClass().add("primary"); return b; }
+    Button primary(String text, Runnable act) { Button b = pill(text, act); b.getStyleClass().add("primary"); return b; }
 
-    private static Label text(String s, String style) {
+    static Label text(String s, String style) {
         Label l = new Label(s == null ? "" : s);
         if (style != null) l.getStyleClass().add(style);
         l.setWrapText(true);
         return l;
     }
 
-    private Button card(MediaItem m, double w) {
+    Button card(MediaItem m, double w) {
         ImageView iv = new ImageView();
         iv.setFitWidth(w);
         iv.setFitHeight(w * 1.5);
@@ -346,11 +353,7 @@ public class DesktopApp extends Application {
             line.getChildren().add(b);
         }
         if (line.getChildren().isEmpty()) return;
-        ScrollPane across = new ScrollPane(line);
-        across.setFocusTraversable(false);
-        across.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        across.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        across.setFitToHeight(true);
+        ScrollPane across = across(line);
         across.setMinHeight(posterWidth() * 1.5 + 110);
         Label name = text("Continue watching", "h2");
         name.setPadding(new Insets(14, 28, 0, 28));
@@ -358,29 +361,14 @@ public class DesktopApp extends Application {
     }
 
     private static final double[] POSTER_SIZES = {120, 150, 190};
-    private double posterWidth() { return POSTER_SIZES[Math.max(0, Math.min(2, ctx.getSharedPreferences("desktop", 0).getInt("posterSize", 1)))]; }
+    double posterWidth() { return POSTER_SIZES[Math.max(0, Math.min(2, ctx.getSharedPreferences("desktop", 0).getInt("posterSize", 1)))]; }
 
     /** A named row of posters that fills in when its titles arrive, and leaves when there are none. */
     private void row(VBox column, String title, Callable<List<MediaItem>> load) {
         HBox line = new HBox(10);
         line.setPadding(new Insets(6, 28, 10, 28));
-        ScrollPane across = new ScrollPane(line);
-        across.setFocusTraversable(false);
-        across.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        across.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        across.setFitToHeight(true);
+        ScrollPane across = across(line);
         across.setMinHeight(posterWidth() * 1.5 + 75);
-        // The wheel moves the page, not the row; Shift and the wheel (or a trackpad sideways) moves the row.
-        across.addEventFilter(ScrollEvent.SCROLL, e -> {
-            if (Math.abs(e.getDeltaY()) <= Math.abs(e.getDeltaX())) return;
-            for (Node p = across.getParent(); p != null; p = p.getParent()) if (p instanceof ScrollPane) {
-                ScrollPane page = (ScrollPane) p;
-                double over = page.getContent().getBoundsInLocal().getHeight() - page.getViewportBounds().getHeight();
-                if (over > 0) page.setVvalue(Math.max(0, Math.min(1, page.getVvalue() - e.getDeltaY() * 1.5 / over)));
-                break;
-            }
-            e.consume();
-        });
         Label name = text(title, "h2");
         name.setPadding(new Insets(14, 28, 0, 28));
         VBox box = new VBox(name, across);
@@ -396,14 +384,47 @@ public class DesktopApp extends Application {
         });
     }
 
-    private FlowPane grid() {
+    FlowPane grid() {
         FlowPane g = new FlowPane(10, 14);
         g.setPadding(new Insets(10, 28, 28, 28));
         return g;
     }
 
+    /** A panel over the page with these in it, and a way to close it. */
+    StackPane sheet(Node... inside) {
+        VBox panel = new VBox(14, inside);
+        panel.getStyleClass().add("panel");
+        panel.setMaxWidth(480);
+        panel.setMaxHeight(Region.USE_PREF_SIZE);
+        StackPane shade = new StackPane(panel);
+        shade.getStyleClass().add("shade");
+        panel.getChildren().add(pill("Close", () -> root.getChildren().remove(shade)));
+        root.getChildren().add(shade);
+        return shade;
+    }
+
+    /** A line of things wider than the page. The wheel moves the page, not the line; Shift and the wheel (or a trackpad sideways) moves the line. */
+    ScrollPane across(HBox line) {
+        ScrollPane across = new ScrollPane(line);
+        across.setFocusTraversable(false);
+        across.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        across.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        across.setFitToHeight(true);
+        across.addEventFilter(ScrollEvent.SCROLL, e -> {
+            if (Math.abs(e.getDeltaY()) <= Math.abs(e.getDeltaX())) return;
+            for (Node p = across.getParent(); p != null; p = p.getParent()) if (p instanceof ScrollPane) {
+                ScrollPane page = (ScrollPane) p;
+                double over = page.getContent().getBoundsInLocal().getHeight() - page.getViewportBounds().getHeight();
+                if (over > 0) page.setVvalue(Math.max(0, Math.min(1, page.getVvalue() - e.getDeltaY() * 1.5 / over)));
+                break;
+            }
+            e.consume();
+        });
+        return across;
+    }
+
     /** A note over the page with one or two answers. */
-    private void notice(String title, String body, Object... buttons) {
+    void notice(String title, String body, Object... buttons) {
         VBox panel = new VBox(14, text(title, "h2"), text(body, "dim"));
         panel.getStyleClass().add("panel");
         panel.setMaxWidth(560);
@@ -441,6 +462,44 @@ public class DesktopApp extends Application {
         continueRow(column);
         row(column, "Popular movies", () -> CatalogRepository.browse("movie", "top", null, 0));
         row(column, "Popular shows", () -> CatalogRepository.browse("series", "top", null, 0));
+        savedFaces(column);
+        more(column);
+        return scroller(column);
+    }
+
+    /** The actors and studios the viewer follows, one press from there pages. */
+    private void savedFaces(VBox column) {
+        List<Library.Person> who = library.people(false);
+        List<Library.Company> made = library.companies(false);
+        if (who.isEmpty() && made.isEmpty()) return;
+        List<Button> cards = new ArrayList<>();
+        for (Library.Person p : who) if (cards.size() < 24) cards.add(people.card(p));
+        for (Library.Company c : made) if (cards.size() < 36) cards.add(people.card(c));
+        VBox box = (VBox) people.strip("Saved actors and studios", cards.toArray(new Button[0]));
+        box.setPadding(new Insets(14, 28, 0, 28));
+        column.getChildren().add(box);
+    }
+
+    /** The long tail of For you, under one heading that folds away: history, the add-ons' own rows, the best rated. */
+    private void more(VBox column) {
+        VBox rows = new VBox();
+        Button head = pill("", null);
+        head.getStyleClass().add("fold");
+        Runnable set = () -> {
+            boolean open = prefs.moreRowsOpen();
+            head.setText((open ? "\u25BE" : "\u25B8") + "  More");
+            rows.getChildren().clear();
+            if (open) moreRows(rows);
+        };
+        head.setOnAction(e -> { prefs.setMoreRowsOpen(!prefs.moreRowsOpen()); set.run(); });
+        VBox.setMargin(head, new Insets(18, 28, 0, 28));
+        column.getChildren().addAll(head, rows);
+        set.run();
+    }
+
+    private void moreRows(VBox column) {
+        List<MediaItem> seen = seen();
+        if (!seen.isEmpty()) row(column, "History", () -> seen);
         int shown = 0;
         for (Addons.Addon a : new ArrayList<>(addons.all())) {
             if (!a.enabled) continue;
@@ -452,7 +511,17 @@ public class DesktopApp extends Application {
         }
         row(column, "Top rated movies", () -> CatalogRepository.browse("movie", "imdbRating", null, 0));
         row(column, "Top rated shows", () -> CatalogRepository.browse("series", "imdbRating", null, 0));
-        return scroller(column);
+        Region end = new Region();
+        end.setMinHeight(30);
+        column.getChildren().add(end);
+    }
+
+    /** What has been watched, newest first, each title once. */
+    private List<MediaItem> seen() {
+        List<MediaItem> out = new ArrayList<>();
+        java.util.Set<String> had = new java.util.HashSet<>();
+        for (Library.Watch w : library.history(new ArrayList<>(), 0)) if (w.item.source != MediaItem.Source.PLEX && had.add(w.item.id)) out.add(w.item);
+        return out;
     }
 
     private void fillHero(StackPane hero, MediaItem m) {
@@ -551,13 +620,42 @@ public class DesktopApp extends Application {
 
     private Node myList() {
         VBox column = new VBox();
-        Label head = text("My list", "h2");
-        head.setPadding(new Insets(18, 28, 0, 28));
-        FlowPane grid = grid();
-        List<MediaItem> mine = library.titles(0, 0);
-        for (MediaItem m : mine) grid.getChildren().add(card(m, posterWidth()));
-        column.getChildren().addAll(head, grid);
-        if (mine.isEmpty()) { Label none = text("Nothing saved yet. Open a title and choose \"Add to my list\".", "dim"); none.setPadding(new Insets(0, 28, 0, 28)); column.getChildren().add(none); }
+        FlowPane chips = new FlowPane(8, 8), grid = grid();
+        chips.setPadding(new Insets(18, 28, 6, 28));
+        Label none = text("", "dim");
+        none.setPadding(new Insets(8, 28, 0, 28));
+        List<Button> all = new ArrayList<>();
+        java.util.function.BiConsumer<String, Runnable> part = (name, fill) -> {
+            Button chip = watchFocus(new Button(name));
+            chip.getStyleClass().add("chip");
+            chip.setOnAction(e -> {
+                for (Button c : all) c.getStyleClass().remove("on");
+                chip.getStyleClass().add("on");
+                grid.getChildren().clear();
+                none.setText("");
+                fill.run();
+            });
+            all.add(chip);
+            chips.getChildren().add(chip);
+        };
+        part.accept("Saved", () -> {
+            for (MediaItem m : library.titles(0, 0)) grid.getChildren().add(card(m, posterWidth()));
+            if (grid.getChildren().isEmpty()) none.setText("Nothing saved yet. Open a title and choose \"Add to my list\".");
+        });
+        part.accept("People  ·  " + library.peopleCount(), () -> {
+            for (Library.Person p : library.people(false)) grid.getChildren().add(people.card(p));
+            if (grid.getChildren().isEmpty()) none.setText("No one saved yet. Open a title, pick someone from its cast, and choose Save.");
+        });
+        part.accept("Studios and networks  ·  " + library.companyCount(), () -> {
+            for (Library.Company c : library.companies(false)) grid.getChildren().add(people.card(c));
+            if (grid.getChildren().isEmpty()) none.setText("None saved yet. Open a title, pick who made it, and choose Save.");
+        });
+        part.accept("History", () -> {
+            for (MediaItem m : seen()) grid.getChildren().add(card(m, posterWidth()));
+            if (grid.getChildren().isEmpty()) none.setText("Nothing watched yet.");
+        });
+        column.getChildren().addAll(chips, none, grid);
+        all.get(0).fire();
         return scroller(column);
     }
 
@@ -586,10 +684,12 @@ public class DesktopApp extends Application {
         if (!m.isShow()) actions.getChildren().add(primary("Play", () -> sources(m, null, 0, 0)));
         Button save = pill("", null);
         Runnable label = () -> save.setText(saved(m) ? "Remove from my list" : "Add to my list");
-        save.setOnAction(e -> { if (saved(m)) library.forget(m); else library.add(m); label.run(); });
+        save.setOnAction(e -> { if (saved(m)) library.remove(m); else library.add(m); label.run(); });
         label.run();
         actions.getChildren().add(save);
-        words.getChildren().addAll(text(m.title, "h1"), meta, actions, summary, cast, episodes);
+        VBox credits = new VBox(18);
+        words.getChildren().addAll(text(m.title, "h1"), meta, actions, summary, cast, episodes, credits);
+        people.credits(m, credits);
 
         io.execute(() -> {
             CatalogRepository.Details d;
@@ -642,37 +742,15 @@ public class DesktopApp extends Application {
                     "Open Add-ons", (Runnable) () -> tabs.get(4).fire());
             return;
         }
-        VBox column = new VBox(8);
-        column.setPadding(new Insets(22, 28, 30, 28));
-        Label status = text("Asking your add-ons…", "dim");
-        VBox list = new VBox(8);
         Button where = pill(castTo == null ? "Playing on: this computer" : "Playing on: " + castTo.name, null);
         where.setOnAction(e -> pickTv(where));
-        column.getChildren().addAll(text(m.title + (episodeId == null ? "" : "  ·  S" + season + " E" + episode), "h2"), where, status, list);
-        Node page = scroller(column);
+        final String type = episodeId == null && !m.isShow() ? "movie" : "series", id = episodeId == null ? m.id : episodeId;
+        DesktopSources page = new DesktopSources(this, m, episodeId == null ? null : "Season " + season + ", episode " + episode, type, id, where, s -> play(m, episodeId, season, episode, s));
         push(page);
-        final String type = episodeId == null && !m.isShow() ? "movie" : "series";
-        addons.streams(type, episodeId == null ? m.id : episodeId, (soFar, done, waiting) -> {
+        addons.streams(type, id, (soFar, done, waiting) -> {
             final List<Addons.Stream> now = new ArrayList<>(soFar);
-            Platform.runLater(() -> {
-                if (!pages.contains(page)) return;
-                boolean had = !list.getChildren().isEmpty();
-                list.getChildren().clear();
-                for (Addons.Stream s : now) {
-                    String first = s.name == null ? "" : s.name.replace('\n', ' ');
-                    String second = join(s.title == null ? "" : s.title.replace('\n', ' '), s.size > 0 ? Addons.sizeLabel(s.size) : "", s.addon);
-                    Label detail = text(second, "dim");
-                    detail.setWrapText(false);
-                    Button line = watchFocus(new Button());
-                    line.setGraphic(new VBox(2, text(first, null), detail));
-                    line.setMaxWidth(Double.MAX_VALUE);
-                    line.getStyleClass().add("rowline");
-                    line.setOnAction(e -> play(m, episodeId, season, episode, s));
-                    list.getChildren().add(line);
-                }
-                status.setText(done ? (now.isEmpty() ? "Your add-ons have nothing for this one." : now.size() + " sources") : "Asking your add-ons… " + now.size() + " so far");
-                if (!had && !now.isEmpty()) list.getChildren().get(0).requestFocus();
-            });
+            final java.util.Set<String> still = new java.util.HashSet<>(waiting);
+            Platform.runLater(() -> { if (pages.contains(page)) page.answered(now, done, still); });
         });
     }
 
@@ -1044,6 +1122,7 @@ public class DesktopApp extends Application {
             chip.setOnAction(e -> { ctx.getSharedPreferences("desktop", 0).edit().putInt("posterSize", at).apply(); tabs.get(5).fire(); });
             sizes.getChildren().add(chip);
         }
+        account.section(column, () -> tabs.get(5).fire());
         column.getChildren().addAll(text("Look", "h2"), sizes);
         column.getChildren().addAll(text("Download services", "h2"), text("With one of these signed in, torrent sources play as ordinary links. Paste the key from your account page.", "dim"));
         for (String service : Debrid.SERVICES) {
@@ -1373,7 +1452,7 @@ public class DesktopApp extends Application {
         return 0;
     }
 
-    private static String join(String... parts) {
+    static String join(String... parts) {
         StringBuilder b = new StringBuilder();
         for (String p : parts) { if (p == null || p.isEmpty()) continue; if (b.length() > 0) b.append("  ·  "); b.append(p); }
         return b.toString();

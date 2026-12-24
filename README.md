@@ -42,7 +42,7 @@ Phone TV is a free, open-source suite that brings a TV-style launcher, a media l
 | **Mac** (Apple chip or Intel) | A computer app, no emulator. Updates from inside the app | [Download page](https://zgenmedia.github.io/phone-tv/download.html) |
 | **Any browser** | Catalog, library and Trakt, with Watch opening Netflix, Prime Video and the other services you have, plus your own add-ons. Laid out for phones, tablets and desktops. Nothing to install | [Open the web version](https://zgenmedia.github.io/phone-tv/app/) |
 
-The Android app has the most in it. The computer app and the web version cover browsing, add-ons, the library and playing; launcher features, Live TV and actor pages are in the Android app. An iPhone and iPad edition is in `ios/` and is not released yet.
+The Android app has the most in it. The computer app and the web version cover browsing, add-ons, the library and playing; launcher features and Live TV are in the Android app. An iPhone and iPad edition is in `ios/` and is not released yet.
 
 New here? A fresh install asks one question: **Try the demo** (a ready-made look and a sample list, nothing signed in, nothing plays until you add your own add-ons) or **Set it up myself** (the set-up guide).
 
@@ -83,7 +83,7 @@ Home screens on TVs and boxes fill up with ads and sponsored rows, and plenty of
 | **Make it yours** | Accent colors, pure black, card size and corners, banner layout, and a switch for each row |
 | **Made for old hardware** | The video player, its decoders and the torrent engine are the only large dependencies, about 54 MB APK, lazy image loading, downsized disk cache, background-priority threads, spring scrolling |
 | **Fullscreen** | Hides status and navigation bars; portrait and landscape layouts |
-| **Account (optional)** | Sign in with Google or a username and your settings, library, history and Continue watching follow you between devices and the web version. Add-on links, Live TV logins and other sign-ins never leave the device. Delete the account from Settings at any time |
+| **Account (optional)** | Sign in with Google or a username and your watch history, Continue watching, add-ons and Live TV playlists follow you between Android, Windows, Mac and the web version. Each device keeps its own home screen, look, saved list and plug-ins, and which add-ons are on. Sign-ins to other services never leave the device. Delete the account from Settings at any time |
 | **Private** | No analytics or ads, and no account needed. Network calls: the public catalog and image CDN, Wikidata, Wikimedia Commons, Wikipedia and TVmaze (banner tuning, actors, casts), and your Plex server, Trakt, TMDB or add-ons if you set them up |
 
 ## Install
@@ -213,7 +213,7 @@ Most TV editions install and launch. Some expect a remote (use a Bluetooth contr
 The open Cinemeta catalog (the same metadata Stremio uses). No API key, no account. Titles open in whichever app you choose.
 
 **Does it collect data?**
-No analytics, no tracking. A Phone TV account is optional and keeps only your settings, library and history. Plex tokens are stored only on the device and excluded from backups.
+No analytics, no tracking. A Phone TV account is optional and keeps your watch history, add-on links and Live TV playlists (with any login in them). Plex tokens are stored only on the device and excluded from backups.
 
 ## Contributing
 

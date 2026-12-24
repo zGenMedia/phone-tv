@@ -1376,59 +1376,47 @@ public class HomeActivity extends Activity {
     /** The whole setup as one JSON text: settings (no sign-ins) and the Library. */
     // ---- the optional account: settings and history that follow a person
 
-    /** What goes to the account: settings that are safe to send, the library, history, positions and scenes. Never add-ons or sign-ins. */
-    JSONObject accountSetup() throws JSONException {
-        return Account.safe(prefs.exportForAccount(), new JSONObject(library.export()),
-                new JSONArray(Progress.of(this).export()), new JSONObject(Scenes.of(this).export()), BuildConfig.VERSION_NAME);
-    }
-
     private boolean accountBusy;
     private long accountTried;
 
     /**
-     * Brings this device and the account's copy together: what another device added is
-     * merged in (nothing here is removed), its settings are taken when they are newer
-     * then ours, and then this device's copy is sent up.
+     * Brings this device and the account's copy together: history, add-ons and Live TV that
+     * another device added or removed is done here too, and then this device's copy is sent
+     * up. How this device looks and plays is its own and is never touched.
      *
      * @param said whether to say how it went (a press on a button) or stay quiet (in the background)
      */
     void accountSync(final boolean said) {
         final Account account = Account.of(this);
         if (!account.signedIn() || accountBusy) return;
+        final Iptv tv = Iptv.of(this);
+        if (account.listIsSomeoneElses()) {
+            if (library.noHistory() && Progress.of(this).isEmpty() && Addons.of(this).all().isEmpty() && !tv.any()) account.listIsOurs();
+            else { if (said) whoseList(account); return; } // never in the background: it is a question
+        }
+        if (account.firstTime()) { library.forgetRemovals(); Progress.of(this).forgetRemovals(); }
+        if (said) account.agree();
         accountBusy = true;
         accountTried = System.currentTimeMillis();
         new Thread(() -> {
             String problem = null;
             try {
-                final JSONObject theirs = account.pull();
-                final boolean news = theirs != null && account.pulledIsNews();
-                final java.util.concurrent.CountDownLatch taken = new java.util.concurrent.CountDownLatch(1);
-                main.post(() -> {
-                    try {
-                        if (news && theirs.optInt("phoneTvSetup") == 1) {
-                            JSONObject settings = theirs.optJSONObject("settings");
-                            if (settings != null) prefs.importSettings(settings);
-                            if (theirs.optJSONObject("library") != null) mergeData(theirs);
-                            Ui.applyTheme(prefs);
-                            applyLook();
-                            if (!isFinishing() && !isDestroyed()) { render(); for (Overlay page : pages) page.rebuild(); }
-                        }
-                    } catch (JSONException | RuntimeException e) { /* a copy that can't be read is left alone; ours goes up next */ }
-                    taken.countDown();
+                final boolean news = account.sync(this, prefs, new Account.Playlists() {
+                    @Override public JSONArray all() { return tv.exportKept(); }
+                    @Override public void add(JSONObject o) { tv.add(Iptv.Source.of(o)); }
+                    @Override public void remove(JSONObject o) { tv.remove(o.optString("id")); }
+                }, BuildConfig.VERSION_NAME, work -> {
+                    java.util.concurrent.FutureTask<Void> t = new java.util.concurrent.FutureTask<>(() -> { work.run(); return null; });
+                    main.post(t);
+                    t.get(20, java.util.concurrent.TimeUnit.SECONDS);
                 });
-                taken.await(20, java.util.concurrent.TimeUnit.SECONDS);
-                if (news) account.pulledTaken();
-                final JSONObject[] mine = new JSONObject[1];
-                final java.util.concurrent.CountDownLatch built = new java.util.concurrent.CountDownLatch(1);
-                main.post(() -> { try { mine[0] = accountSetup(); } catch (JSONException | RuntimeException e) { mine[0] = null; } built.countDown(); });
-                built.await(20, java.util.concurrent.TimeUnit.SECONDS);
-                if (mine[0] != null) account.push(mine[0]);
+                if (news) main.post(() -> { if (!isFinishing() && !isDestroyed()) { render(); for (Overlay page : pages) if (!(page instanceof SettingsScreen)) page.rebuild(); } });
             } catch (Account.Refused e) {
                 problem = e.status == 401 || e.status == 400 || e.status == 403 ? getString(R.string.account_ended) : getString(R.string.account_sync_failed, e.getMessage());
             } catch (IOException | JSONException e) {
                 problem = getString(R.string.account_sync_failed, String.valueOf(e.getMessage()));
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+            } catch (Exception e) {
+                problem = getString(R.string.account_sync_failed, String.valueOf(e.getMessage()));
             }
             final String told = problem;
             main.post(() -> {
@@ -1437,6 +1425,21 @@ public class HomeActivity extends Activity {
                 if (said && overlay instanceof SettingsScreen) overlay.rebuild();
             });
         }, "phonetv-account").start();
+    }
+
+    /** Someone else's list is on this device: ask before it goes into the account that just signed in. */
+    private void whoseList(final Account account) {
+        showNotice(getString(R.string.account_whose), getString(R.string.account_whose_about, account.name()),
+                new String[]{getString(R.string.account_whose_mine), getString(R.string.account_whose_both)},
+                new Runnable[]{() -> {
+                    library.startHistoryOver();
+                    Progress.of(this).startOver();
+                    for (Addons.Addon one : new ArrayList<>(Addons.of(this).all())) Addons.of(this).remove(one);
+                    for (Iptv.Source one : Iptv.of(this).sources()) Iptv.of(this).remove(one.id);
+                    account.listIsOurs();
+                    render();
+                    accountSync(true);
+                }, () -> { library.forgetRemovals(); Progress.of(this).forgetRemovals(); account.listIsOurs(); accountSync(true); }});
     }
 
     /** In the background, and not more then once every few minutes. */

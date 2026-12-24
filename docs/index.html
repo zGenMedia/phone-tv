@@ -38,7 +38,7 @@
   "applicationSubCategory": "Launcher",
   "operatingSystem": "Android 7.1+; Android TV; Google TV; Fire OS 6+; Windows 10 and 11; macOS; any modern web browser",
   "screenshot": ["https://zgenmedia.github.io/phone-tv/assets/screens/pc-bluestacks-landscape.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/phone-portrait.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/details-page.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/settings-page.jpg"],
-  "softwareVersion": "0.61.1",
+  "softwareVersion": "0.62.0",
   "fileSize": "7MB",
   "downloadUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
   "url": "https://zgenmedia.github.io/phone-tv/",
@@ -389,7 +389,7 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
   <div class="hero">
     <div class="wrap">
       <div>
-        <span class="badge"><i></i>Free and open source, version 0.61.1</span>
+        <span class="badge"><i></i>Free and open source, version 0.62.0</span>
         <h1>One TV home screen. Every screen you own.</h1>
         <p class="lead">Phone TV is a lean-back launcher and media suite for the devices already in your house: an old Android phone, a Shield or Fire TV, a Windows PC, a Mac, or a browser tab. Your apps, your add-ons, Plex, Live TV and one library that follows you.</p>
         <div class="row">
@@ -553,7 +553,7 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
         <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg></span><h3>Language packs</h3><p>English, French, Portuguese, Russian, Chinese and Japanese so far, picked in Settings. The packs are still being filled in; what is not translated yet shows in English.</p></article>
         <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3v4M15 3v4M7 7h10v5a5 5 0 01-10 0zM12 17v4"/></svg></span><h3>A small base, plug-ins if you want them</h3><p>The base app is under 4 MB: the launcher, the player and every menu. The heavy engines are plug-ins added from Settings: extra sound and picture formats and playing torrents on the device (about 7 MB each), and a second player engine for files the usual player can't read (about 13 MB). Android installs them and refuses anything not signed by Phone TV.</p></article>
         <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></span><h3>Private by default</h3><p>No analytics or ads, and no account needed. Plex tokens stay on the device and are excluded from backups.</p></article>
-        <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg></span><h3>An account, if you want one</h3><p>Sign in with Google or a username and your settings, library and history follow you between your devices and the web version. Add-ons and other sign-ins stay on the device.</p></article>
+        <article class="feat"><span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg></span><h3>An account, if you want one</h3><p>Sign in with Google or a username and your watch history, Continue watching, add-ons and Live TV playlists follow you between Android, Windows, Mac and the web. Each device keeps its own home screen, look, saved list and plug-ins.</p></article>
       </div>
     </div>
   </section>
@@ -811,6 +811,13 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
       </div>
       <div class="box">
       <div class="log">
+<h3>v0.62.0 <span>December 2026</span></h3>
+<ul>
+<li><b>Signing in no longer changes how a device looks.</b> An account carries your watch history, where you stopped, your add-ons and your Live TV playlists. The home screen, pictures, saved list, plug-ins and which add-ons are on stay with each device.</li>
+<li><b>A new page for choosing a source</b> on Android, Windows and Mac: the title's art over the whole screen and one frosted panel to pick from.</li>
+<li><b>Windows and Mac catch up:</b> accounts, actor and studio pages, cast on every title, saved people and history in the Library, and a home page whose extra rows fold away.</li>
+<li><b>What you remove goes everywhere.</b> Take out an add-on or a playlist, or clear history, and your other devices follow. A second person signing in on a shared device is asked whose setup to use.</li>
+</ul>
 <h3>v0.61.1 <span>December 2026</span></h3>
 <ul>
 <li><b>In the web version, Watch opens the services you already have.</b> Netflix, Prime Video, Disney+ and six more come ready, each with its own switch. A title known to be on one opens right there.</li>
@@ -821,7 +828,7 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
 <ul>
 <li><b>An account, if you want one.</b> Sign in with Google or a username and your settings, library, history and Continue watching follow you between your devices and the web version. The app works the same without one.</li>
 <li><b>Sign a TV in with your phone.</b> The TV shows a code, you sign in on the phone, and the TV follows.</li>
-<li><b>Add-ons and other sign-ins stay on the device.</b> An account never holds add-on links, Live TV logins or keys. Delete my account removes it for good.</li>
+<li><b>Add-ons and other sign-ins stay on the device.</b> In this version an account held no add-on links or Live TV logins; 0.62.0 changed that. Delete my account removes it for good.</li>
 </ul>
 <h3>v0.60.1 <span>December 2026</span></h3>
 <ul>

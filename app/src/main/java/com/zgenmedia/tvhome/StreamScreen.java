@@ -17,9 +17,10 @@ import java.util.Map;
 
 /**
  * The sources for one movie or episode, from the user's add-ons. The title's artwork
- * fills the page with its poster and logo beside the list. Each add-on that was asked
- * has a tile with its own picture that shows it thinking, then how many it found, and
- * narrows the list when pressed. Each source is a card.
+ * fills the page with its logo in the open, and the sources sit in one frosted panel:
+ * beside the logo on a wide screen, under it on a tall one. Along the top of the panel
+ * each add-on that was asked has a chip with its own picture that shows it thinking, then
+ * how many it found, and narrows the list when pressed. Each source is a card.
  *
  * A card answers "which one?" at a glance: a coloured tile for the picture quality,
  * badges for the extras (HDR, Atmos), then the file's name, where it comes from and how
@@ -216,57 +217,65 @@ final class StreamScreen implements Overlay {
         cards.clear();
         boolean land = a.land();
 
-        // Artwork behind, faded towards the list, as on the title page.
+        // Artwork over the whole page, darkened only as far as the words on it need.
         String art = item.backdrop(land ? 1280 : 780);
         if (art != null) {
             ImageView back = new Art(a);
             back.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            back.setAlpha(0.5f);
             root.addView(back, new FrameLayout.LayoutParams(-1, -1));
             a.images.load(back, art, land ? 1280 : 780, false, null);
             View shade = new View(a);
-            shade.setBackground(Ui.fade(land, Ui.BG, new float[]{0f, 0.42f, 1f}, land ? new float[]{0.55f, 0.86f, 0.96f} : new float[]{0.35f, 0.88f, 0.98f}));
+            shade.setBackground(Ui.fade(land, Ui.BG, land ? new float[]{0f, 0.42f, 1f} : new float[]{0f, 0.16f, 0.42f, 1f},
+                    land ? new float[]{0.74f, 0.48f, 0.5f} : new float[]{0.45f, 0.12f, 0.74f, 0.92f}));
             root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         }
 
         tiles = new LinearLayout(a);
+        HorizontalScrollView strip = new HorizontalScrollView(a);
+        strip.setHorizontalScrollBarEnabled(false);
+        strip.setFocusable(false);
+        strip.setClipToPadding(false);
+        strip.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(10));
+        strip.addView(tiles);
         LinearLayout list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
-        int top = a.insetTop + ui.dp(64), bottom = a.insetBottom + ui.dp(28);
+        list.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(16) + (land ? 0 : a.insetBottom));
+        LinearLayout inside = new LinearLayout(a);
+        inside.setOrientation(LinearLayout.VERTICAL);
+        inside.addView(strip, new LinearLayout.LayoutParams(-1, -2));
+        FrameLayout panel = new FrameLayout(a);
         if (land) {
-            // Sideways: the title and the add-ons on the left, there sources on the right.
+            // Sideways: the title on the left, the panel down the right with a scroll of its own.
             LinearLayout split = new LinearLayout(a);
             split.setBaselineAligned(false);
             LinearLayout side = new LinearLayout(a);
-            side.setOrientation(LinearLayout.VERTICAL);
-            side.setPadding(a.gutter(), top, ui.dp(22), bottom);
-            side.addView(about());
-            TextView yours = ui.label(a.getString(R.string.sources_addons_heading), 12, Ui.MUTED, Ui.BOLD);
-            yours.setLetterSpacing(0.04f);
-            yours.setPadding(ui.dp(2), ui.dp(20), 0, ui.dp(8));
-            side.addView(yours);
-            tiles.setOrientation(LinearLayout.VERTICAL);
-            side.addView(tiles, new LinearLayout.LayoutParams(-1, -2));
-            int width = Math.max(ui.dp(250), Math.min(ui.dp(380), (int) (a.getResources().getDisplayMetrics().widthPixels * 0.33f)));
-            split.addView(scroller(side), new LinearLayout.LayoutParams(width + a.gutter(), -1));
-            list.setPadding(0, top, a.insetRight + ui.dp(28), bottom);
-            split.addView(scroller(list), new LinearLayout.LayoutParams(0, -1, 1));
+            side.setGravity(Gravity.CENTER);
+            side.setPadding(a.gutter(), a.insetTop + ui.dp(20), ui.dp(26), a.insetBottom + ui.dp(20));
+            side.addView(about(), new LinearLayout.LayoutParams(-1, -2));
+            split.addView(side, new LinearLayout.LayoutParams(0, -1, 2));
+            frost(panel, art, 24, 24);
+            inside.addView(scroller(list), new LinearLayout.LayoutParams(-1, 0, 1));
+            panel.addView(inside, new FrameLayout.LayoutParams(-1, -1));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, -1, 3);
+            plp.setMargins(0, a.insetTop + ui.dp(16), a.insetRight + ui.dp(16), a.insetBottom + ui.dp(16));
+            split.addView(panel, plp);
             root.addView(split, new FrameLayout.LayoutParams(-1, -1));
         } else {
+            // Upright: the title over the art, the panel under it, and the page itself scrolls.
+            int tall = a.getResources().getDisplayMetrics().heightPixels;
             LinearLayout column = new LinearLayout(a);
             column.setOrientation(LinearLayout.VERTICAL);
-            column.setPadding(0, top, 0, bottom);
-            View about = about();
-            about.setPadding(a.gutter(), 0, a.insetRight + ui.dp(20), ui.dp(16));
-            column.addView(about);
-            HorizontalScrollView strip = new HorizontalScrollView(a);
-            strip.setHorizontalScrollBarEnabled(false);
-            strip.setClipToPadding(false);
-            strip.setPadding(a.gutter(), 0, a.insetRight + ui.dp(20), ui.dp(14));
-            strip.addView(tiles);
-            column.addView(strip);
-            list.setPadding(a.gutter(), 0, a.insetRight + ui.dp(20), 0);
-            column.addView(list);
+            LinearLayout top = new LinearLayout(a);
+            top.setGravity(Gravity.BOTTOM);
+            top.setMinimumHeight((int) (tall * 0.40f));
+            top.setPadding(a.gutter(), a.insetTop + ui.dp(64), a.insetRight + ui.dp(20), ui.dp(22));
+            top.addView(about(), new LinearLayout.LayoutParams(-1, -2));
+            column.addView(top, new LinearLayout.LayoutParams(-1, -2));
+            frost(panel, null, 24, 0);
+            panel.setMinimumHeight((int) (tall * 0.60f));
+            inside.addView(list, new LinearLayout.LayoutParams(-1, -2));
+            panel.addView(inside, new FrameLayout.LayoutParams(-1, -2));
+            column.addView(panel, new LinearLayout.LayoutParams(-1, -2));
             root.addView(scroller(column), new FrameLayout.LayoutParams(-1, -1));
         }
         fillTiles();
@@ -334,53 +343,87 @@ final class StreamScreen implements Overlay {
         return scroll;
     }
 
-    /** What is about to play: its poster, its logo (its name untill the logo is in), the year and rating, and the episode. */
-    private View about() {
-        LinearLayout row = new LinearLayout(a);
-        row.setGravity(Gravity.BOTTOM);
-        String poster = item.poster(342);
-        if (poster != null) {
-            ImageView cover = new Art(a);
-            cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            cover.setBackground(ui.round(0x22FFFFFF, 12));
-            cover.setClipToOutline(true);
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ui.dp(a.land() ? 92 : 78), ui.dp(a.land() ? 138 : 117));
-            clp.rightMargin = ui.dp(16);
-            row.addView(cover, clp);
-            a.images.load(cover, poster, ui.dp(120), false, null);
+    /**
+     * The panel's glass. Blurring what is behind a view needs a newer Android than many TVs
+     * have, so the art is drawn again inside it from a tiny copy that is blurred by hand.
+     * Stretched over the panel it is only soft colour, wich is the look, on any device.
+     */
+    private void frost(FrameLayout panel, String art, int topRound, int bottomRound) {
+        float t = ui.dp(topRound), b = ui.dp(bottomRound);
+        float[] corners = {t, t, t, t, b, b, b, b};
+        if (art != null) {
+            ImageView soft = new ImageView(a);
+            soft.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            panel.addView(soft, new FrameLayout.LayoutParams(-1, -1));
+            a.images.load(soft, art, 120, false, () -> {
+                if (soft.getDrawable() instanceof android.graphics.drawable.BitmapDrawable) soft.setImageBitmap(SourceArt.soften(((android.graphics.drawable.BitmapDrawable) soft.getDrawable()).getBitmap()));
+            });
         }
+        android.graphics.drawable.GradientDrawable tint = new android.graphics.drawable.GradientDrawable();
+        tint.setColor(art != null ? 0xB80D0F15 : 0xD9141720);
+        tint.setCornerRadii(corners);
+        tint.setStroke(Math.max(1, ui.dp(1)), 0x1FFFFFFF);
+        View glass = new View(a);
+        glass.setBackground(tint);
+        panel.addView(glass, new FrameLayout.LayoutParams(-1, -1));
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setColor(0x00000000);
+        shape.setCornerRadius(t); // an outline needs one radius; the square-bottomed one has nothing to clip
+        panel.setBackground(shape);
+        panel.setClipToOutline(bottomRound == topRound);
+    }
+
+    /** What is about to play, centered: its logo (its name untill the logo is in), the year and rating, and the episode. */
+    private View about() {
+        boolean land = a.land();
         LinearLayout words = new LinearLayout(a);
         words.setOrientation(LinearLayout.VERTICAL);
-        final TextView name = ui.label(item.title, a.land() ? 24 : 21, Ui.TEXT, Ui.BOLD);
+        words.setGravity(Gravity.CENTER_HORIZONTAL);
+        final TextView name = ui.label(item.title, land ? 30 : 28, Ui.TEXT, Ui.BOLD);
+        name.setGravity(Gravity.CENTER);
         name.setMaxLines(3);
         name.setEllipsize(TextUtils.TruncateAt.END);
+        name.setShadowLayer(ui.dp(4), 0, ui.dp(1), 0xCC000000);
         if (item.logo() != null) {
             final ImageView logo = new ImageView(a);
-            logo.setAdjustViewBounds(true);
-            logo.setScaleType(ImageView.ScaleType.FIT_START);
-            logo.setMaxHeight(ui.dp(a.land() ? 70 : 58));
+            logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
             logo.setVisibility(View.GONE);
             logo.setContentDescription(item.title);
-            words.addView(logo, new LinearLayout.LayoutParams(-1, -2));
-            a.images.load(logo, item.logo(), ui.dp(320), true, () -> { logo.setVisibility(View.VISIBLE); name.setVisibility(View.GONE); });
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, ui.dp(land ? 130 : 110));
+            int side = land ? 0 : ui.dp(28);
+            llp.setMargins(side, 0, side, 0);
+            words.addView(logo, llp);
+            a.images.load(logo, item.logo(), ui.dp(420), true, () -> { logo.setVisibility(View.VISIBLE); name.setVisibility(View.GONE); });
         }
         words.addView(name);
-        List<String> facts = nonEmpty(item.year, item.rating.isEmpty() ? "" : "★ " + item.rating);
+        List<String> facts = nonEmpty(item.year, item.genres, item.rating.isEmpty() ? "" : "★ " + item.rating);
         if (!facts.isEmpty()) {
-            TextView meta = ui.label(TextUtils.join("  ·  ", facts), 13, Ui.TEXT_DIM, Ui.MEDIUM);
-            meta.setPadding(0, ui.dp(6), 0, 0);
+            TextView meta = ui.label(TextUtils.join("  ·  ", facts), 13, Ui.TEXT, Ui.MEDIUM);
+            meta.setGravity(Gravity.CENTER);
+            meta.setShadowLayer(ui.dp(4), 0, ui.dp(1), 0xCC000000);
+            meta.setPadding(0, ui.dp(12), 0, 0);
             words.addView(meta);
         }
-        TextView what = ui.label(episodeLabel.isEmpty() ? a.getString(R.string.sources_heading) : episodeLabel, 12, Ui.TEXT, Ui.MEDIUM);
-        what.setMaxLines(2);
-        what.setEllipsize(TextUtils.TruncateAt.END);
-        what.setBackground(ui.round(0x33FFFFFF, 10));
-        what.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5));
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-2, -2);
-        wlp.topMargin = ui.dp(10);
-        words.addView(what, wlp);
-        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
-        return row;
+        if (!episodeLabel.isEmpty()) {
+            TextView what = ui.label(episodeLabel, 13, Ui.TEXT, Ui.BOLD);
+            what.setGravity(Gravity.CENTER);
+            what.setMaxLines(2);
+            what.setEllipsize(TextUtils.TruncateAt.END);
+            what.setBackground(ui.round(0x99101319, 12));
+            what.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-2, -2);
+            wlp.topMargin = ui.dp(12);
+            words.addView(what, wlp);
+        } else if (item.summary != null && !item.summary.isEmpty()) {
+            TextView plot = ui.label(item.summary, 13, Ui.TEXT_DIM, null);
+            plot.setGravity(Gravity.CENTER);
+            plot.setMaxLines(land ? 4 : 3);
+            plot.setEllipsize(TextUtils.TruncateAt.END);
+            plot.setShadowLayer(ui.dp(4), 0, ui.dp(1), 0xCC000000);
+            plot.setPadding(0, ui.dp(10), 0, 0);
+            words.addView(plot);
+        }
+        return words;
     }
 
     /**
@@ -408,24 +451,23 @@ final class StreamScreen implements Overlay {
     }
 
     private View tile(final String addon, String label, String logo, int count, boolean waiting, boolean chosen) {
-        boolean land = a.land();
         LinearLayout tile = new LinearLayout(a);
         tile.setGravity(Gravity.CENTER_VERTICAL);
-        tile.setPadding(ui.dp(8), ui.dp(land ? 7 : 6), ui.dp(12), ui.dp(land ? 7 : 6));
+        tile.setPadding(ui.dp(8), ui.dp(6), ui.dp(12), ui.dp(6));
         tile.setTag("addon:" + (addon == null ? "*" : addon));
         boolean empty = !waiting && count == 0 && streams != null;
         android.graphics.drawable.StateListDrawable fill = new android.graphics.drawable.StateListDrawable();
-        fill.addState(new int[]{android.R.attr.state_focused}, ui.round(0x4DFFFFFF, land ? 14 : 22));
-        fill.addState(new int[]{}, ui.round(chosen ? 0x38FFFFFF : 0x14FFFFFF, land ? 14 : 22));
+        fill.addState(new int[]{android.R.attr.state_focused}, ui.round(0x4DFFFFFF, 22));
+        fill.addState(new int[]{}, ui.round(chosen ? 0x40FFFFFF : 0x1AFFFFFF, 22));
         tile.setBackground(ui.ripple(fill));
-        ui.focusRing(tile, land ? 14 : 22);
-        tile.addView(SourceArt.avatar(a, addon == null ? null : label, logo, land ? 34 : 28));
+        ui.focusRing(tile, 22);
+        tile.addView(SourceArt.avatar(a, addon == null ? null : label, logo, 28));
         TextView name = ui.label(label, 13, chosen ? Ui.TEXT : Ui.TEXT_DIM, chosen ? Ui.BOLD : Ui.MEDIUM);
         name.setMaxLines(1);
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setPadding(ui.dp(10), 0, ui.dp(10), 0);
-        tile.addView(name, land ? new LinearLayout.LayoutParams(0, -2, 1) : new LinearLayout.LayoutParams(-2, -2));
-        if (!land) name.setMaxWidth(ui.dp(150));
+        tile.addView(name, new LinearLayout.LayoutParams(-2, -2));
+        name.setMaxWidth(ui.dp(170));
         if (waiting) {
             tile.addView(new Loading.Dots(a, ui.dp(5), Ui.ACCENT), new LinearLayout.LayoutParams(ui.dp(30), ui.dp(16)));
         } else {
@@ -450,8 +492,8 @@ final class StreamScreen implements Overlay {
             build();
             if (a.usingRemote()) { View same = tiles.findViewWithTag(tag); if (same != null) same.requestFocus(); }
         });
-        LinearLayout.LayoutParams lp = land ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(-2, -2);
-        if (land) lp.bottomMargin = ui.dp(6); else lp.rightMargin = ui.dp(8);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.rightMargin = ui.dp(8);
         tile.setLayoutParams(lp);
         return tile;
     }

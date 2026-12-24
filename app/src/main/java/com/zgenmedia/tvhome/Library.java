@@ -114,6 +114,20 @@ final class Library {
 
     boolean has(MediaItem m) { return titles.containsKey(key(m)); }
 
+    /**
+     * What was taken off the lists here, and when, so an account can take it off the person's
+     * other devices too. Without it the next device to sync would put everything straight back.
+     */
+    private final Map<String, Long> gone = new LinkedHashMap<>();
+    private static final int GONE_KEPT = 400;
+
+    private void note(String what) {
+        gone.remove(what);
+        gone.put(what, System.currentTimeMillis());
+        while (gone.size() > GONE_KEPT) gone.remove(gone.keySet().iterator().next());
+    }
+    private boolean wentAfter(String what, long at) { Long when = gone.get(what); return when != null && when >= at; }
+
     void add(MediaItem m) {
         if (has(m)) return;
         m.savedAt = System.currentTimeMillis();
@@ -121,7 +135,7 @@ final class Library {
         save();
     }
 
-    void remove(MediaItem m) { if (titles.remove(key(m)) != null) save(); }
+    void remove(MediaItem m) { if (titles.remove(key(m)) != null) { note("t:" + key(m)); save(); } }
 
     int titleCount() { return titles.size(); }
 
@@ -162,9 +176,9 @@ final class Library {
         save();
     }
 
-    void remove(Person p) { if (people.remove(p.id) != null) save(); }
+    void remove(Person p) { if (people.remove(p.id) != null) { note("p:" + p.id); save(); } }
 
-    void clearPeople() { if (!people.isEmpty()) { people.clear(); save(); } }
+    void clearPeople() { if (!people.isEmpty()) { for (String id : people.keySet()) note("p:" + id); people.clear(); save(); } }
 
     int peopleCount() { return people.size(); }
 
@@ -187,9 +201,9 @@ final class Library {
         save();
     }
 
-    void remove(Company c) { if (companies.remove(c.id) != null) save(); }
+    void remove(Company c) { if (companies.remove(c.id) != null) { note("c:" + c.id); save(); } }
 
-    void clearCompanies() { if (!companies.isEmpty()) { companies.clear(); save(); } }
+    void clearCompanies() { if (!companies.isEmpty()) { for (String id : companies.keySet()) note("c:" + id); companies.clear(); save(); } }
 
     int companyCount() { return companies.size(); }
 
@@ -239,10 +253,10 @@ final class Library {
         for (int i = watched.size() - 1; i >= 0; i--) {
             if (key(watched.get(i).item).equals(key(m))) { watched.remove(i); changed = true; }
         }
-        if (changed) save();
+        if (changed) { note("h:" + key(m)); save(); }
     }
 
-    void clearHistory() { watched.clear(); save(); }
+    void clearHistory() { watched.clear(); note("h:*"); save(); }
 
     int historyCount() { return watched.size(); }
 
@@ -382,6 +396,8 @@ final class Library {
                 entry.times = Math.max(1, j.optInt("times", 1));
                 watched.add(entry);
             }
+            JSONObject g = o.optJSONObject("gone");
+            if (g != null) for (java.util.Iterator<String> it = g.keys(); it.hasNext(); ) { String k = it.next(); gone.put(k, g.optLong(k)); }
         }
     }
 
@@ -446,6 +462,33 @@ final class Library {
         return added;
     }
 
+    /**
+     * Brings an account's copy in: everything {@link #merge} does, and what the person removed
+     * on either side since it was saved goes from both.
+     */
+    void mergeAccount(String json) throws JSONException {
+        Library theirs = new Library(file, prefs, new JSONObject(json));
+        for (Map.Entry<String, Long> e : theirs.gone.entrySet()) {
+            Long mine = gone.get(e.getKey());
+            if (mine == null || mine < e.getValue()) gone.put(e.getKey(), e.getValue());
+        }
+        while (gone.size() > GONE_KEPT) gone.remove(gone.keySet().iterator().next());
+        merge(json);
+        titles.entrySet().removeIf(e -> wentAfter("t:" + e.getKey(), e.getValue().savedAt));
+        people.values().removeIf(p -> wentAfter("p:" + p.id, p.savedAt));
+        companies.values().removeIf(c -> wentAfter("c:" + c.id, c.savedAt));
+        watched.removeIf(w -> wentAfter("h:*", w.at) || wentAfter("h:" + key(w.item), w.at));
+        save();
+    }
+
+    /** Someone else is signing in here: what was removed before then is not theirs to pass on. */
+    void forgetRemovals() { if (!gone.isEmpty()) { gone.clear(); save(); } }
+
+    /** Empties the history on this device only. Nothing is noted as removed, so no account loses it. */
+    void startHistoryOver() { watched.clear(); gone.clear(); save(); }
+
+    boolean noHistory() { return watched.isEmpty(); }
+
     private static MediaItem keepOlder(MediaItem mine, MediaItem theirs) { return mine != null ? mine : theirs; }
 
     private Library(File file, Prefs prefs, JSONObject from) throws JSONException {
@@ -468,7 +511,7 @@ final class Library {
             c.put(new JSONObject().put("id", company.id).put("name", company.name).put("kind", company.kind)
                     .put("logo", company.logo).put("savedAt", company.savedAt));
         }
-        return new JSONObject().put("titles", t).put("people", p).put("companies", c).put("watched", w).toString();
+        return new JSONObject().put("titles", t).put("people", p).put("companies", c).put("watched", w).put("gone", new JSONObject(gone)).toString();
     }
 
     /** Snapshots on the calling thread, writes on the disk thread; the temp file makes the swap all-or-nothing. */

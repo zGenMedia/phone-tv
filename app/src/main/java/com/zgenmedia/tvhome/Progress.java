@@ -103,7 +103,42 @@ final class Progress {
         save();
     }
 
-    synchronized void remove(String id) { if (entries.remove(id) != null) save(); }
+    synchronized void remove(String id) {
+        if (entries.remove(id) == null) return;
+        gone.remove(id);
+        gone.put(id, System.currentTimeMillis());
+        while (gone.size() > 200) gone.remove(gone.keySet().iterator().next());
+        save();
+    }
+
+    /** What was finished or taken off the row here, and when, so an account can take it off the other devices. */
+    private final Map<String, Long> gone = new LinkedHashMap<>();
+
+    /** Reads that list back. It travels in an entry with no id, wich older versions pass over. */
+    private static Map<String, Long> goneIn(String json) throws JSONException {
+        Map<String, Long> out = new LinkedHashMap<>();
+        JSONArray arr = new JSONArray(json);
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i), g = o == null ? null : o.optJSONObject("gone");
+            if (g != null) for (java.util.Iterator<String> it = g.keys(); it.hasNext(); ) { String k = it.next(); out.put(k, g.optLong(k)); }
+        }
+        return out;
+    }
+
+    /** As {@link #merge}, and what the person finished or removed on either side since goes from both. */
+    synchronized void mergeAccount(String json) throws JSONException {
+        for (Map.Entry<String, Long> e : goneIn(json).entrySet()) {
+            Long mine = gone.get(e.getKey());
+            if (mine == null || mine < e.getValue()) gone.put(e.getKey(), e.getValue());
+        }
+        merge(json);
+        entries.values().removeIf(e -> { Long at = gone.get(e.id); return at != null && at >= e.updatedAt; });
+        save();
+    }
+
+    synchronized void forgetRemovals() { if (!gone.isEmpty()) { gone.clear(); save(); } }
+    synchronized void startOver() { entries.clear(); gone.clear(); save(); }
+    synchronized boolean isEmpty() { return entries.isEmpty(); }
 
     /** Unfinished things, most recent first. Finished episodes are handled as "next up" by the caller. */
     synchronized List<Entry> recent() {
@@ -118,7 +153,9 @@ final class Progress {
     private void load() {
         if (!file.exists()) return;
         try (FileInputStream in = new FileInputStream(file)) {
-            for (Entry e : parse(new String(Http.readAll(in), StandardCharsets.UTF_8))) entries.put(e.id, e);
+            String text = new String(Http.readAll(in), StandardCharsets.UTF_8);
+            for (Entry e : parse(text)) entries.put(e.id, e);
+            gone.putAll(goneIn(text));
         } catch (IOException | JSONException e) {
             //noinspection ResultOfMethodCallIgnored
             file.renameTo(new File(file.getPath() + ".damaged"));
@@ -178,6 +215,7 @@ final class Progress {
                     .put("url", e.url).put("addon", e.addon).put("headers", new JSONObject(e.headers))
                     .put("position", e.positionMs).put("duration", e.durationMs).put("updated", e.updatedAt));
         }
+        if (!gone.isEmpty()) arr.put(new JSONObject().put("id", "").put("gone", new JSONObject(gone)));
         return arr.toString();
     }
 
