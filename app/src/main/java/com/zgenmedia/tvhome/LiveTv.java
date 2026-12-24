@@ -184,7 +184,7 @@ final class LiveTv {
     }
 
     /** A shelf of channels: favorites or recents. */
-    private void channelRow(LinearLayout column, String title, List<Iptv.Channel> channels, String group) {
+    void channelRow(LinearLayout column, String title, List<Iptv.Channel> channels, String group) {
         column.addView(a.rowTitle(title));
         LinearLayout row = a.rowContainer(column);
         int w = a.cardWidth(a.land() ? 150 : 128);

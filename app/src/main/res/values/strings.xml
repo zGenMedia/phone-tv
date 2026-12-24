@@ -11,6 +11,22 @@
 
     <!-- Rows -->
     <string name="row_your_apps">Your apps</string>
+    <string name="row_more">More</string>
+    <plurals name="row_more_open">
+        <item quantity="one">%1$d row. Press to fold it away</item>
+        <item quantity="other">%1$d rows. Press to fold them away</item>
+    </plurals>
+    <plurals name="row_more_folded">
+        <item quantity="one">%1$d row folded away. Press to show it</item>
+        <item quantity="other">%1$d rows folded away. Press to show them</item>
+    </plurals>
+    <string name="row_history">History</string>
+    <string name="row_live_recent">Live TV you watched lately</string>
+    <string name="row_scenes">Your scenes</string>
+    <string name="row_addon_rows">Rows from your add-ons</string>
+    <string name="row_pick">Pick for me</string>
+    <string name="row_pick_go">Suggest something to watch</string>
+    <string name="set_group_more_rows">More rows on For you (in the part that folds away)</string>
     <string name="row_top_picks">Top picks for you</string>
     <string name="row_popular_shows">Popular shows</string>
     <string name="row_popular_movies">Popular movies</string>
@@ -1026,6 +1042,10 @@
     <string name="sources_loading">Asking your %1$d add-ons…</string>
     <string name="sources_none">None of your add-ons have a source for this. Try again later, or add another add-on in Settings › Add-ons.</string>
     <string name="sources_all">All · %1$d</string>
+    <string name="sources_all_tile">All sources</string>
+    <string name="sources_addons_heading">YOUR ADD-ONS</string>
+    <string name="sources_addon_none">Nothing</string>
+    <string name="sources_addon_asking">still looking</string>
     <string name="details_next_airs">New episode: %1$s  ·  %2$s</string>
     <string name="details_airs">Airs %1$s</string>
     <string name="set_group_help">Help</string>

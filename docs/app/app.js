@@ -22,6 +22,8 @@
     if (!s.library || typeof s.library !== 'object') s.library = {};
     if (!Array.isArray(s.library.titles)) s.library.titles = [];
     if (!Array.isArray(s.library.watched)) s.library.watched = [];
+    if (!Array.isArray(s.library.people)) s.library.people = [];
+    if (!Array.isArray(s.library.companies)) s.library.companies = [];
     if (!Array.isArray(s.progress)) s.progress = []; // where things were stopped, in the TV app's own form
     return s;
   }
@@ -185,21 +187,50 @@
     box.appendChild(el('h2', 'rowtitle', 'Continue watching')); box.appendChild(line); into.appendChild(box);
   }
 
-  function home() {
-    var hero = el('div', 'hero'); page.appendChild(hero);
-    catalog(CINEMETA, 'movie', 'top').then(function (items) {
-      var m = items[Math.floor(Date.now() / 3600000) % Math.min(8, items.length)];
-      if (!m) return;
-      var img = el('img'); img.alt = ''; img.src = m.backdrop; hero.appendChild(img);
-      var w = el('div', 'words');
+  // The banner: a handful of titles that take turns, with dots to say which and arrows to step.
+  var heroTurn = 0;
+  function banner(into, items) {
+    var hero = el('div', 'hero'), back = el('img'), next = el('img', 'next'), w = el('div', 'words'), at = 0, here = location.hash;
+    back.alt = ''; next.alt = ''; hero.appendChild(back); hero.appendChild(next); hero.appendChild(w); into.appendChild(hero);
+    clearInterval(heroTurn);
+    function show(i, moved) {
+      at = (i + items.length) % items.length;
+      var m = items[at];
+      next.onload = function () { next.classList.add('in'); setTimeout(function () { back.src = next.src; next.classList.remove('in'); }, 520); };
+      if (back.getAttribute('src')) next.src = m.backdrop; else back.src = m.backdrop;
+      var held = moved && w.contains(document.activeElement) ? document.activeElement.dataset.k : '';
+      w.textContent = '';
       w.appendChild(el('h1', null, m.title));
-      w.appendChild(el('div', 'dim', dots(m.year, m.genres, m.rating && 'IMDb ' + m.rating)));
+      w.appendChild(el('div', 'dim', dots(m.type === 'series' ? 'Show' : 'Movie', m.year, m.genres, m.rating && '\u2605 ' + m.rating)));
       w.appendChild(el('div', 'dim clamp', m.summary));
       var acts = el('div', 'actions');
-      acts.appendChild(button('pill primary', 'Play', function () { go('#/watch/movie/' + m.id); }));
-      acts.appendChild(button('pill', 'Details', function () { go('#/title/movie/' + m.id); }));
-      w.appendChild(acts); hero.appendChild(w);
-    }).catch(function () { hero.remove(); });
+      if (m.type !== 'series') acts.appendChild(button('pill primary', '\u25B6  Watch', function () { go('#/watch/movie/' + m.id); }));
+      acts.appendChild(button('pill' + (m.type === 'series' ? ' primary' : ''), 'Details', function () { go('#/title/' + m.type + '/' + m.id); }));
+      w.appendChild(acts);
+      if (items.length > 1) {
+        var pager = el('div', 'pager'), prev = button('step', '\u2039', function () { show(at - 1, true); }), fwd = button('step', '\u203A', function () { show(at + 1, true); });
+        prev.dataset.k = 'prev'; fwd.dataset.k = 'next'; prev.setAttribute('aria-label', 'Previous'); fwd.setAttribute('aria-label', 'Next');
+        pager.appendChild(prev);
+        items.forEach(function (x, n) { pager.appendChild(el('i', n === at ? 'on' : '')); });
+        pager.appendChild(fwd); w.appendChild(pager);
+        if (held) { var again = w.querySelector('[data-k="' + held + '"]'); if (again) again.focus(); }
+      }
+    }
+    show(0);
+    if (items.length > 1) heroTurn = setInterval(function () {
+      if (location.hash !== here || !document.body.contains(hero)) { clearInterval(heroTurn); return; }
+      if (!hero.contains(document.activeElement) && !document.hidden) show(at + 1);
+    }, 9000);
+  }
+
+  function home() {
+    var top = el('div'); page.appendChild(top);
+    Promise.all([catalog(CINEMETA, 'movie', 'top'), catalog(CINEMETA, 'series', 'top').catch(function () { return []; })]).then(function (got) {
+      var mix = [], i;
+      for (i = 0; i < 4; i++) { if (got[0][i]) mix.push(got[0][i]); if (got[1][i]) mix.push(got[1][i]); }
+      if (mix.length) banner(top, mix.slice(0, 7)); else document.body.classList.remove('lean');
+    }).catch(function () { document.body.classList.remove('lean'); });
+    peopleRow(page);
     continueRow(page);
     row(page, 'Popular movies', function () { return catalog(CINEMETA, 'movie', 'top'); });
     row(page, 'Popular shows', function () { return catalog(CINEMETA, 'series', 'top'); });
@@ -219,6 +250,9 @@
   }
 
   function browse(type) {
+    var top = el('div'); page.appendChild(top);
+    catalog(CINEMETA, type, 'top').then(function (items) { if (items.length) banner(top, items.slice(0, 6)); else document.body.classList.remove('lean'); })
+      .catch(function () { document.body.classList.remove('lean'); });
     var chips = el('div', 'chips'), grid = el('div', 'grid'), genre = null, skip = 0;
     var more = button('pill', 'Show more', load), moreBox = el('div', 'pad'); moreBox.appendChild(more);
     function load() {
@@ -388,7 +422,7 @@
   }
 
   function myList(part) {
-    part = part === 'history' || part === 'continue' ? part : 'saved';
+    part = ['history', 'continue', 'people', 'studios'].indexOf(part) >= 0 ? part : 'saved';
     var head = el('div', 'pad'); head.appendChild(el('h2', null, 'Library')); page.appendChild(head);
     // Where the library is kept, said plainly, with the one button that changes it.
     var keptLine = el('div', 'split'), words = el('div', 'dim');
@@ -404,7 +438,7 @@
     }
     head.appendChild(keptLine);
     var chips = el('div', 'chips');
-    [['saved', 'Saved'], ['history', 'History'], ['continue', 'Continue watching']].forEach(function (c) {
+    [['saved', 'Saved'], ['people', 'People  \u00b7  ' + setup.library.people.length], ['studios', 'Studios and networks  \u00b7  ' + setup.library.companies.length], ['history', 'History'], ['continue', 'Continue watching']].forEach(function (c) {
       chips.appendChild(button('chip' + (c[0] === part ? ' on' : ''), c[1], function () { go('#/list/' + c[0]); }));
     });
     page.appendChild(chips);
@@ -413,6 +447,14 @@
       var grid = el('div', 'grid'), list = savedList(); page.appendChild(grid);
       list.forEach(function (t) { grid.appendChild(card(item(t, t.type))); });
       if (!list.length) page.insertBefore(el('div', 'pad dim', 'Nothing saved yet. Open a film or show and choose Add to my list.'), grid);
+    } else if (part === 'people') {
+      var faces = el('div', 'grid people'); page.appendChild(faces);
+      byNewest(setup.library.people).forEach(function (p) { faces.appendChild(personCard(p)); });
+      if (!setup.library.people.length) page.insertBefore(el('div', 'pad dim', 'No one saved yet. Open a film or show, pick a name from its cast, and choose Save.'), faces);
+    } else if (part === 'studios') {
+      var makers = el('div', 'grid makers'); page.appendChild(makers);
+      byNewest(setup.library.companies).forEach(function (c) { makers.appendChild(companyCard(c)); });
+      if (!setup.library.companies.length) page.insertBefore(el('div', 'pad dim', 'No studios or networks saved yet. They come over in a setup file from Phone TV on a TV or phone.'), makers);
     } else if (part === 'history') {
       var box = el('div', 'pad'), all = historyList(); page.appendChild(box);
       if (!all.length) box.appendChild(el('div', 'dim', 'Nothing watched yet. A film or episode goes here once it has played for two minutes, or when you choose Mark as watched on its page.'));
@@ -466,7 +508,10 @@
       name.textContent = m.title; if (m.backdrop) art.src = m.backdrop;
       summary.textContent = m.summary;
       meta.textContent = dots(m.year, d.runtime, m.genres, m.rating && 'IMDb ' + m.rating);
-      if (d.cast && d.cast.length) cast.textContent = 'With ' + d.cast.slice(0, 6).join(', ');
+      if (d.cast && d.cast.length) {
+        cast.textContent = ''; cast.className = 'cast';
+        d.cast.slice(0, 8).forEach(function (who) { cast.appendChild(button('chip', who, function () { findPerson(who); })); });
+      }
       if (m.poster && !cover.getAttribute('src')) cover.src = m.poster;
       if (type === 'series' && d.videos && d.videos.length) episodes(eps, id, d.videos);
       // More of the same kind underneath, so the page is not left empty below a film.
@@ -501,27 +546,196 @@
   }
 
   /** The ways to watch, asked of every add-on that offers streams, listed as each one answers. */
+  // ---- saved people and studios: who they are comes from Wikidata and Wikipedia, as in the TV app
+  function findPerson(name) { // a cast name from the catalog, matched to the person with the most film credits under that name
+    var safe = name.replace(/["\\]/g, '');
+    sparql('SELECT ?p (COUNT(?f) AS ?n) WHERE { VALUES ?name { "' + safe + '"@en "' + safe + '"@mul } ?p rdfs:label ?name; wdt:P31 wd:Q5. ?f wdt:P161 ?p. } GROUP BY ?p ORDER BY DESC(?n) LIMIT 1').then(function (rows) {
+      var q = rows.length ? val(rows[0], 'p').replace(/^.*\//, '') : '';
+      if (q) go('#/person/' + q + '/' + encodeURIComponent(name)); else notice(name, 'The catalog has no page for this name yet.');
+    }).catch(function () { notice(name, 'The catalog didn\u2019t answer. Try again in a moment.'); });
+  }
+  function byNewest(list) { return list.slice().sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); }); }
+  function sparql(q) {
+    return fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (o) { return o.results.bindings; });
+  }
+  function val(row, k) { return row[k] ? row[k].value : ''; }
+  function personCard(p) {
+    var b = button('who-card', null, function () { go('#/person/' + encodeURIComponent(p.id) + '/' + encodeURIComponent(p.name)); });
+    var ph = el('span', 'photo', p.name.trim().charAt(0));
+    if (p.photo) { var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.onload = function () { ph.textContent = ''; ph.appendChild(im); }; im.src = p.photo; }
+    b.appendChild(ph); b.appendChild(el('span', 'name', p.name));
+    return b;
+  }
+  function companyCard(c) {
+    var b = button('maker-card', null, function () { go('#/company/' + encodeURIComponent(c.id) + '/' + encodeURIComponent(c.name)); });
+    var box = el('span', 'logo', c.name);
+    if (c.logo) { var im = el('img'); im.alt = c.name; im.loading = 'lazy'; im.onload = function () { box.textContent = ''; box.appendChild(im); }; im.src = c.logo; }
+    b.appendChild(box); b.appendChild(el('span', 'name one', c.name)); b.appendChild(el('span', 'dim one', c.kind === 'network' ? 'Network' : 'Studio'));
+    return b;
+  }
+  function peopleRow(into) {
+    var people = byNewest(setup.library.people), makers = byNewest(setup.library.companies);
+    if (!people.length && !makers.length) return;
+    var box = el('section'), line = el('div', 'row faces');
+    box.appendChild(el('h2', 'rowtitle', 'Saved actors and studios')); box.appendChild(line); into.appendChild(box);
+    people.slice(0, 20).forEach(function (p) { line.appendChild(personCard(p)); });
+    makers.slice(0, 12).forEach(function (c) { line.appendChild(companyCard(c)); });
+  }
+  function works(rows) { // one card per catalog id, with the year when it is known
+    var out = [], have = {};
+    rows.forEach(function (r) {
+      var id = val(r, 'imdb'); if (!/^tt\d+$/.test(id) || have[id]) return; have[id] = 1;
+      out.push(item({ id: id, name: val(r, 'title') || id, releaseInfo: (val(r, 'date') || '').slice(0, 4) }, val(r, 'show') === 'true' ? 'series' : 'movie'));
+    });
+    return out;
+  }
+  function saveToggle(list, entry, into) {
+    function has() { return list.some(function (x) { return x.id === entry.id; }); }
+    var b = button('pill', '', function () {
+      if (has()) { var i; for (i = list.length - 1; i >= 0; i--) if (list[i].id === entry.id) list.splice(i, 1); } else { entry.savedAt = Date.now(); list.push(entry); }
+      keep(); label();
+    });
+    function label() { b.textContent = has() ? '\u2713  Saved' : 'Save'; b.classList.toggle('primary', has()); }
+    label(); into.appendChild(b);
+  }
+  function shareLink(kind, id, name, into) {
+    into.appendChild(button('pill', 'Share', function () {
+      var link = 'https://zgenmedia.com/tv/?t=' + kind + '&id=' + encodeURIComponent(id) + '&n=' + encodeURIComponent(name);
+      if (navigator.share) navigator.share({ title: name, url: link }).catch(function () { });
+      else if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { notice('Link copied', link); }, function () { notice('Share this link', link); });
+      else notice('Share this link', link);
+    }));
+  }
+  function person(id, name) {
+    if (!/^Q\d+$/.test(id)) { page.appendChild(el('div', 'pad dim', 'That person isn\u2019t known here.')); return; }
+    var kept = setup.library.people.filter(function (p) { return p.id === id; })[0] || { id: id, name: name || '', photo: '' };
+    var head = el('div', 'profile pad'), ph = el('span', 'photo big', (kept.name || '?').trim().charAt(0)), words = el('div', 'facts');
+    function picture(src) { var im = el('img'); im.alt = ''; im.onload = function () { ph.textContent = ''; ph.appendChild(im); }; im.src = src; }
+    if (kept.photo) picture(kept.photo);
+    var h = el('h1', null, kept.name), born = el('div', 'dim'), bio = el('div', 'bio'), acts = el('div', 'actions');
+    saveToggle(setup.library.people, kept, acts); shareLink('person', id, kept.name, acts);
+    [h, born, bio, acts].forEach(function (n) { words.appendChild(n); });
+    head.appendChild(ph); head.appendChild(words); page.appendChild(head);
+    var here = location.hash;
+    sparql('SELECT ?born ?died ?place ?country ?img ?name ?wiki WHERE { BIND(wd:' + id + ' AS ?p) OPTIONAL { ?p wdt:P569 ?born } OPTIONAL { ?p wdt:P570 ?died } '
+      + 'OPTIONAL { ?p wdt:P18 ?img } OPTIONAL { ?p rdfs:label ?name. FILTER(LANG(?name) = "en") } '
+      + 'OPTIONAL { ?p wdt:P19 ?pl. ?pl rdfs:label ?place. FILTER(LANG(?place) = "en") OPTIONAL { ?pl wdt:P17 ?c. ?c rdfs:label ?country. FILTER(LANG(?country) = "en") } } '
+      + 'OPTIONAL { ?article schema:about ?p; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?wiki } } LIMIT 1').then(function (rows) {
+      if (location.hash !== here || !rows.length) return;
+      var r = rows[0], b = val(r, 'born'), d = val(r, 'died');
+      if (!kept.name && val(r, 'name')) { kept.name = val(r, 'name'); h.textContent = kept.name; }
+      if (!kept.photo && val(r, 'img')) { kept.photo = val(r, 'img').replace(/^http:/, 'https:') + '?width=330'; picture(kept.photo); }
+      if (b) {
+        var bd = new Date(b), end = d ? new Date(d) : new Date(), age = end.getUTCFullYear() - bd.getUTCFullYear() - (end.getUTCMonth() < bd.getUTCMonth() || (end.getUTCMonth() === bd.getUTCMonth() && end.getUTCDate() < bd.getUTCDate()) ? 1 : 0);
+        var day = bd.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+        born.textContent = dots('Born ' + day + (d ? '' : ' (age ' + age + ')'), d ? 'Died ' + new Date(d).getUTCFullYear() + ', aged ' + age : '', [val(r, 'place'), val(r, 'country')].filter(Boolean).join(', '));
+      }
+      if (val(r, 'wiki')) fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(val(r, 'wiki').replace(/ /g, '_'))).then(function (x) { return x.ok ? x.json() : {}; })
+        .then(function (o) { if (location.hash === here && o.extract) bio.textContent = o.extract; }).catch(function () { });
+    }).catch(function () { });
+    var title = el('h2', 'rowtitle', 'Filmography'), grid = el('div', 'grid'), wait = el('div', 'pad dim', 'Looking up what they have been in\u2026');
+    page.appendChild(title); page.appendChild(wait); page.appendChild(grid);
+    sparql('SELECT ?imdb (SAMPLE(?en) AS ?title) (MIN(?d) AS ?date) (SAMPLE(?isShow) AS ?show) WHERE { '
+      + '{ ?f wdt:P161 wd:' + id + ' } UNION { wd:' + id + ' (p:P166|p:P1411) ?award. ?award pq:P1686 ?f } '
+      + '?f wdt:P345 ?imdb. OPTIONAL { ?f rdfs:label ?en. FILTER(LANG(?en) = "en") } FILTER NOT EXISTS { ?f wdt:P31 wd:Q21191270 } '
+      + 'OPTIONAL { ?f wdt:P577 ?d } OPTIONAL { ?f wdt:P580 ?d } BIND(EXISTS { ?f wdt:P31/wdt:P279* wd:Q5398426 } AS ?isShow) } GROUP BY ?imdb ORDER BY DESC(?date) LIMIT 300').then(function (rows) {
+      if (location.hash !== here) return;
+      var list = works(rows); wait.remove();
+      title.textContent = 'Filmography  \u00b7  ' + list.length;
+      list.forEach(function (m) { var c = card(m); if (m.year) c.appendChild(el('span', 'dim year', m.year)); grid.appendChild(c); });
+      if (!list.length) page.appendChild(el('div', 'pad dim', 'Nothing listed for them yet.'));
+    }).catch(function () { wait.textContent = 'The catalog didn\u2019t answer. Try again in a moment.'; });
+  }
+  function company(id, name) {
+    if (!/^Q\d+$/.test(id)) { page.appendChild(el('div', 'pad dim', 'That studio isn\u2019t known here.')); return; }
+    var kept = setup.library.companies.filter(function (c) { return c.id === id; })[0] || { id: id, name: name || '', kind: 'studio', logo: '' };
+    var head = el('div', 'profile pad'), box = el('span', 'logo big', kept.name), words = el('div', 'facts'), acts = el('div', 'actions');
+    if (kept.logo) { var im = el('img'); im.alt = kept.name; im.onload = function () { box.textContent = ''; box.appendChild(im); }; im.src = kept.logo; }
+    words.appendChild(el('h1', null, kept.name)); words.appendChild(el('div', 'dim', kept.kind === 'network' ? 'Network' : 'Studio'));
+    saveToggle(setup.library.companies, kept, acts); shareLink('company', id, kept.name, acts); words.appendChild(acts);
+    head.appendChild(box); head.appendChild(words); page.appendChild(head);
+    var title = el('h2', 'rowtitle', 'What they made'), grid = el('div', 'grid'), wait = el('div', 'pad dim', 'Looking up what they made\u2026'), here = location.hash;
+    page.appendChild(title); page.appendChild(wait); page.appendChild(grid);
+    sparql('SELECT ?imdb (SAMPLE(?t) AS ?title) (MIN(?d) AS ?date) (MAX(?links) AS ?fame) (SAMPLE(?aired) AS ?show) WHERE { '
+      + '?f wdt:P272|wdt:P449 wd:' + id + '; wdt:P345 ?imdb; wikibase:sitelinks ?links. FILTER(STRSTARTS(?imdb, "tt")) '
+      + 'OPTIONAL { ?f rdfs:label ?t. FILTER(LANG(?t) = "en") } OPTIONAL { ?f wdt:P577|wdt:P580 ?d } '
+      + 'BIND(EXISTS { ?f wdt:P449 [] } AS ?aired) } GROUP BY ?imdb ORDER BY DESC(?fame) LIMIT 200').then(function (rows) {
+      if (location.hash !== here) return;
+      var list = works(rows); wait.remove();
+      title.textContent = 'What they made  \u00b7  ' + list.length;
+      list.forEach(function (m) { grid.appendChild(card(m)); });
+      if (!list.length) page.appendChild(el('div', 'pad dim', 'Nothing listed for them yet.'));
+    }).catch(function () { wait.textContent = 'The catalog didn\u2019t answer. Try again in a moment.'; });
+  }
+
+  // What an add-on wrote about a source, read for the few things a viewer chooses by.
+  function facts(s) {
+    var all = (String(s.name || '') + ' ' + String(s.title || s.description || '') + ' ' + ((s.behaviorHints || {}).filename || '')).toLowerCase();
+    var q = /\b(2160p|4k|uhd)\b/.test(all) ? '4K' : /\b1080[pi]?\b/.test(all) ? '1080' : /\b720p?\b/.test(all) ? '720' : /\b(480p?|dvd|sd)\b/.test(all) ? 'SD' : '';
+    var tags = [];
+    if (/\b(dv|dovi)\b|dolby\s?vision/.test(all)) tags.push(['Dolby Vision', 'dv']);
+    if (/hdr/.test(all)) tags.push(['HDR', 'hdr']);
+    if (/atmos/.test(all)) tags.push(['Atmos', 'atmos']); else if (/\b[57][. ]1\b/.test(all)) tags.push([/\b7[. ]1\b/.test(all) ? '7.1 sound' : '5.1 sound', '']);
+    var size = /(\d+(?:[.,]\d+)?)\s*(gb|gib|mb|mib)\b/.exec(all);
+    if (size) tags.push([size[1].replace(',', '.') + ' ' + (size[2][0] === 'g' ? 'GB' : 'MB'), '']);
+    return { quality: q, tags: tags };
+  }
+  function face(name, logo) { // an add-on's picture in a circle; its first letter untill the picture is in
+    var f = el('span', 'face', name ? name.trim().charAt(0).toUpperCase() : '\u2261'), n = 0, i;
+    for (i = 0; i < (name || '').length; i++) n = (n * 31 + name.charCodeAt(i)) % 8;
+    f.className += ' hue' + n;
+    if (/^https?:\/\//.test(logo || '')) { var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.onload = function () { f.textContent = ''; f.appendChild(im); }; im.src = logo; }
+    return f;
+  }
+
   function watch(type, id) {
-    var box = el('div', 'pad'), parts = id.split(':'), m = seen[parts[0]];
-    box.appendChild(el('h2', null, (m ? m.title : 'Sources') + (parts.length === 3 ? '  \u00b7  S' + parts[1] + ' E' + parts[2] : '')));
-    var note = el('div', 'dim', 'Asking your add-ons\u2026'); note.style.margin = '6px 0 12px'; box.appendChild(note);
-    var list = el('div'); box.appendChild(list); page.appendChild(box);
-    var bases = addonsOn(), left = bases.length, found = 0, here = location.hash;
-    if (!left) { note.textContent = 'No add-ons yet. Phone TV has no sources of its own: add a Stremio add-on that offers streams.'; box.appendChild(button('pill primary', 'Open Add-ons', function () { go('#/addons'); })); return; }
-    function done() { if (!--left) note.textContent = found ? found + ' sources' : 'Your add-ons have nothing for this one.'; }
+    var parts = id.split(':'), m = seen[parts[0]] || {};
+    var wrap = el('div', 'backdrop sources'), art = el('img'), inner = el('div', 'inner'), about = el('div', 'facts');
+    art.alt = ''; if (m.backdrop) art.src = m.backdrop;
+    if (m.poster) { var cover = el('img', 'cover'); cover.alt = ''; cover.src = m.poster; cover.onerror = function () { cover.remove(); }; inner.appendChild(cover); }
+    about.appendChild(el('h1', null, m.title || 'Sources'));
+    about.appendChild(el('div', 'dim', dots(m.year, parts.length === 3 ? 'Season ' + parts[1] + ', episode ' + parts[2] : '', m.rating && 'IMDb ' + m.rating)));
+    var note = el('div', 'dim', 'Asking your add-ons\u2026'); about.appendChild(note);
+    inner.appendChild(about); wrap.appendChild(art); wrap.appendChild(inner); page.appendChild(wrap);
+    var box = el('div', 'pad under'), chips = el('div', 'chips who'), list = el('div', 'srcs'); chips.style.padding = '0 0 12px';
+    box.appendChild(chips); box.appendChild(list); page.appendChild(box);
+    var bases = addonsOn(), left = bases.length, found = 0, here = location.hash, only = null, counts = {};
+    if (!left) { note.textContent = 'No add-ons yet. Phone TV has no sources of its own: add a Stremio add-on that offers streams.'; about.appendChild(button('pill primary', 'Open Add-ons', function () { go('#/addons'); })); return; }
+    function narrow(name) {
+      only = name;
+      [].forEach.call(chips.children, function (c) { c.classList.toggle('on', (c.dataset.addon || null) === only); });
+      [].forEach.call(list.children, function (c) { c.hidden = !!only && c.dataset.addon !== only; });
+    }
+    var allChip = button('chip who on', null, function () { narrow(null); }), allCount = el('b', 'n', '0');
+    allChip.appendChild(face('', '')); allChip.appendChild(el('span', null, 'All sources')); allChip.appendChild(allCount); chips.appendChild(allChip);
+    function done() { if (!--left) note.textContent = found ? found + (found === 1 ? ' source' : ' sources') + '. Pick one to play.' : 'Your add-ons have nothing for this one.'; }
     bases.forEach(function (base) {
+      var chip = null, n = null;
       manifest(base).then(function (man) {
         if (!serves(man, 'stream', type, id)) return [];
-        return getJson(base + '/stream/' + type + '/' + encodeURIComponent(id) + '.json').then(function (o) { return (o.streams || []).map(function (s) { s.addon = man.name; return s; }); });
+        chip = button('chip who', null, function () { narrow(man.name); }); chip.dataset.addon = man.name; chip.disabled = true;
+        n = el('b', 'n wait', '\u2026'); chip.appendChild(face(man.name, man.logo)); chip.appendChild(el('span', 'one', man.name)); chip.appendChild(n); chips.appendChild(chip);
+        return getJson(base + '/stream/' + type + '/' + encodeURIComponent(id) + '.json').then(function (o) { return (o.streams || []).map(function (s) { s.addon = man.name; s.logo = man.logo; return s; }); });
       }).catch(function () { return []; }).then(function (streams) {
         if (location.hash !== here) return;
-        streams.forEach(function (s) {
-          var direct = /^https?:\/\//.test(s.url || ''), b = button('line' + (direct || s.externalUrl || s.ytId ? '' : ' off'), null, function () { play(s, m ? m.title : ''); });
-          b.appendChild(el('div', null, String(s.name || s.addon).replace(/\n/g, ' ')));
-          b.appendChild(el('div', 'dim one', dots(String(s.title || s.description || '').replace(/\n/g, ' '), s.addon, direct ? '' : s.infoHash ? 'torrent' : '')));
+        if (chip) { n.className = 'n' + (streams.length ? '' : ' none'); n.textContent = streams.length || 'Nothing'; chip.disabled = !streams.length; }
+        streams.forEach(function (s, i) {
+          var direct = /^https?:\/\//.test(s.url || ''), out = !direct && (s.externalUrl || s.ytId), f = facts(s);
+          var b = button('src' + (direct || out ? '' : ' off'), null, function () { play(s, m.title || ''); });
+          b.dataset.addon = s.addon; b.hidden = !!only && only !== s.addon; b.style.animationDelay = Math.min(i, 10) * 35 + 'ms';
+          b.appendChild(el('span', 'q q' + (f.quality || 'x'), f.quality || '\u25B6'));
+          var words = el('span', 'w'), rows = String(s.title || s.description || '').split('\n').filter(function (r) { return r.trim(); });
+          words.appendChild(el('span', 'name', rows[0] || String(s.name || s.addon).replace(/\n/g, ' ')));
+          if (f.tags.length) { var tags = el('span', 'tags'); f.tags.forEach(function (t) { tags.appendChild(el('i', t[1], t[0])); }); words.appendChild(tags); }
+          var from = el('span', 'from dim'); from.appendChild(face(s.addon, s.logo));
+          from.appendChild(el('span', 'one', dots(String(s.name || s.addon).replace(/\n/g, ' '), direct ? '' : s.infoHash ? 'Torrent, can\u2019t play in a browser' : s.ytId ? 'Opens in YouTube' : s.externalUrl ? 'Opens a web page' : '')));
+          words.appendChild(from); b.appendChild(words);
+          b.appendChild(el('span', 'go', direct ? '\u25B6' : out ? '\u2197' : ''));
           list.appendChild(b); found++;
         });
-        note.textContent = 'Asking your add-ons\u2026 ' + found + ' so far';
+        allCount.textContent = found;
+        if (left > 1) note.textContent = 'Asking your add-ons\u2026 ' + found + ' so far';
         done();
       });
     });
@@ -647,7 +861,9 @@
     document.getElementById('bar').hidden = !setup;
     if (!setup) { start(); return; }
     tabs.textContent = '';
-    TABS.forEach(function (t) { var a = el('a', 'tab' + (t[0] === at ? ' on' : ''), t[1]); a.href = '#/' + t[0]; tabs.appendChild(a); });
+    var under = at === 'person' || at === 'company' ? 'list' : at;
+    TABS.forEach(function (t) { var a = el('a', 'tab' + (t[0] === under ? ' on' : ''), t[1]); a.href = '#/' + t[0]; tabs.appendChild(a); });
+    document.body.classList.toggle('lean', at === '' || at === 'movies' || at === 'shows' || at === 'title');
     if (at === 'movies') browse('movie');
     else if (at === 'shows') browse('series');
     else if (at === 'list') myList(parts[1]);
@@ -655,10 +871,39 @@
     else if (at === 'setup') setupPage();
     else if (at === 'search') results(decodeURIComponent(parts.slice(1).join('/')));
     else if (at === 'title') title(parts[1], decodeURIComponent(parts[2] || ''));
+    else if (at === 'person') person(decodeURIComponent(parts[1] || ''), decodeURIComponent(parts[2] || ''));
+    else if (at === 'company') company(decodeURIComponent(parts[1] || ''), decodeURIComponent(parts[2] || ''));
     else if (at === 'watch') watch(parts[1], decodeURIComponent(parts[2] || ''));
     else home();
   }
   window.addEventListener('hashchange', render);
+  // Lean back: the arrow keys walk the page the way a TV remote does, to whatever is nearest in that direction.
+  function canTake(n) { return !n.disabled && !n.hidden && n.offsetParent !== null && n.getClientRects().length; }
+  document.addEventListener('keydown', function (e) {
+    var k = e.key, dir = k === 'ArrowLeft' ? [-1, 0] : k === 'ArrowRight' ? [1, 0] : k === 'ArrowUp' ? [0, -1] : k === 'ArrowDown' ? [0, 1] : null;
+    if (!dir || e.altKey || e.ctrlKey || e.metaKey || document.getElementById('player')) return;
+    var from = document.activeElement, typing = from && (from.tagName === 'INPUT' || from.tagName === 'TEXTAREA' || from.tagName === 'SELECT');
+    if (typing && (dir[0] || from.tagName !== 'INPUT')) return;
+    var scope = layer.firstChild ? layer : document;
+    var all = [].filter.call(scope.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea'), canTake);
+    if (!all.length) return;
+    if (!from || from === document.body || !scope.contains(from)) { e.preventDefault(); (page.querySelector('.hero button, .card, button') || all[0]).focus(); return; }
+    var a = from.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2, best = null, score = Infinity;
+    all.forEach(function (n) {
+      if (n === from) return;
+      var b = n.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2, dx = bx - ax, dy = by - ay;
+      var along = dx * dir[0] + dy * dir[1], across = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
+      if (along < 4) return;
+      // Sideways stays in its own row; up and down take the row above or below, nearest across.
+      if (dir[0] && (b.bottom < a.top + 4 || b.top > a.bottom - 4)) return;
+      var s = along + across * (dir[0] ? 4 : 0.6);
+      if (s < score) { score = s; best = n; }
+    });
+    if (!best) return;
+    e.preventDefault();
+    best.focus({ preventScroll: true });
+    best.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+  });
   document.getElementById('searchForm').addEventListener('submit', function (e) {
     e.preventDefault(); var q = document.getElementById('search').value.trim(); if (q) go('#/search/' + encodeURIComponent(q));
   });

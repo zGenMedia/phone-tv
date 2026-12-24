@@ -3,6 +3,39 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.60.0 (2026-12-24)
+
+### Changed
+- **The sources page has pictures now.** The title's poster and logo sit beside
+  the list over its artwork. Every add-on that was asked has a tile with its own
+  picture: it shows dots while it is still looking, then how many it found, and
+  pressing it narrows the list to that add-on. Each source is a card with a
+  coloured tile for its quality (gold for 4K, blue for 1080p, green for 720p),
+  badges for Dolby Vision, HDR, Atmos and size, the add-on's picture, and a play
+  button. New sources slide in as they arrive, and the remote starts on the best
+  match so one press plays it. Sideways the title and add-ons are on the left and
+  the sources on the right; upright they stack.
+- **The same in the web version**: artwork, add-on chips that count up, quality
+  tiles and badges.
+
+### Web version
+- **Saved actors, studios and networks.** The Library has People and Studios
+  and networks, with their pictures, and For you has a row of them. Each opens
+  a page: an actor's photo, birth details, biography and filmography, or
+  everything a studio made. Save and Share work there too, and a title's cast
+  names are now buttons that open the actor.
+- **A lean-back look.** The banner takes turns through several titles with dots
+  and arrows, the top bar floats over the artwork, and the arrow keys move
+  around the page the way a TV remote does.
+
+### Added
+- **More rows for For you, in a part that folds away.** History, Live TV you
+  watched lately, Your scenes, Trending movies, Trending shows, Rows from your
+  add-ons and Pick for me can each be put on the home screen from Settings, Home
+  screen. They sit together under a More heading; press it and they fold away,
+  press again and they come back, and it remembers. Only History starts switched
+  on. The rows you already had are untouched.
+
 ## 0.59.1 (2026-12-23)
 
 ### Fixed

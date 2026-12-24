@@ -16,12 +16,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The sources for one movie or episode, from the user's add-ons, listed
- * like this: the title's artwork behind, a chip per add-on to narrow the list,
- * and each source as a card.
+ * The sources for one movie or episode, from the user's add-ons. The title's artwork
+ * fills the page with its poster and logo beside the list. Each add-on that was asked
+ * has a tile with its own picture that shows it thinking, then how many it found, and
+ * narrows the list when pressed. Each source is a card.
  *
- * A card answers "which one?" at a glance: the picture quality large on the left with
- * any extras under it (HDR, Atmos), then the file's name, where it comes from and how
+ * A card answers "which one?" at a glance: a coloured tile for the picture quality,
+ * badges for the extras (HDR, Atmos), then the file's name, where it comes from and how
  * big it is. Anything unusual is said in words: a source that opens in another app, or
  * one this device probably can't show. The one most likely to play well here is marked.
  *
@@ -44,6 +45,12 @@ final class StreamScreen implements Overlay {
     private List<Addons.Stream> streams;  // null while loading
     private String onlyAddon;             // null: all add-ons
     private View firstFocus;
+    /** The add-ons that were asked, in there installed order, and the ones yet to answer (null untill the first answer). */
+    private final List<Addons.Addon> asked = new ArrayList<>();
+    private java.util.Set<String> pending;
+    /** Sources that have been on screen already: only new ones slide in. */
+    private final java.util.Set<String> shownOnce = new java.util.HashSet<>();
+    private LinearLayout tiles;
 
     StreamScreen(HomeActivity activity, MediaItem item, String episodeId, String episodeLabel, String nextEpisodeId, String nextLabel, boolean mayAutoPlay) {
         this.mayAutoPlay = mayAutoPlay;
@@ -56,6 +63,8 @@ final class StreamScreen implements Overlay {
         this.nextLabel = nextLabel;
         root = new FrameLayout(activity);
         root.setClickable(true);
+        for (Addons.Addon one : Addons.of(activity).all())
+            if (one.serves("stream", item.isShow() ? "series" : "movie", episodeId != null ? episodeId : item.id)) asked.add(one);
         build();
         fetch();
     }
@@ -121,7 +130,8 @@ final class StreamScreen implements Overlay {
                 found.addAll(others);
             }
             final boolean firstPending = !first.isEmpty() && waiting.contains(first);
-            a.main.post(() -> arrived(found, done, firstPending, System.currentTimeMillis() - asked));
+            final java.util.Set<String> still = new java.util.HashSet<>(waiting);
+            a.main.post(() -> { pending = still; arrived(found, done, firstPending, System.currentTimeMillis() - asked); });
         });
     }
 
@@ -141,7 +151,7 @@ final class StreamScreen implements Overlay {
         stillAsking = !done;
         if (!settled && mayAutoPlay && a.prefs.autoPlayFirst()) {
             // The viewer's chosen add-on hasn't answered yet. It goes first however slow it is; only its failing lets the others in.
-            if (firstPending) return;
+            if (firstPending) { fillTiles(); return; }
             List<Addons.Stream> line = inOrder(found);
             boolean direct = !line.isEmpty() && line.get(0).infoHash == null && VideoSupport.likelyToShow(describe(line.get(0)));
             int again = sameAsLastTime(line);
@@ -154,7 +164,7 @@ final class StreamScreen implements Overlay {
                 play(line.get(0), line.subList(1, Math.min(line.size(), 1 + SPARES)));
                 return;
             }
-            if (!done) return; // keep the "asking" page up; nothing to choose from yet
+            if (!done) { fillTiles(); return; } // keep the "asking" page up; nothing to choose from yet
         }
         if (done) settled = true;
         // Redraw with what's here, leaving the remote on the source it was on.
@@ -211,65 +221,93 @@ final class StreamScreen implements Overlay {
         if (art != null) {
             ImageView back = new Art(a);
             back.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            back.setAlpha(0.35f);
+            back.setAlpha(0.5f);
             root.addView(back, new FrameLayout.LayoutParams(-1, -1));
             a.images.load(back, art, land ? 1280 : 780, false, null);
             View shade = new View(a);
-            shade.setBackground(Ui.fade(land, Ui.BG, new float[]{0f, 0.5f, 1f}, new float[]{0.45f, 0.80f, 0.97f}));
+            shade.setBackground(Ui.fade(land, Ui.BG, new float[]{0f, 0.42f, 1f}, land ? new float[]{0.55f, 0.86f, 0.96f} : new float[]{0.35f, 0.88f, 0.98f}));
             root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         }
 
-        ScrollView scroll = new ScrollView(a);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setFocusable(false);
-        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> a.images.flush());
-        LinearLayout column = new LinearLayout(a);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(a.gutter(), a.insetTop + ui.dp(64), a.insetRight + ui.dp(24), a.insetBottom + ui.dp(28));
-        scroll.addView(column, new FrameLayout.LayoutParams(-1, -2));
-        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-
-        TextView name = ui.label(item.title, land ? 28 : 22, Ui.TEXT, Ui.BOLD);
-        name.setMaxLines(2);
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        column.addView(name);
-        TextView sub = ui.label(episodeLabel.isEmpty() ? a.getString(R.string.sources_heading) : episodeLabel + "  ·  " + a.getString(R.string.sources_heading), 14, Ui.TEXT_DIM, null);
-        sub.setPadding(0, ui.dp(4), 0, ui.dp(12));
-        column.addView(sub);
-
-        if (streams == null) {
-            View asking = Loading.line(a, a.getString(R.string.sources_loading, Addons.of(a).all().size()));
-            asking.setPadding(0, ui.dp(10), 0, ui.dp(12)); // this page has its own side margins
-            column.addView(asking);
-            column.addView(Loading.rows(a, 4, 72));
-        } else if (streams.isEmpty() && stillAsking) {
-            View asking = Loading.line(a, a.getString(R.string.sources_loading, Addons.of(a).all().size()));
-            asking.setPadding(0, ui.dp(10), 0, ui.dp(12));
-            column.addView(asking);
-            column.addView(Loading.rows(a, 4, 72));
-        } else if (streams.isEmpty()) {
-            column.addView(note(a.getString(R.string.sources_none)));
+        tiles = new LinearLayout(a);
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        int top = a.insetTop + ui.dp(64), bottom = a.insetBottom + ui.dp(28);
+        if (land) {
+            // Sideways: the title and the add-ons on the left, there sources on the right.
+            LinearLayout split = new LinearLayout(a);
+            split.setBaselineAligned(false);
+            LinearLayout side = new LinearLayout(a);
+            side.setOrientation(LinearLayout.VERTICAL);
+            side.setPadding(a.gutter(), top, ui.dp(22), bottom);
+            side.addView(about());
+            TextView yours = ui.label(a.getString(R.string.sources_addons_heading), 12, Ui.MUTED, Ui.BOLD);
+            yours.setLetterSpacing(0.04f);
+            yours.setPadding(ui.dp(2), ui.dp(20), 0, ui.dp(8));
+            side.addView(yours);
+            tiles.setOrientation(LinearLayout.VERTICAL);
+            side.addView(tiles, new LinearLayout.LayoutParams(-1, -2));
+            int width = Math.max(ui.dp(250), Math.min(ui.dp(380), (int) (a.getResources().getDisplayMetrics().widthPixels * 0.33f)));
+            split.addView(scroller(side), new LinearLayout.LayoutParams(width + a.gutter(), -1));
+            list.setPadding(0, top, a.insetRight + ui.dp(28), bottom);
+            split.addView(scroller(list), new LinearLayout.LayoutParams(0, -1, 1));
+            root.addView(split, new FrameLayout.LayoutParams(-1, -1));
         } else {
-            column.addView(filterChips());
+            LinearLayout column = new LinearLayout(a);
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setPadding(0, top, 0, bottom);
+            View about = about();
+            about.setPadding(a.gutter(), 0, a.insetRight + ui.dp(20), ui.dp(16));
+            column.addView(about);
+            HorizontalScrollView strip = new HorizontalScrollView(a);
+            strip.setHorizontalScrollBarEnabled(false);
+            strip.setClipToPadding(false);
+            strip.setPadding(a.gutter(), 0, a.insetRight + ui.dp(20), ui.dp(14));
+            strip.addView(tiles);
+            column.addView(strip);
+            list.setPadding(a.gutter(), 0, a.insetRight + ui.dp(20), 0);
+            column.addView(list);
+            root.addView(scroller(column), new FrameLayout.LayoutParams(-1, -1));
+        }
+        fillTiles();
+
+        boolean asking = streams == null || (streams.isEmpty() && stillAsking);
+        if (asking) {
+            View line = Loading.line(a, a.getString(R.string.sources_loading, Math.max(1, asked.size())));
+            line.setPadding(0, ui.dp(4), 0, ui.dp(12)); // this page has its own side margins
+            list.addView(line);
+            list.addView(Loading.rows(a, 4, 84));
+        } else if (streams.isEmpty()) {
+            list.addView(note(a.getString(R.string.sources_none)));
+        } else {
             List<Addons.Stream> showing = new ArrayList<>();
             for (Addons.Stream s : streams) if (onlyAddon == null || onlyAddon.equals(s.addon)) showing.add(s);
             TextView how = ui.label(a.getResources().getQuantityString(a.usingRemote() ? R.plurals.sources_how_remote : R.plurals.sources_how_touch,
                     showing.size(), showing.size()), 12, Ui.MUTED, null);
-            how.setPadding(0, 0, 0, ui.dp(10));
-            column.addView(how);
+            how.setPadding(ui.dp(2), 0, 0, ui.dp(10));
+            list.addView(how);
             // The same pick auto-play would make: the first one that plays here and should show a picture.
             Addons.Stream best = null;
             for (Addons.Stream s : showing) if (s.playable() && VideoSupport.likelyToShow(describe(s))) { best = s; break; }
+            int fresh = 0;
             for (Addons.Stream s : showing) {
                 View card = card(s, s == best && showing.size() > 1);
                 cards.put(s, card);
-                column.addView(card);
+                list.addView(card);
+                // One that wasn't here a moment ago slides up into place, each a beat after the last.
+                if (shownOnce.add(sourceKey(s) + "\n" + s.url + "\n" + s.infoHash) && fresh < 12) {
+                    card.setAlpha(0f);
+                    card.setTranslationY(ui.dp(14));
+                    card.animate().alpha(1f).translationY(0).setStartDelay(fresh++ * 35L).setDuration(220).start();
+                }
             }
+            // The remote starts on the one most likely to play well, so one press plays it.
+            if (best != null) firstFocus = cards.get(best);
             // Some add-ons are still thinking: say so under what has arrived, quietly.
             if (stillAsking) {
-                View asking = Loading.line(a, a.getString(R.string.sources_more_coming));
-                asking.setPadding(0, ui.dp(10), 0, ui.dp(12));
-                column.addView(asking);
+                View line = Loading.line(a, a.getString(R.string.sources_more_coming));
+                line.setPadding(0, ui.dp(10), 0, ui.dp(12));
+                list.addView(line);
             }
         }
 
@@ -283,50 +321,139 @@ final class StreamScreen implements Overlay {
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(ui.dp(38), ui.dp(38), Gravity.TOP | Gravity.START);
         blp.setMargins(a.gutter() - ui.dp(4), a.insetTop + ui.dp(12), 0, 0);
         root.addView(back, blp);
-        if (firstFocus == null) firstFocus = back;
+        if (firstFocus == null) firstFocus = tiles.getChildCount() > 0 && tiles.getChildAt(0).isFocusable() ? tiles.getChildAt(0) : back;
     }
 
-    /** "All · 42", then one chip per add-on with its count. */
-    private View filterChips() {
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        for (Addons.Stream s : streams) counts.put(s.addon, counts.getOrDefault(s.addon, 0) + 1);
+    private ScrollView scroller(View inside) {
+        ScrollView scroll = new ScrollView(a);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFocusable(false);
+        scroll.setClipToPadding(false);
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> a.images.flush());
+        scroll.addView(inside, new FrameLayout.LayoutParams(-1, -2));
+        return scroll;
+    }
+
+    /** What is about to play: its poster, its logo (its name untill the logo is in), the year and rating, and the episode. */
+    private View about() {
         LinearLayout row = new LinearLayout(a);
-        TextView all = a.chip(a.getString(R.string.sources_all, streams.size()), onlyAddon == null);
-        all.setOnClickListener(v -> { onlyAddon = null; rebuildKeepingChip(0); });
-        row.addView(all, a.chipSpacing(6));
-        int i = 1;
+        row.setGravity(Gravity.BOTTOM);
+        String poster = item.poster(342);
+        if (poster != null) {
+            ImageView cover = new Art(a);
+            cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            cover.setBackground(ui.round(0x22FFFFFF, 12));
+            cover.setClipToOutline(true);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ui.dp(a.land() ? 92 : 78), ui.dp(a.land() ? 138 : 117));
+            clp.rightMargin = ui.dp(16);
+            row.addView(cover, clp);
+            a.images.load(cover, poster, ui.dp(120), false, null);
+        }
+        LinearLayout words = new LinearLayout(a);
+        words.setOrientation(LinearLayout.VERTICAL);
+        final TextView name = ui.label(item.title, a.land() ? 24 : 21, Ui.TEXT, Ui.BOLD);
+        name.setMaxLines(3);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        if (item.logo() != null) {
+            final ImageView logo = new ImageView(a);
+            logo.setAdjustViewBounds(true);
+            logo.setScaleType(ImageView.ScaleType.FIT_START);
+            logo.setMaxHeight(ui.dp(a.land() ? 70 : 58));
+            logo.setVisibility(View.GONE);
+            logo.setContentDescription(item.title);
+            words.addView(logo, new LinearLayout.LayoutParams(-1, -2));
+            a.images.load(logo, item.logo(), ui.dp(320), true, () -> { logo.setVisibility(View.VISIBLE); name.setVisibility(View.GONE); });
+        }
+        words.addView(name);
+        List<String> facts = nonEmpty(item.year, item.rating.isEmpty() ? "" : "★ " + item.rating);
+        if (!facts.isEmpty()) {
+            TextView meta = ui.label(TextUtils.join("  ·  ", facts), 13, Ui.TEXT_DIM, Ui.MEDIUM);
+            meta.setPadding(0, ui.dp(6), 0, 0);
+            words.addView(meta);
+        }
+        TextView what = ui.label(episodeLabel.isEmpty() ? a.getString(R.string.sources_heading) : episodeLabel, 12, Ui.TEXT, Ui.MEDIUM);
+        what.setMaxLines(2);
+        what.setEllipsize(TextUtils.TruncateAt.END);
+        what.setBackground(ui.round(0x33FFFFFF, 10));
+        what.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5));
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-2, -2);
+        wlp.topMargin = ui.dp(10);
+        words.addView(what, wlp);
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        return row;
+    }
+
+    /**
+     * A tile for every add-on that was asked, and one for all of them together. Each
+     * shows the add-on's own picture, dots while it is thinking, then how many it found.
+     * Pressing one narrows the list to it.
+     */
+    private void fillTiles() {
+        if (tiles == null) return;
+        View f = a.focused();
+        Object held = f != null && f.getParent() == tiles ? f.getTag() : null;
+        tiles.removeAllViews();
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        Map<String, String> logos = new java.util.HashMap<>();
+        for (Addons.Addon one : asked) { counts.put(one.name, 0); logos.put(one.name, one.logo); }
+        int total = 0;
+        if (streams != null) for (Addons.Stream s : streams) { counts.put(s.addon, counts.getOrDefault(s.addon, 0) + 1); total++; }
+        boolean thinking = streams == null || stillAsking;
+        tiles.addView(tile(null, a.getString(R.string.sources_all_tile), null, total, thinking && total == 0, onlyAddon == null));
         for (Map.Entry<String, Integer> e : counts.entrySet()) {
-            final String addon = e.getKey();
-            final int index = i++;
-            TextView chip = a.chip(addon + " · " + e.getValue(), addon.equals(onlyAddon));
-            chip.setOnClickListener(v -> { onlyAddon = addon; rebuildKeepingChip(index); });
-            row.addView(chip, a.chipSpacing(6));
+            boolean waiting = pending == null ? streams == null : pending.contains(e.getKey());
+            tiles.addView(tile(e.getKey(), e.getKey(), logos.get(e.getKey()), e.getValue(), waiting && e.getValue() == 0, e.getKey().equals(onlyAddon)));
         }
-        if (counts.size() < 2) row.setVisibility(View.GONE); // one add-on: nothing to narrow
-        HorizontalScrollView strip = new HorizontalScrollView(a);
-        strip.setHorizontalScrollBarEnabled(false);
-        strip.setClipToPadding(false);
-        strip.setPadding(0, 0, 0, ui.dp(10));
-        strip.addView(row);
-        if (row.getVisibility() == View.VISIBLE) firstFocus = all;
-        return strip;
+        if (held != null && a.usingRemote()) { View same = tiles.findViewWithTag(held); if (same != null) same.requestFocus(); }
     }
 
-    private void rebuildKeepingChip(int index) {
-        build();
-        if (!a.usingRemote()) return;
-        // The chip row is the first thing in the list; put the remote back on the same chip.
-        View chips = findChips(root);
-        if (chips instanceof LinearLayout && ((LinearLayout) chips).getChildCount() > index) ((LinearLayout) chips).getChildAt(index).requestFocus();
-    }
-
-    private static View findChips(View v) {
-        if (v instanceof HorizontalScrollView) return ((HorizontalScrollView) v).getChildAt(0);
-        if (v instanceof android.view.ViewGroup) {
-            android.view.ViewGroup g = (android.view.ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) { View hit = findChips(g.getChildAt(i)); if (hit != null) return hit; }
+    private View tile(final String addon, String label, String logo, int count, boolean waiting, boolean chosen) {
+        boolean land = a.land();
+        LinearLayout tile = new LinearLayout(a);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(ui.dp(8), ui.dp(land ? 7 : 6), ui.dp(12), ui.dp(land ? 7 : 6));
+        tile.setTag("addon:" + (addon == null ? "*" : addon));
+        boolean empty = !waiting && count == 0 && streams != null;
+        android.graphics.drawable.StateListDrawable fill = new android.graphics.drawable.StateListDrawable();
+        fill.addState(new int[]{android.R.attr.state_focused}, ui.round(0x4DFFFFFF, land ? 14 : 22));
+        fill.addState(new int[]{}, ui.round(chosen ? 0x38FFFFFF : 0x14FFFFFF, land ? 14 : 22));
+        tile.setBackground(ui.ripple(fill));
+        ui.focusRing(tile, land ? 14 : 22);
+        tile.addView(SourceArt.avatar(a, addon == null ? null : label, logo, land ? 34 : 28));
+        TextView name = ui.label(label, 13, chosen ? Ui.TEXT : Ui.TEXT_DIM, chosen ? Ui.BOLD : Ui.MEDIUM);
+        name.setMaxLines(1);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        name.setPadding(ui.dp(10), 0, ui.dp(10), 0);
+        tile.addView(name, land ? new LinearLayout.LayoutParams(0, -2, 1) : new LinearLayout.LayoutParams(-2, -2));
+        if (!land) name.setMaxWidth(ui.dp(150));
+        if (waiting) {
+            tile.addView(new Loading.Dots(a, ui.dp(5), Ui.ACCENT), new LinearLayout.LayoutParams(ui.dp(30), ui.dp(16)));
+        } else {
+            TextView n = ui.label(empty ? a.getString(R.string.sources_addon_none) : String.valueOf(count), 12, empty ? Ui.MUTED : Ui.ON_ACCENT, Ui.BOLD);
+            if (!empty) {
+                n.setBackground(ui.round(Ui.ACCENT, 10));
+                n.setPadding(ui.dp(8), ui.dp(2), ui.dp(8), ui.dp(2));
+                n.setMinWidth(ui.dp(28));
+                n.setGravity(Gravity.CENTER);
+            }
+            tile.addView(n);
         }
-        return null;
+        // One that found nothing has nothing to narrow to.
+        boolean live = !empty && (addon == null || count > 0);
+        tile.setAlpha(empty ? 0.55f : 1f);
+        tile.setFocusable(live);
+        tile.setClickable(live);
+        tile.setContentDescription(label + ", " + (waiting ? a.getString(R.string.sources_addon_asking) : empty ? a.getString(R.string.sources_addon_none) : String.valueOf(count)));
+        if (live) tile.setOnClickListener(v -> {
+            onlyAddon = addon;
+            Object tag = v.getTag();
+            build();
+            if (a.usingRemote()) { View same = tiles.findViewWithTag(tag); if (same != null) same.requestFocus(); }
+        });
+        LinearLayout.LayoutParams lp = land ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(-2, -2);
+        if (land) lp.bottomMargin = ui.dp(6); else lp.rightMargin = ui.dp(8);
+        tile.setLayoutParams(lp);
+        return tile;
     }
 
     /** Everything an add-on said about a source, in one string, for reading its quality from. */
@@ -371,77 +498,99 @@ final class StreamScreen implements Overlay {
         SourceLabel facts = SourceLabel.of(s);
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(ui.dp(12), ui.dp(12), ui.dp(14), ui.dp(12));
         card.setBaselineAligned(false);
         // Full-width cards: a ring and a lighter fill on focus, no zoom (zooming a full row crops it).
         card.setFocusable(true);
         card.setClickable(true);
+        android.graphics.drawable.GradientDrawable rest = ui.round(best ? 0x2EFFFFFF : 0x1FFFFFFF, 16);
+        if (best) rest.setStroke(ui.dp(1.5f), Ui.ACCENT);
         android.graphics.drawable.StateListDrawable fill = new android.graphics.drawable.StateListDrawable();
-        fill.addState(new int[]{android.R.attr.state_focused}, ui.round(0x40FFFFFF, 14));
-        fill.addState(new int[]{}, ui.round(0x1AFFFFFF, 14));
+        fill.addState(new int[]{android.R.attr.state_focused}, ui.round(0x4DFFFFFF, 16));
+        fill.addState(new int[]{}, rest);
         card.setBackground(ui.ripple(fill));
-        ui.focusRing(card, 14);
+        ui.focusRing(card, 16);
 
-        // Left: the quality, large. An add-on that doesn't state one keeps its own first line there.
-        LinearLayout badge = new LinearLayout(a);
-        badge.setOrientation(LinearLayout.VERTICAL);
-        boolean known = !facts.quality.isEmpty();
-        TextView quality = ui.label(known ? facts.quality : s.name.split("\\n")[0].trim(), known ? 20 : 14, Ui.ACCENT, Ui.BOLD);
-        quality.setMaxLines(2);
-        badge.addView(quality);
-        if (!facts.extras.isEmpty()) {
-            TextView extras = ui.label(TextUtils.join(" · ", facts.extras), 11, Ui.TEXT_DIM, Ui.MEDIUM);
-            extras.setMaxLines(2);
-            extras.setPadding(0, ui.dp(2), 0, 0);
-            badge.addView(extras);
-        }
-        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(ui.dp(a.land() ? 150 : 96), -2);
+        // Left: the quality on a tile of its own colour. An add-on that doesn't state one gets a plain play tile.
+        boolean caution = s.playable() && !VideoSupport.likelyToShow(describe(s));
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(ui.dp(a.land() ? 68 : 58), ui.dp(a.land() ? 68 : 58));
         qlp.rightMargin = ui.dp(14);
-        card.addView(badge, qlp);
+        card.addView(SourceArt.quality(a, facts.quality), qlp);
 
         LinearLayout text = new LinearLayout(a);
         text.setOrientation(LinearLayout.VERTICAL);
         if (best) {
-            TextView tag = ui.label(a.getString(R.string.sources_best), 11, Ui.ACCENT, Ui.BOLD);
+            TextView tag = ui.label(a.getString(R.string.sources_best), 10, Ui.ON_ACCENT, Ui.BOLD);
             tag.setLetterSpacing(0.04f);
-            tag.setPadding(0, 0, 0, ui.dp(4));
-            text.addView(tag);
+            tag.setBackground(ui.round(Ui.ACCENT, 8));
+            tag.setPadding(ui.dp(8), ui.dp(2), ui.dp(8), ui.dp(2));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+            tlp.bottomMargin = ui.dp(6);
+            text.addView(tag, tlp);
         }
-        TextView name = ui.label(facts.name.isEmpty() ? s.addon : facts.name, 13, Ui.TEXT, null);
+        TextView name = ui.label(facts.name.isEmpty() ? s.addon : facts.name, 14, Ui.TEXT, Ui.MEDIUM);
         name.setMaxLines(2);
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setLineSpacing(0, 1.15f);
         text.addView(name);
+
+        // Only the exceptions are spelled out: a source that plays right here needs no label.
+        String note = !s.playable() ? a.getString(s.infoHash != null ? R.string.sources_torrent : s.ytId != null ? R.string.sources_youtube : R.string.sources_web)
+                : caution ? a.getString(R.string.sources_may_not_show)
+                : s.infoHash != null ? a.getString(R.string.sources_torrent_here) : null;
+        // The extras as badges, each in its own colour, and the size beside them.
+        LinearLayout badges = new LinearLayout(a);
+        badges.setGravity(Gravity.CENTER_VERTICAL);
+        for (String extra : facts.extras) badges.addView(SourceArt.badge(a, extra, SourceArt.tint(extra)));
+        if (facts.size > 0) badges.addView(SourceArt.badge(a, Addons.sizeLabel(facts.size), 0xFFB4B8C2));
+        if (badges.getChildCount() > 0) {
+            HorizontalScrollView across = new HorizontalScrollView(a); // a narrow phone can have more badges than width
+            across.setHorizontalScrollBarEnabled(false);
+            across.setFocusable(false);
+            across.addView(badges);
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
+            alp.topMargin = ui.dp(7);
+            text.addView(across, alp);
+        }
         if (!facts.more.isEmpty()) {
             TextView more = ui.label(facts.more, 12, Ui.MUTED, null);
             more.setMaxLines(2);
             more.setEllipsize(TextUtils.TruncateAt.END);
-            more.setPadding(0, ui.dp(3), 0, 0);
+            more.setPadding(0, ui.dp(6), 0, 0);
             text.addView(more);
         }
 
-        // Where it comes from and how big it is; the add-on's own label is kept whole, on one line.
+        // Where it comes from, with the add-on's own picture; its label is kept whole, on one line.
         List<String> from = new ArrayList<>();
         String label = s.name.replaceAll("\\s+", " ").trim();
         from.add(label.isEmpty() ? s.addon : label.toLowerCase(java.util.Locale.ROOT).contains(s.addon.toLowerCase(java.util.Locale.ROOT)) ? label : s.addon + " · " + label);
-        if (facts.size > 0) from.add(Addons.sizeLabel(facts.size));
+        LinearLayout origin = new LinearLayout(a);
+        origin.setGravity(Gravity.CENTER_VERTICAL);
+        origin.setPadding(0, ui.dp(7), 0, 0);
+        String logo = null;
+        for (Addons.Addon one : asked) if (one.name.equals(s.addon)) logo = one.logo;
+        origin.addView(SourceArt.avatar(a, s.addon, logo, 18));
         TextView meta = ui.label(TextUtils.join("  ·  ", from), 12, Ui.MUTED, Ui.MEDIUM);
         meta.setMaxLines(1);
         meta.setEllipsize(TextUtils.TruncateAt.END);
-        meta.setPadding(0, ui.dp(6), 0, 0);
-        text.addView(meta);
+        meta.setPadding(ui.dp(7), 0, 0, 0);
+        origin.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
+        text.addView(origin);
+        if (facts.size > 0) from.add(Addons.sizeLabel(facts.size));
 
-        // Only the exceptions are spelled out: a source that plays right here needs no label.
-        String note = !s.playable() ? a.getString(s.infoHash != null ? R.string.sources_torrent : s.ytId != null ? R.string.sources_youtube : R.string.sources_web)
-                : !VideoSupport.likelyToShow(describe(s)) ? a.getString(R.string.sources_may_not_show)
-                : s.infoHash != null ? a.getString(R.string.sources_torrent_here) : null;
         if (note != null) {
-            boolean caution = s.playable() && !VideoSupport.likelyToShow(describe(s));
             TextView warn = ui.label(note, 12, caution ? 0xFFFFB547 : Ui.TEXT_DIM, Ui.MEDIUM);
-            warn.setPadding(0, ui.dp(4), 0, 0);
+            warn.setPadding(0, ui.dp(5), 0, 0);
             text.addView(warn);
         }
         card.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+
+        // Right: what pressing it does. A play button, or an arrow out for one that opens somewhere else.
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40));
+        glp.leftMargin = ui.dp(12);
+        card.addView(SourceArt.go(a, s.playable(), best), glp);
+
         card.setContentDescription(TextUtils.join(", ", nonEmpty(best ? a.getString(R.string.sources_best) : "", facts.quality,
                 TextUtils.join(", ", facts.extras), facts.name, TextUtils.join(", ", from), note == null ? "" : note)));
 

@@ -114,8 +114,24 @@ public class HomeActivity extends Activity {
     /** The For you rows in their starting order; Settings › Home screen can rearrange and hide them. */
     static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_UPCOMING, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_SAVED_PEOPLE, ROW_TOP_PICKS, ROW_SERVICES, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED};
 
+    /**
+     * More rows, one for each part of Phone TV that had no place on For you. They sit
+     * together under a heading that folds away, so the page doesn't grow long, and each
+     * has its own switch in Settings. Only History starts switched on.
+     */
+    static final String MORE_HISTORY = "history", MORE_TRENDING_MOVIES = "trendingMovies", MORE_TRENDING_SHOWS = "trendingShows",
+            MORE_LIVE_RECENT = "liveRecent", MORE_SCENES = "scenes", MORE_ADDON_ROWS = "addonRows", MORE_PICK = "pickForMe";
+    static final String[] MORE_ROWS = {MORE_HISTORY, MORE_LIVE_RECENT, MORE_SCENES, MORE_TRENDING_MOVIES, MORE_TRENDING_SHOWS, MORE_ADDON_ROWS, MORE_PICK};
+
     static int rowLabel(String key) {
         switch (key) {
+            case MORE_HISTORY: return R.string.row_history;
+            case MORE_TRENDING_MOVIES: return R.string.row_trending_movies;
+            case MORE_TRENDING_SHOWS: return R.string.row_trending_shows;
+            case MORE_LIVE_RECENT: return R.string.row_live_recent;
+            case MORE_SCENES: return R.string.row_scenes;
+            case MORE_ADDON_ROWS: return R.string.row_addon_rows;
+            case MORE_PICK: return R.string.row_pick;
             case ROW_CONTINUE: return R.string.row_continue;
             case ROW_LIBRARY: return R.string.row_library;
             case ROW_TOP_PICKS: return R.string.row_top_picks;
@@ -2516,6 +2532,7 @@ public class HomeActivity extends Activity {
                     default: break;
                 }
             }
+            moreRows(column, movies, shows);
             if (plex.isLinked()) {
                 if (plexError != null) column.addView(noticeCard(getString(R.string.plex_status_title),
                         getString(R.string.plex_status_body, plexError), this::refreshPlex));
@@ -2544,6 +2561,85 @@ public class HomeActivity extends Activity {
         column.addView(footer());
 
         if (!heroItems.isEmpty()) { showHero(heroIndex); restartHeroTimer(); }
+    }
+
+    /**
+     * The folding part of For you. The heading is a button: press it and the rows under
+     * it fold away or come back, and it remembers wich. Rows with nothing to show yet are
+     * left out, and with none at all the heading is too.
+     */
+    private void moreRows(LinearLayout column, List<MediaItem> movies, List<MediaItem> shows) {
+        LinearLayout inside = new LinearLayout(this);
+        inside.setOrientation(LinearLayout.VERTICAL);
+        inside.setClipChildren(false);
+        int rows = 0;
+        for (String key : MORE_ROWS) {
+            if (!prefs.rowShown(key)) continue;
+            int before = inside.getChildCount();
+            switch (key) {
+                case MORE_HISTORY: {
+                    List<MediaItem> seen = new ArrayList<>();
+                    java.util.Set<String> ids = new java.util.HashSet<>();
+                    for (Library.Watch w : library.history(remoteHistory(), Library.SORT_RECENT)) if (ids.add(w.item.id) && seen.size() < 30) seen.add(w.item);
+                    posterRow(inside, getString(R.string.row_history), seen);
+                    break;
+                }
+                case MORE_LIVE_RECENT: {
+                    List<Iptv.Channel> recent = Iptv.of(this).recent();
+                    List<Iptv.Channel> open = new ArrayList<>();
+                    for (Iptv.Channel c : recent) if (!Iptv.of(this).locked(c.group) && open.size() < 20) open.add(c);
+                    if (!open.isEmpty()) liveTv().channelRow(inside, getString(R.string.row_live_recent), open, LiveTv.RECENT);
+                    break;
+                }
+                case MORE_SCENES: posterRow(inside, getString(R.string.row_scenes), Scenes.of(this).titles()); break;
+                case MORE_TRENDING_MOVIES: if (!catalog.isEmpty()) backdropRow(inside, getString(R.string.row_trending_movies), slice(movies, 7, 20)); break;
+                case MORE_TRENDING_SHOWS: if (!catalog.isEmpty()) backdropRow(inside, getString(R.string.row_trending_shows), slice(shows, 7, 20)); break;
+                case MORE_ADDON_ROWS: addonRowsFor(inside, "movie"); addonRowsFor(inside, "series"); break;
+                case MORE_PICK: inside.addView(pickCard()); break;
+                default: break;
+            }
+            if (inside.getChildCount() > before) rows++;
+        }
+        if (rows == 0) return;
+        final boolean open = prefs.moreRowsOpen();
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(ui.dp(14), ui.dp(10), ui.dp(16), ui.dp(10));
+        head.setFocusable(true);
+        head.setClickable(true);
+        android.graphics.drawable.StateListDrawable fill = new android.graphics.drawable.StateListDrawable();
+        fill.addState(new int[]{android.R.attr.state_focused}, ui.round(0x33FFFFFF, 14));
+        fill.addState(new int[]{}, ui.round(0x14FFFFFF, 14));
+        head.setBackground(ui.ripple(fill));
+        ui.focusRing(head, 14);
+        TextView arrow = ui.label(open ? "▾" : "▸", 15, Ui.TEXT, Ui.BOLD);
+        arrow.setPadding(0, 0, ui.dp(10), 0);
+        head.addView(arrow);
+        head.addView(ui.label(getString(R.string.row_more), 15, Ui.TEXT, Ui.MEDIUM));
+        TextView count = ui.label(getResources().getQuantityString(open ? R.plurals.row_more_open : R.plurals.row_more_folded, rows, rows), 12, Ui.MUTED, null);
+        count.setPadding(ui.dp(12), 0, 0, 0);
+        head.addView(count);
+        head.setContentDescription(getString(R.string.row_more) + ", " + count.getText());
+        focusKey(head, "more:head");
+        head.setOnClickListener(v -> { prefs.setMoreRowsOpen(!open); renderPreservingScroll(); });
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-2, -2);
+        hlp.setMargins(gutter() - ui.dp(14), ui.dp(18), ui.dp(20), ui.dp(2));
+        column.addView(head, hlp);
+        if (open) column.addView(inside, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** Pick for me, as a card to press. */
+    private View pickCard() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(rowTitle(getString(R.string.row_pick)));
+        TextView go = chip(getString(R.string.row_pick_go), false);
+        go.setOnClickListener(v -> pickForMe());
+        focusKey(go, "more:pick");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.setMargins(gutter(), ui.dp(10), 0, ui.dp(8));
+        box.addView(go, lp);
+        return box;
     }
 
     private static List<MediaItem> slice(List<MediaItem> l, int from, int to) {

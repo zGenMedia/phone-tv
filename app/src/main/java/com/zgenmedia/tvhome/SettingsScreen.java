@@ -552,6 +552,13 @@ final class SettingsScreen implements Overlay {
                     () -> a.arrangeRow(key, () -> apply(HOME_SCREEN)));
         }
 
+        // The extra rows, kept together under "More" on For you. That part folds away on the page itself.
+        LinearLayout more = group(R.string.set_group_more_rows);
+        for (final String key : HomeActivity.MORE_ROWS) {
+            toggle(more, "more:" + key, HomeActivity.rowLabel(key), 0, prefs.rowShown(key),
+                    () -> { prefs.setRowShown(key, !prefs.rowShown(key)); apply(HOME_SCREEN); });
+        }
+
         servicesGroup();
 
         int hidden = prefs.hiddenApps().size();

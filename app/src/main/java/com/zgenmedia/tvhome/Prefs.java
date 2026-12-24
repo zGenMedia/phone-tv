@@ -103,7 +103,12 @@ final class Prefs {
     boolean myServicesSet() { return sp.contains("myServices"); }
     void setMyServices(java.util.Set<String> names) { sp.edit().putStringSet("myServices", new java.util.HashSet<>(names)).apply(); }
 
-    boolean rowShown(String key) { return !sp.getBoolean("rowOff_" + key, false); }
+    /** Rows that start switched off: the extra ones in the folding part of For you, all but History. */
+    static final java.util.List<String> ROWS_OFF_AT_FIRST = java.util.Arrays.asList("trendingMovies", "trendingShows", "liveRecent", "scenes", "addonRows", "pickForMe");
+    boolean rowShown(String key) { return !sp.getBoolean("rowOff_" + key, ROWS_OFF_AT_FIRST.contains(key)); }
+    /** The folding part of For you ("More"), open or folded away. */
+    boolean moreRowsOpen() { return sp.getBoolean("moreRowsOpen", true); }
+    void setMoreRowsOpen(boolean open) { sp.edit().putBoolean("moreRowsOpen", open).apply(); }
 
     /** The For you rows in the user's order. Rows added in a later version join at their usual place. */
     java.util.List<String> rowOrder(String[] all) {
