@@ -352,28 +352,37 @@
 
   // ---------------------------------------------------------------- pages
 
+  // The first page, for someone who was sent the link and has never heard of Phone TV: what it is and one
+  // button to begin. People who already use it (an account, a setup file) have their way in underneath.
   function start() {
-    var box = el('div', 'start');
-    box.appendChild(el('h1', null, 'Phone TV on the web'));
-    box.appendChild(el('div', 'dim', 'Have Phone TV on a TV or phone? In its Settings choose Save setup to a file, then open that file here. Your add-ons and list come with it. New here? Try the demo to look around first, or start fresh and add your own.'));
-    var drop = el('div', 'drop');
-    drop.appendChild(el('div', null, 'Drop your setup file here'));
-    var acts = el('div', 'actions'); acts.style.justifyContent = 'center'; acts.style.marginTop = '14px';
-    acts.appendChild(button('pill primary', 'Open a setup file', pickFile));
+    var box = el('div', 'start'), wall = el('div', 'wall'), words = el('div', 'words');
+    wall.setAttribute('aria-hidden', 'true');
+    Promise.all(['movie', 'series'].map(function (t) { return catalog(CINEMETA, t, 'top').catch(function () { return []; }); })).then(function (two) {
+      for (var i = 0; i < 24; i++) two.forEach(function (list) {
+        if (!list[i] || !list[i].poster) return;
+        var im = el('img'); im.alt = ''; im.onerror = function () { im.remove(); }; im.src = list[i].poster; wall.appendChild(im);
+      });
+    });
+    words.appendChild(el('h1', null, 'Find something to watch'));
+    words.appendChild(el('p', 'lead', 'Search any movie or show, see which service has it, and open it there. Netflix, Prime Video, Disney+ and more, all from one screen.'));
+    words.appendChild(el('p', 'dim', 'Phone TV is free. Nothing to install and no sign-up needed.'));
+    var acts = el('div', 'actions');
+    acts.appendChild(button('pill primary', 'Start browsing', function () { setup = tidy({}); keep(); render(); }));
     acts.appendChild(button('pill', 'Try the demo', demo));
-    acts.appendChild(button('pill', 'Start fresh', function () { setup = tidy({}); keep(); render(); }));
-    drop.appendChild(acts); box.appendChild(drop);
-    drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
-    drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
-    drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
-    box.appendChild(el('div', 'dim', 'Phone TV comes with no films or shows of its own. Watch opens the streaming services you already have. Everything you set up here stays in this browser; save a setup file to keep it or to carry it to another device.'));
-    var have = el('div', 'have');
-    have.appendChild(button('pill', 'I have a Phone TV account', function () {
+    words.appendChild(acts);
+    var have = el('div', 'have'), ways = el('div', 'actions');
+    have.appendChild(el('div', 'dim', 'Already use Phone TV?'));
+    ways.appendChild(button('pill', 'Sign in', function () {
       have.textContent = '';
       have.appendChild(signInForm(function (o, typed) { return signedIn(o, typed).then(function () { keep(); render(); }); }));
     }));
-    box.appendChild(have);
-    page.appendChild(box);
+    ways.appendChild(button('pill', 'Open a setup file', pickFile));
+    have.appendChild(ways); words.appendChild(have);
+    box.appendChild(wall); box.appendChild(words); page.appendChild(box);
+    // A setup file can still be dropped anywhere on the page.
+    box.addEventListener('dragover', function (e) { e.preventDefault(); box.classList.add('over'); });
+    box.addEventListener('dragleave', function () { box.classList.remove('over'); });
+    box.addEventListener('drop', function (e) { e.preventDefault(); box.classList.remove('over'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
   }
 
   // The demo: a sample list to look around with. Watch opens the streaming services, the same as anywhere here.
@@ -1254,6 +1263,8 @@
     var parts = location.hash.replace(/^#\/?/, '').split('/'), at = parts[0] || '';
     page.textContent = ''; layer.textContent = ''; window.scrollTo(0, 0);
     var old = document.getElementById('player'); if (old) old.remove();
+    // Sent a link to a film, a show or a person: that is what opens, not the first page. Nothing is kept untill they save something.
+    if (!setup && /^(title|watch|person|company|search|movies|shows)$/.test(at)) setup = tidy({});
     document.getElementById('bar').hidden = !setup;
     if (!setup && at === 'link') { linkPage(parts[1]); return; }
     if (!setup) { start(); return; }

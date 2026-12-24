@@ -3,6 +3,16 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## Web version (2026-12-24)
+
+- **The first page says what this is.** Posters, one line on what it does, and
+  Start browsing. Sign in and Open a setup file sit below for people who
+  already use Phone TV.
+- **A link to a film, show or person opens it**, with no first page in between.
+- **Shared links have "See it now"**, which opens in the browser with nothing to
+  install, on iPhone too.
+- Actor photos and studio logos show on the home page.
+
 ## 0.61.1 (2026-12-24)
 
 ### New
