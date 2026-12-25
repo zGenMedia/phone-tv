@@ -1,0 +1,792 @@
+// Live TV for the web version: the viewer's own playlists (an M3U link or file, or an Xtream login),
+// with groups, favorites, a guide and a player. No channels come with it. Playlists stay in this
+// browser, and go to the account only when someone signs in to one.
+//
+// A web page may do less than the app may. It can't open plain http addresses, and it can only read
+// from providers that allow web pages. Every place that can happen says so and offers another way.
+window.PhoneTVLive = function (kit) {
+  'use strict';
+  var el = kit.el, button = kit.button, notice = kit.notice, page = kit.page;
+  var MIN = 60000, HOUR = 60 * MIN, BEHIND = 3 * HOUR, AHEAD = 14 * HOUR, SPAN = 2.5 * HOUR, FRESH = 12 * HOUR;
+  var ADULT = /\b(xxx|adult|adults|18\+|for adults|porn|erotic)(\b|$|\s)/i;
+  var FAVS = '\u0001favs', RECENT = '\u0001recent', ALL = '\u0001all';
+
+  // ---------------------------------------------------------------- what is kept
+
+  var store = null;
+  try { store = JSON.parse(localStorage.getItem('phonetv.live') || 'null'); } catch (e) { store = null; }
+  function shape(s) {
+    s = s && typeof s === 'object' ? s : {};
+    ['playlists', 'favs', 'hidden', 'hiddenGroups', 'recent', 'locked', 'unlocked'].forEach(function (k) { if (!Array.isArray(s[k])) s[k] = []; });
+    if (!s.passed || typeof s.passed !== 'object') s.passed = {}; // the app's guide settings this version has no use for: handed back as they came
+    return s;
+  }
+  store = shape(store);
+  function keep(quiet) {
+    try { localStorage.setItem('phonetv.live', JSON.stringify(store)); } catch (e) { /* storage is full: what's on screen still works */ }
+    if (!quiet) kit.changed();
+  }
+
+  // Channels and guides are far too big for that, so they have a database of their own.
+  var opening = null;
+  function db() {
+    return opening || (opening = new Promise(function (ok, no) {
+      var r = indexedDB.open('phonetv-live', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('big'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+    }));
+  }
+  function big(mode, act) {
+    return db().then(function (d) { return new Promise(function (ok, no) {
+      var t = d.transaction('big', mode), r = act(t.objectStore('big'));
+      t.oncomplete = function () { ok(r && r.result); }; t.onerror = t.onabort = function () { no(t.error); };
+    }); });
+  }
+  function put(key, value) { return big('readwrite', function (s) { return s.put(value, key); }).catch(function () { /* private windows may refuse: it is in memory */ }); }
+  function get(key) { return big('readonly', function (s) { return s.get(key); }).catch(function () { return null; }); }
+  function drop(key) { return big('readwrite', function (s) { return s.delete(key); }).catch(function () { }); }
+
+  var channels = {}, shows = {}, guideAt = {}, busy = {}, byKey = {}; // by playlist, by channel, by playlist, by playlist, by channel
+  function which(p) { return (p.url || '') + '\n' + (p.user || ''); }
+  function playlist(id) { return store.playlists.filter(function (p) { return p.id === id; })[0]; }
+  function hostOf(p) { try { return new URL(p.url).host; } catch (e) { return p.name || 'the file'; } } // never the whole address: it can hold a password
+  function index(id) { (channels[id] || []).forEach(function (c) { byKey[c.key] = c; }); }
+
+  var readied = null;
+  function ready() { // the kept channels and guides, read once
+    return readied || (readied = Promise.all(store.playlists.map(function (p) {
+      return Promise.all([get('ch:' + p.id), get('tv:' + p.id)]).then(function (two) {
+        if (channels[p.id]) return;
+        channels[p.id] = two[0] || []; index(p.id);
+        if (two[1]) { guideAt[p.id] = two[1].at; Object.keys(two[1].shows).forEach(function (k) { shows[k] = two[1].shows[k]; }); }
+      });
+    })));
+  }
+
+  // ---------------------------------------------------------------- fetching
+
+  function secure() { return location.protocol === 'https:'; }
+  function own(url) { return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(url); }
+  /** The addresses worth trying for one: a secure page can't open http, but many providers answer on https too. */
+  function addresses(url) {
+    if (!secure() || !/^http:\/\//i.test(url) || own(url)) return [url];
+    var safe = url.replace(/^http:/i, 'https:'), bare = safe.replace(/^(https:\/\/[^\/:]+):\d+/i, '$1');
+    return safe === bare ? [safe] : [safe, bare];
+  }
+  function problem(kind, words) { var e = new Error(words); e.kind = kind; return e; }
+  function open(url, p) {
+    var tries = addresses(url);
+    function next() {
+      var at = tries.shift(), stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 25000);
+      return fetch(at, { signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) {
+        clearTimeout(timer);
+        if (r.ok) return r;
+        if (tries.length) return next();
+        throw problem('answer', r.status === 401 || r.status === 403 ? hostOf(p) + ' refused the login (' + r.status + ').' : r.status === 404 ? hostOf(p) + ' has nothing at that address.' : hostOf(p) + ' answered with an error (' + r.status + '). Try again in a little while.');
+      }, function () {
+        clearTimeout(timer);
+        if (tries.length) return next();
+        throw problem('blocked', hostOf(p) + ' didn\u2019t let this page read the playlist. ' + (/^http:/i.test(url) && secure() ? 'Its address is not a secure one (http), and browsers don\u2019t open those from a web page.' : 'It may be down, or it doesn\u2019t allow web pages.'));
+      });
+    }
+    return next();
+  }
+
+  /** Hands a response's text over piece by piece, unpacked if it is gzipped, giving the page a breath in between. */
+  function pieces(body, take) {
+    var reader = body.getReader();
+    return reader.read().then(function (first) {
+      var zipped = first.value && first.value[0] === 0x1f && first.value[1] === 0x8b, sent = false;
+      var rest = new ReadableStream({
+        pull: function (c) {
+          if (!sent) { sent = true; if (first.value) { c.enqueue(first.value); return; } }
+          return reader.read().then(function (r) { if (r.done) c.close(); else c.enqueue(r.value); });
+        },
+        cancel: function () { return reader.cancel(); }
+      });
+      if (zipped) rest = rest.pipeThrough(new DecompressionStream('gzip'));
+      var out = rest.getReader(), text = new TextDecoder();
+      return (function go() {
+        return out.read().then(function (r) {
+          if (take(r.done ? text.decode() : text.decode(r.value, { stream: true }), r.done) === false) { out.cancel(); return; }
+          if (!r.done) return new Promise(function (ok) { setTimeout(ok, 0); }).then(go);
+        });
+      })();
+    });
+  }
+
+  // ---------------------------------------------------------------- playlists
+
+  function javaHash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0; return (h >>> 0).toString(16); }
+  function num(s) { s = String(s == null ? '' : s).trim(); return /^[+-]?\d+$/.test(s) ? parseInt(s, 10) : 0; }
+  function onDemand(url) { var u = url.toLowerCase().split('?')[0]; return /\/(movie|series)\//.test(u) || /\.(mp4|mkv|avi)$/.test(u); }
+
+  /** Reads M3U text a piece at a time. Channel keys come out the same as the app's, so favorites travel. */
+  function m3uReader(p) {
+    var left = '', first = true, c = null, seen = {}, out = [], skipped = 0;
+    function line(l) {
+      l = l.trim(); if (!l) return;
+      if (first) {
+        first = false;
+        if (l.replace(/^\uFEFF/, '').indexOf('#EXTM3U') !== 0) throw problem('answer', hostOf(p) + ' didn\u2019t send a playlist. Check the address.');
+        var g = l.match(/(?:url-tvg|x-tvg-url)="([^"]*)"/i); if (g && !p.guide) p.guide = g[1].split(',')[0].trim();
+        return;
+      }
+      if (l.indexOf('#EXTINF') === 0) {
+        c = { key: '', source: p.id, name: '', group: '', logo: '', tvg: '', url: '', number: 0 };
+        l.replace(/([a-zA-Z0-9_-]+)="([^"]*)"/g, function (all, k, v) {
+          k = k.toLowerCase(); v = v.trim();
+          if (k === 'tvg-id') c.tvg = v; else if (k === 'tvg-logo') c.logo = v; else if (k === 'group-title') c.group = v; else if (k === 'tvg-chno') c.number = num(v);
+          return all;
+        });
+        var quoted = false; // the name starts at the first comma outside of quotes
+        for (var i = 0; i < l.length; i++) { if (l[i] === '"') quoted = !quoted; else if (l[i] === ',' && !quoted) { c.name = l.slice(i + 1).trim(); break; } }
+      } else if (l.indexOf('#EXTGRP:') === 0 && c && !c.group) c.group = l.slice(8).trim();
+      else if (l[0] !== '#' && c) {
+        c.url = l; if (!c.name) c.name = c.tvg || c.url;
+        if (onDemand(l)) skipped++;
+        else {
+          var n = p.kind === 'xtream' && c.url.match(/\/(\d+)(\.\w+)?$/); // a login's saved list: the same numbers the login itself gives
+          c.key = p.id + '|' + (n ? n[1] : javaHash(c.url) + javaHash(c.name)); if (!seen[c.key]) { seen[c.key] = 1; out.push(c); } }
+        c = null;
+      }
+    }
+    return {
+      take: function (text, done) { var rows = (left + text).split('\n'); left = done ? '' : rows.pop(); rows.forEach(line); },
+      end: function () { if (!out.length) throw problem('answer', skipped ? 'That playlist has only films and episodes, no live channels.' : 'That playlist has no channels in it.'); return out; },
+      count: function () { return out.length; }
+    };
+  }
+
+  function loadM3u(p, say) {
+    return open(p.url, p).then(function (r) {
+      var reader = m3uReader(p);
+      return pieces(r.body, function (text, done) { reader.take(text, done); say(reader.count()); }).then(reader.end);
+    });
+  }
+  function server(p) { return p.url.replace(/\/+$/, ''); }
+  function loadXtream(p, say) {
+    var api = server(p) + '/player_api.php?username=' + encodeURIComponent(p.user) + '&password=' + encodeURIComponent(p.pass), groups = {};
+    function ask(more) { return open(api + more, p).then(function (r) { return r.json().catch(function () { throw problem('answer', hostOf(p) + ' doesn\u2019t look like an Xtream server.'); }); }); }
+    return ask('').then(function (who) {
+      var u = who && who.user_info;
+      if (!u || !num(u.auth)) throw problem('answer', hostOf(p) + ' didn\u2019t accept that name and password.');
+      if (u.status && !/^active$/i.test(u.status)) throw problem('answer', 'The account at ' + hostOf(p) + ' is ' + String(u.status).toLowerCase() + '.');
+      return ask('&action=get_live_categories').catch(function () { return []; }); // channels with no group are still channels
+    }).then(function (cats) {
+      (Array.isArray(cats) ? cats : []).forEach(function (g) { groups[g.category_id] = g.category_name; });
+      return ask('&action=get_live_streams');
+    }).then(function (list) {
+      var out = (Array.isArray(list) ? list : []).filter(function (c) { return c && c.stream_id != null; }).map(function (c) {
+        return { key: p.id + '|' + c.stream_id, source: p.id, name: String(c.name || c.stream_id), group: groups[c.category_id] || '', logo: c.stream_icon || '', tvg: c.epg_channel_id || '', number: num(c.num),
+          url: server(p) + '/live/' + encodeURIComponent(p.user) + '/' + encodeURIComponent(p.pass) + '/' + c.stream_id + '.' + (p.format || 'ts') };
+      });
+      say(out.length);
+      if (!out.length) throw problem('answer', 'That login has no live channels.');
+      return out;
+    });
+  }
+
+  /** Brings a playlist's channels in. What was there stays until the new list is complete. */
+  function load(p, say) {
+    if (busy[p.id]) return busy[p.id];
+    if (p.kind === 'file') return Promise.resolve();
+    return busy[p.id] = (p.kind === 'xtream' ? loadXtream : loadM3u)(p, say || function () { }).then(function (list) { return took(p, list); })
+      .then(function () { delete busy[p.id]; }, function (e) { delete busy[p.id]; p.error = e.kind ? e.message : hostOf(p) + ' couldn\u2019t be read.'; p.blocked = e.kind === 'blocked'; keep(true); throw problem(e.kind || 'answer', p.error); });
+  }
+  function took(p, list) {
+    (channels[p.id] || []).forEach(function (c) { delete byKey[c.key]; });
+    channels[p.id] = list; index(p.id);
+    p.loaded = Date.now(); p.channels = list.length; p.error = ''; p.blocked = false; keep(true);
+    return put('ch:' + p.id, list);
+  }
+  function add(p) {
+    var had = store.playlists.filter(function (x) { return p.kind !== 'file' && which(x) === which(p); })[0];
+    if (had) { had.name = p.name || had.name; had.pass = p.pass; if (p.guide) had.guide = p.guide; return had; }
+    p.id = p.id || Date.now().toString(36); p.name = p.name || hostOf(p);
+    store.playlists.push(p); return p;
+  }
+  function remove(p) {
+    store.playlists = store.playlists.filter(function (x) { return x !== p; });
+    (channels[p.id] || []).forEach(function (c) { delete byKey[c.key]; delete shows[c.key]; });
+    delete channels[p.id]; delete guideAt[p.id]; drop('ch:' + p.id); drop('tv:' + p.id);
+    ['favs', 'hidden', 'recent'].forEach(function (k) { store[k] = store[k].filter(function (x) { return x.indexOf(p.id + '|') !== 0; }); });
+  }
+  /** An M3U link that is really an Xtream login is read as the login it is: groups come with it. */
+  function fromLink(link) {
+    link = link.trim();
+    var m = link.match(/^(https?:\/\/[^\/]+)\/get\.php\?(.*)$/i);
+    if (m) { var q = new URLSearchParams(m[2]); if (q.get('username') && q.get('password')) return { kind: 'xtream', url: m[1], user: q.get('username'), pass: q.get('password') }; }
+    return { kind: 'm3u', url: link };
+  }
+
+  // ---------------------------------------------------------------- the guide
+
+  function fold(s) { return String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
+  function plain(name) { return fold(String(name || '').replace(/^\s*[A-Za-z]{2,3}\s*[:|\-]\s*/, '')).replace(/\b(hd|fhd|uhd|sd|4k|hevc|h265|backup|east|feed)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function stamp(s) {
+    var m = String(s || '').match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)?\s*(?:([+-])(\d\d)(\d\d))?/); if (!m) return 0;
+    return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) - (m[7] ? (m[7] === '+' ? 1 : -1) * (m[8] * HOUR + m[9] * MIN) : 0);
+  }
+  var NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'' };
+  function words(s) {
+    return String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, function (all, e) {
+      try { return e[0] === '#' ? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : NAMED[e.toLowerCase()] || all; } catch (bad) { return ''; }
+    }).replace(/\s+/g, ' ').trim();
+  }
+  function attr(s, k) { var m = s.match(new RegExp('\\b' + k + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')')); return m ? words(m[1] != null ? m[1] : m[2]) : ''; }
+  function part(s, tag) { var m = s.match(new RegExp('<' + tag + '\\b[^>]*>([\\s\\S]*?)</' + tag + '>')); return m ? words(m[1]) : ''; }
+
+  /** One channel's shows in order, none on top of another: the later start wins, as it does on air. */
+  function inOrder(list) {
+    var out = [];
+    list.sort(function (a, b) { return a.s - b.s; }).forEach(function (x) {
+      var last = out[out.length - 1];
+      if (x.e <= x.s) return;
+      if (last && x.s < last.e) {
+        if (x.e <= last.e && x.t.toLowerCase() === last.t.toLowerCase()) { if (!last.d) last.d = x.d; return; }
+        if (x.s - last.s < MIN) { var end = Math.max(x.e, last.e); if (x.d.length > last.d.length) out[out.length - 1] = x; out[out.length - 1].e = end; return; }
+        last.e = x.s;
+      }
+      out.push(x);
+    });
+    return out;
+  }
+
+  /** Reads an XMLTV guide as it comes in, keeping only the shows around now on this playlist's channels. */
+  function guideReader(p) {
+    var ids = {}, names = {}, mine = {}, found = {}, left = '', now = Date.now(), shift = (p.shift || 0) * MIN;
+    function to(map, k, v) { if (k) (map[k] = map[k] || []).push(v); }
+    (channels[p.id] || []).forEach(function (c) { to(ids, String(c.tvg).trim().toLowerCase(), c.key); to(names, plain(c.name), c.key); });
+    return {
+      take: function (text) {
+        left += text;
+        var re = /<(channel|programme)\b([^>]*)>([\s\S]*?)<\/\1>/g, m, end = 0;
+        while ((m = re.exec(left))) {
+          end = re.lastIndex;
+          if (m[1] === 'channel') {
+            var id = attr(m[2], 'id'), keys = ids[id.trim().toLowerCase()];
+            if (!keys) (m[3].match(/<display-name\b[^>]*>[\s\S]*?<\/display-name>/g) || []).some(function (d) { return (keys = names[plain(part(d, 'display-name'))]); });
+            if (keys) mine[id] = keys;
+            continue;
+          }
+          var on = attr(m[2], 'channel'), for_ = mine[on] || ids[on.trim().toLowerCase()]; if (!for_) continue;
+          var s = stamp(attr(m[2], 'start')) + shift, e = stamp(attr(m[2], 'stop')) + shift;
+          if (s <= 0 || e <= s || e < now - BEHIND || s > now + AHEAD) continue;
+          var d = part(m[3], 'desc'); if (d.length > 420) d = d.slice(0, 419).trim() + '\u2026';
+          var show = { s: s, e: e, t: part(m[3], 'title'), d: d, p: part(m[3], 'sub-title') };
+          for_.forEach(function (k) { to(found, k, { s: show.s, e: show.e, t: show.t, d: show.d, p: show.p }); });
+        }
+        left = left.slice(end); if (left.length > 4e6) left = left.slice(-2e5); // not a guide at all, or one that lost its way
+      },
+      end: function () { Object.keys(found).forEach(function (k) { found[k] = inOrder(found[k]); }); return found; }
+    };
+  }
+  function guideUrl(p) {
+    if (p.guide) return p.guide;
+    return p.kind === 'xtream' ? server(p) + '/xmltv.php?username=' + encodeURIComponent(p.user) + '&password=' + encodeURIComponent(p.pass) : '';
+  }
+  function readGuide(p, body) {
+    var reader = guideReader(p);
+    return pieces(body, reader.take).then(function () {
+      var got = reader.end(), n = Object.keys(got).length; if (!n) throw problem('answer', 'That guide has nothing for these channels.');
+      (channels[p.id] || []).forEach(function (c) { delete shows[c.key]; });
+      Object.keys(got).forEach(function (k) { shows[k] = got[k]; });
+      guideAt[p.id] = Date.now(); p.guideError = ''; keep(true);
+      return put('tv:' + p.id, { at: guideAt[p.id], shows: got });
+    });
+  }
+  var guiding = {};
+  function loadGuide(p) {
+    var url = guideUrl(p); if (!url || guiding[p.id]) return Promise.resolve();
+    guiding[p.id] = true;
+    return open(url, p).then(function (r) { return readGuide(p, r.body); })
+      .then(function () { delete guiding[p.id]; }, function (e) { delete guiding[p.id]; p.guideError = e.kind === 'blocked' ? 'The provider\u2019s guide can\u2019t be read from a web page.' : e.kind ? e.message : 'The guide couldn\u2019t be read.'; keep(true); });
+  }
+  function onNow(c, at) { at = at || Date.now(); var l = shows[c.key] || []; for (var i = 0; i < l.length; i++) if (l[i].s <= at && l[i].e > at) return l[i]; return null; }
+  function onNext(c) { var now = Date.now(), l = shows[c.key] || []; for (var i = 0; i < l.length; i++) if (l[i].s > now) return l[i]; return null; }
+
+  // ---------------------------------------------------------------- groups, favorites, the PIN
+
+  function locked(g) { return store.locked.indexOf(g) >= 0 || (ADULT.test(g) && store.unlocked.indexOf(g) < 0); }
+  var opened = false; // the PIN was given since this page was opened
+  function shut(g) { return locked(g) && !opened; }
+  function groupOf(c) { return c.group || 'Other channels'; }
+  function every() { var out = []; store.playlists.forEach(function (p) { out = out.concat(channels[p.id] || []); }); return out; }
+  function groups() {
+    var map = {}, order = [], hid = {}; store.hidden.forEach(function (k) { hid[k] = 1; });
+    every().forEach(function (c) { if (hid[c.key]) return; var g = groupOf(c); if (!map[g]) { map[g] = []; order.push(g); } map[g].push(c); });
+    return order.filter(function (g) { return store.hiddenGroups.indexOf(g) < 0; }).map(function (g) { return { name: g, list: map[g] }; });
+  }
+  function byKeys(keys) { return keys.map(function (k) { return byKey[k]; }).filter(function (c) { return c && !shut(groupOf(c)); }); }
+  function listOf(g, all) {
+    if (g === FAVS) return byKeys(store.favs);
+    if (g === RECENT) return byKeys(store.recent);
+    if (g === ALL) return [].concat.apply([], all.filter(function (x) { return !shut(x.name); }).map(function (x) { return x.list; }));
+    var hit = all.filter(function (x) { return x.name === g; })[0]; return hit ? hit.list : [];
+  }
+  function label(g) { return g === FAVS ? 'Favorites' : g === RECENT ? 'Recent' : g === ALL ? 'All channels' : g; }
+  function favorite(c) {
+    var at = store.favs.indexOf(c.key); if (at < 0) store.favs.push(c.key); else store.favs.splice(at, 1);
+    keep(); return at < 0;
+  }
+  function search(q) {
+    q = fold(q); var hid = {}, out = []; store.hidden.forEach(function (k) { hid[k] = 1; });
+    every().forEach(function (c, i) {
+      if (hid[c.key] || locked(groupOf(c))) return;
+      if (c.fold == null) Object.defineProperty(c, 'fold', { value: fold(c.name), enumerable: false });
+      var f = c.fold, n = onNow(c), s = f === q ? 100 : f.indexOf(q) === 0 ? 90 : (' ' + f).indexOf(' ' + q) >= 0 ? 80 : f.indexOf(q) >= 0 ? 60 : n && fold(n.t).indexOf(q) >= 0 ? 50 : 0;
+      if (s) out.push([s, i, c]);
+    });
+    return out.sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; }).slice(0, 200).map(function (x) { return x[2]; });
+  }
+  function askPin(then) {
+    if (opened) { then(); return; }
+    var fresh = !store.pin, form = el('form', 'actions'), f = el('input', 'field'), say = el('div', 'dim', fresh ? 'Choose 4 digits. They are asked for once each time Phone TV is opened in this browser, and stay in this browser.' : 'This group is locked. Type the PIN to open it.');
+    f.type = 'password'; f.inputMode = 'numeric'; f.maxLength = 4; f.autocomplete = 'off'; f.setAttribute('aria-label', 'PIN'); f.style.maxWidth = '140px';
+    form.appendChild(f); form.appendChild(el('button', 'pill primary', fresh ? 'Set the PIN' : 'Open'));
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); var v = f.value.trim();
+      if (!/^\d{4}$/.test(v)) { say.textContent = 'The PIN is 4 digits.'; return; }
+      if (fresh) { store.pin = v; keep(true); } else if (v !== store.pin) { say.textContent = 'That isn\u2019t the PIN.'; f.value = ''; f.focus(); return; }
+      opened = true; kit.closeNotice(); then();
+    });
+    var box = el('div', 'stack'); box.appendChild(say); box.appendChild(form);
+    notice(fresh ? 'Set a PIN for locked groups' : 'Locked group', box); f.focus();
+  }
+
+  // ---------------------------------------------------------------- small pieces of screen
+
+  function clock(t) { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  function logo(c) {
+    var b = el('span', 'ch-logo', (c.name.replace(/^\s*[A-Za-z]{2,3}\s*[:|]\s*/, '').trim()[0] || '?').toUpperCase());
+    if (/^https?:/.test(c.logo)) { var im = el('img'); im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.onload = function () { b.classList.add('has'); }; im.onerror = function () { im.remove(); }; im.src = secure() ? c.logo.replace(/^http:/, 'https:') : c.logo; b.appendChild(im); }
+    return b;
+  }
+  function through(s) { return Math.max(0, Math.min(100, (Date.now() - s.s) / (s.e - s.s) * 100)) + '%'; }
+  function bar(s) { var b = el('span', 'live-bar'), i = el('i'); i.style.width = through(s); b.appendChild(i); return b; }
+  function pickFile(accept, then) { var f = el('input'); f.type = 'file'; f.accept = accept; f.onchange = function () { if (f.files[0]) then(f.files[0]); }; f.click(); }
+
+  // ---------------------------------------------------------------- the Live TV page
+
+  function here() { return /^#\/live(\/|$)/.test(location.hash); }
+  var group = null, view = 0, typed = '', watching = null;
+
+  function show(part) {
+    if (part === 'playlists' || !store.playlists.length) { playlistsPage(); return; }
+    var box = el('div', 'live'); page.appendChild(box);
+    box.appendChild(el('div', 'dim pad', 'Opening Live TV\u2026'));
+    ready().then(function () {
+      if (!box.isConnected) return;
+      draw(box);
+      var late = store.playlists.filter(function (p) { return p.kind !== 'file' && (!(channels[p.id] || []).length || Date.now() - (p.loaded || 0) > FRESH); });
+      Promise.all(late.map(function (p) { return load(p).catch(function () { }); })).then(function () { // then the guides, once their channels are known
+        if (late.length && box.isConnected) draw(box);
+        store.playlists.forEach(function (p) {
+          if (p.kind !== 'file' && (channels[p.id] || []).length && Date.now() - (guideAt[p.id] || 0) > FRESH / 2) loadGuide(p).then(function () { if (box.isConnected) redraw(); });
+        });
+      });
+    });
+  }
+
+  var rows = [], timesHead = null;
+  function redraw() { rows.forEach(function (r) { r.fill(); }); if (timesHead) timesHead(); if (watching) watching.tell(); }
+  setInterval(function () { if (here() && !document.hidden) redraw(); }, MIN);
+  var wide = window.matchMedia('(min-width:900px)');
+  (wide.addEventListener ? wide.addEventListener.bind(wide, 'change') : wide.addListener.bind(wide))(function () { var b = document.querySelector('.live'); if (b && rows.length) draw(b); });
+
+  function draw(box) {
+    var all = groups(), side = el('div', 'live-side'), main = el('div', 'live-main'); rows = []; timesHead = null;
+    box.textContent = '';
+    var total = all.reduce(function (n, g) { return n + g.list.length; }, 0);
+    if (!total) {
+      var none = el('div', 'pad stack'), why = store.playlists.filter(function (p) { return p.error; })[0];
+      none.appendChild(el('h2', null, busyNow() ? 'Getting your channels\u2026' : 'No channels yet'));
+      if (why) none.appendChild(el('div', 'dim', why.error));
+      none.appendChild(link('pill primary', 'Your playlists', '#/live/playlists')); none.firstChild.style.margin = 0;
+      box.appendChild(none); return;
+    }
+    var list = [[FAVS, byKeys(store.favs).length], [RECENT, byKeys(store.recent).length], [ALL, total]].filter(function (g) { return g[1]; }).concat(all.map(function (g) { return [g.name, g.list.length]; }));
+    if (!list.some(function (g) { return g[0] === group; }) || (group && shut(group))) group = (list.filter(function (g) { return !shut(g[0]); })[0] || list[0])[0];
+    list.forEach(function (g) {
+      var b = button('live-group' + (g[0] === group ? ' on' : ''), null, function () {
+        function go() { group = g[0]; typed = ''; draw(box); var on = box.querySelector('.live-group.on'); if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: 'nearest', inline: 'center' }); } }
+        if (shut(g[0])) askPin(go); else go();
+      });
+      b.appendChild(el('span', 'one', label(g[0]))); b.appendChild(el('span', 'n', shut(g[0]) ? '\uD83D\uDD12' : String(g[1])));
+      side.appendChild(b);
+    });
+
+    var top = el('div', 'live-top'), title = el('h2', 'one'), field = el('input', 'field'), body = el('div', 'live-rows'), head = el('div', 'live-head');
+    field.type = 'search'; field.placeholder = 'Find a channel or what\u2019s on'; field.value = typed; field.setAttribute('aria-label', field.placeholder);
+    var wait = 0; field.addEventListener('input', function () { clearTimeout(wait); wait = setTimeout(function () { typed = field.value; fill(); }, 200); });
+    top.appendChild(title); top.appendChild(field);
+    top.appendChild(button('pill', 'Group\u2026', function () { groupMenu(box); }));
+    top.appendChild(link('pill', 'Playlists', '#/live/playlists'));
+    main.appendChild(top);
+    store.playlists.forEach(function (p) { if (p.error) main.appendChild(el('div', 'live-note dim', p.name + ': ' + p.error + ((channels[p.id] || []).length ? ' Showing the channels kept from last time.' : ''))); });
+    if (wide.matches) main.appendChild(head);
+    main.appendChild(body); box.appendChild(side); box.appendChild(main);
+
+    if (wide.matches) {
+      timesHead = function () {
+        head.textContent = '';
+        var move = el('div', 'live-move'), from = start();
+        var back = button('step', '\u2039', function () { view--; redraw(); }), on = button('step', '\u203A', function () { view++; redraw(); });
+        back.setAttribute('aria-label', 'Earlier'); on.setAttribute('aria-label', 'Later'); back.disabled = view <= -1; on.disabled = view >= 5;
+        move.appendChild(back); move.appendChild(button('pill', 'Now', function () { view = 0; redraw(); })); move.appendChild(on); head.appendChild(move);
+        var times = el('div', 'live-times');
+        for (var t = from; t < from + SPAN; t += 30 * MIN) { var x = el('span', null, clock(t)); x.style.left = (t - from) / SPAN * 100 + '%'; times.appendChild(x); }
+        head.appendChild(times);
+      };
+      timesHead();
+    }
+    function fill() {
+      var found = typed.trim() ? search(typed) : listOf(group, all), at = 0; rows = []; body.textContent = '';
+      title.textContent = typed.trim() ? (found.length ? found.length + (found.length === 1 ? ' match' : ' matches') : 'Nothing by that name') : label(group);
+      // A group can hold thousands, so rows are made as they come near.
+      var end = el('div', 'live-end'); body.appendChild(end);
+      function more() { var upto = Math.min(found.length, at + 50); for (; at < upto; at++) { var r = row(found[at], found, box); rows.push(r); body.insertBefore(r.node, end); } if (at >= found.length) { eye.disconnect(); end.remove(); } }
+      var eye = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { more(); if (end.isConnected) { eye.unobserve(end); eye.observe(end); } } }, { rootMargin: '900px' });
+      more(); if (end.isConnected) eye.observe(end);
+    }
+    fill();
+  }
+  function busyNow() { return Object.keys(busy).length > 0; }
+  function link(cls, text, to) { var a = el('a', cls, text); a.href = to; a.style.justifySelf = 'start'; return a; }
+  function start() { var half = 30 * MIN, now = Date.now(); return now - now % half + view * 2 * HOUR; }
+
+  function row(c, list, box) {
+    var node = el('div', 'live-row'), cell = button('live-ch', null, function () { play(c, list); }), name = el('span', 'live-name'), track = el('div', 'live-track');
+    cell.appendChild(logo(c)); cell.appendChild(name); node.appendChild(cell);
+    if (wide.matches) node.appendChild(track);
+    var dots = button('live-dots', '\u22EF', function () { channelMenu(c, list, box); }); dots.setAttribute('aria-label', 'More for ' + c.name); node.appendChild(dots);
+    function fill() {
+      var on = onNow(c), next = onNext(c), had = [].indexOf.call(track.children, document.activeElement);
+      name.textContent = '';
+      var first = el('span', 'live-first'); if (store.favs.indexOf(c.key) >= 0) first.appendChild(el('b', null, '\u2605 ')); first.appendChild(document.createTextNode(c.name)); name.appendChild(first);
+      if (!wide.matches) {
+        if (on) { name.appendChild(el('span', 'live-on', on.t)); name.appendChild(bar(on)); }
+        if (next) name.appendChild(el('span', 'dim live-next', clock(next.s) + '  ' + next.t));
+        return;
+      }
+      track.textContent = '';
+      var from = start(), now = Date.now(), any = false;
+      (shows[c.key] || []).forEach(function (s) {
+        if (s.e <= from || s.s >= from + SPAN) return; any = true;
+        var a = Math.max(s.s, from), z = Math.min(s.e, from + SPAN), live = s.s <= now && s.e > now;
+        var b = button('live-show' + (live ? ' now' : s.e <= now ? ' past' : ''), s.t || 'No title', function () { if (live) play(c, list); else about(c, s, list); });
+        b.style.left = (a - from) / SPAN * 100 + '%'; b.style.width = 'calc(' + (z - a) / SPAN * 100 + '% - 4px)'; b.title = s.t + '  ' + clock(s.s) + ' to ' + clock(s.e);
+        if (live) b.appendChild(bar(s)); track.appendChild(b);
+      });
+      if (!any) { var b = button('live-show none', guiding[c.source] ? 'Getting the guide\u2026' : 'No guide for this channel', function () { play(c, list); }); b.style.left = 0; b.style.width = '100%'; track.appendChild(b); }
+      if (now > from && now < from + SPAN) { var l = el('i', 'live-line'); l.style.left = (now - from) / SPAN * 100 + '%'; track.appendChild(l); }
+      if (had >= 0) (track.children[Math.min(had, track.children.length - 1)] || cell).focus({ preventScroll: true });
+    }
+    fill(); return { node: node, fill: fill };
+  }
+
+  function about(c, s, list) {
+    var box = el('div', 'stack'); box.appendChild(el('div', 'dim', c.name + '  \u00b7  ' + clock(s.s) + ' to ' + clock(s.e)));
+    if (s.p) box.appendChild(el('div', null, s.p)); if (s.d) box.appendChild(el('div', null, s.d));
+    notice(s.t || c.name, box, [['Watch this channel', function () { play(c, list); }]]);
+  }
+  function channelMenu(c, list, box) {
+    var body = el('div', 'stack live-day'), now = Date.now(), any = false;
+    (shows[c.key] || []).forEach(function (s) {
+      if (s.e <= now) return; any = true;
+      var d = el('div'), t = el('div'); t.appendChild(el('span', 'dim', clock(s.s) + '  ')); t.appendChild(el('b', null, s.t)); if (s.p) t.appendChild(el('span', 'dim', '  ' + s.p)); d.appendChild(t);
+      if (s.d) d.appendChild(el('div', 'dim', s.d)); body.appendChild(d);
+    });
+    if (!any) body.appendChild(el('div', 'dim', 'The guide has nothing for this channel.'));
+    notice(c.name, body, [
+      [store.favs.indexOf(c.key) >= 0 ? 'Remove from favorites' : 'Add to favorites', function () { favorite(c); draw(box); }],
+      ['Another player', function () { notice(c.name, 'Open this channel in a player on this device.', kit.handOver(c.url, c.name)); }],
+      ['Hide channel', function () { if (store.hidden.indexOf(c.key) < 0) store.hidden.push(c.key); keep(); draw(box); }]]);
+  }
+  function groupMenu(box) {
+    var real = group !== FAVS && group !== RECENT && group !== ALL, acts = [];
+    if (real) {
+      acts.push(['Hide this group', function () { store.hiddenGroups.push(group); keep(); draw(box); }]);
+      acts.push([locked(group) ? 'Unlock it for good' : 'Lock with a PIN', function () { askPin(function () {
+        var on = !locked(group); store.locked = store.locked.filter(function (x) { return x !== group; }); store.unlocked = store.unlocked.filter(function (x) { return x !== group; });
+        (on ? store.locked : store.unlocked).push(group); if (on) opened = false; keep(true); draw(box);
+      }); }]);
+    }
+    if (group === RECENT) acts.push(['Clear this list', function () { store.recent = []; keep(true); draw(box); }]);
+    var n = store.hidden.length + store.hiddenGroups.length;
+    if (n) acts.push(['Show all that\u2019s hidden (' + n + ')', function () { store.hidden = []; store.hiddenGroups = []; keep(); draw(box); }]);
+    notice(label(group), real ? 'A hidden group leaves this list. A locked one asks for a PIN and stays out of search.' : acts.length ? '' : 'Pick one of your provider\u2019s groups to hide or lock it.', acts);
+  }
+
+  // ---------------------------------------------------------------- playlists: adding, fixing, removing
+
+  function playlistsPage() {
+    var box = el('div', 'pad stack live-lists'), none = !store.playlists.length; page.appendChild(box);
+    box.appendChild(el('h2', null, none ? 'Live TV' : 'Your playlists'));
+    if (none) box.appendChild(el('div', null, 'Watch the channels you already have. Add the playlist link or login your TV provider gave you.'));
+    else box.appendChild(link('pill', 'Back to the channels', '#/live'));
+    var lines = el('div'); box.appendChild(lines);
+    function fill() {
+      lines.textContent = '';
+      store.playlists.forEach(function (p) {
+        var line = el('div', 'line split'), words = el('div'), acts = el('div', 'actions'), note = el('div', 'dim');
+        words.appendChild(el('div', null, p.name));
+        note.textContent = p.error || (p.channels ? p.channels + ' channels' : 'Not loaded yet') + (guideAt[p.id] ? ', with a guide' : p.guideError ? '. ' + p.guideError : '');
+        words.appendChild(note); line.appendChild(words);
+        if (p.kind !== 'file') acts.appendChild(button('pill', 'Refresh', function () {
+          note.textContent = 'Asking\u2026';
+          load(p, function (n) { if (n) note.textContent = n + ' channels\u2026'; }).then(function () { fill(); return loadGuide(p); }).then(fill, function () { fill(); if (p.blocked) blocked(p, fill); });
+        }));
+        if (p.blocked) acts.appendChild(button('pill', 'Other ways', function () { blocked(p, fill); }));
+        acts.appendChild(button('pill', 'Guide', function () { guideForm(p, fill); }));
+        acts.appendChild(button('pill', 'Remove', function () { notice('Remove ' + p.name + '?', 'Its channels and favorites go from here' + (kit.signedIn() ? ' and from your account.' : '.'), [['Remove it', function () { remove(p); keep(); fill(); if (!store.playlists.length) kit.render(); }]]); }));
+        line.appendChild(acts); lines.appendChild(line);
+      });
+    }
+    ready().then(fill);
+
+    box.appendChild(el('h2', null, none ? 'Add a playlist' : 'Add another'));
+    var kinds = el('div', 'chips flat'), form = el('form', 'stack'), kind = 'm3u', fields = {}, note = el('div', 'dim'); note.setAttribute('role', 'status');
+    function ask(k, hint, type, name) { var f = el('input', 'field'); f.placeholder = hint; f.type = type || 'text'; f.autocomplete = 'off'; f.setAttribute('autocapitalize', 'off'); f.spellcheck = false; f.setAttribute('aria-label', hint); if (name) f.name = name; fields[k] = f; form.appendChild(f); }
+    function build() {
+      kinds.textContent = ''; form.textContent = ''; fields = {};
+      [['m3u', 'Playlist link'], ['xtream', 'Xtream login'], ['file', 'Playlist file']].forEach(function (k) { kinds.appendChild(button('chip' + (kind === k[0] ? ' on' : ''), k[1], function () { kind = k[0]; note.textContent = ''; build(); })); });
+      if (kind === 'm3u') ask('url', 'Playlist address (M3U)', 'url');
+      if (kind === 'xtream') { ask('url', 'Server address'); ask('user', 'Username'); ask('pass', 'Password', 'password'); }
+      if (kind !== 'file') { ask('name', 'Name for it (optional)'); form.appendChild(el('button', 'pill primary', 'Add playlist')); }
+      else {
+        form.appendChild(el('div', 'dim', 'For a playlist saved on this device (.m3u or .m3u8). Use this when a provider doesn\u2019t let web pages read its link.'));
+        form.appendChild(button('pill primary', 'Choose the file', function () { pickFile('.m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain', function (f) { fromFile(f, null, note); }); }));
+      }
+    }
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); if (kind === 'file') return;
+      var url = fields.url.value.trim(), p;
+      if (!url) { fields.url.focus(); return; }
+      if (kind === 'xtream') {
+        if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
+        p = { kind: 'xtream', url: url.replace(/\/(player_api\.php|get\.php).*$/i, '').replace(/\/+$/, ''), user: fields.user.value.trim(), pass: fields.pass.value.trim() };
+        if (!p.user || !p.pass) { note.textContent = 'It needs the username and the password too.'; return; }
+      } else { if (!/^https?:\/\//i.test(url)) { note.textContent = 'The address starts with http:// or https://'; return; } p = fromLink(url); }
+      p.name = fields.name.value.trim(); p.format = 'ts'; p.guide = ''; p.shift = 0;
+      p = add(p); keep(); note.textContent = 'Asking ' + hostOf(p) + '\u2026';
+      load(p, function (n) { if (n) note.textContent = n + ' channels\u2026'; }).then(function () { toChannels(); }, function (err) { note.textContent = err.message; fill(); if (err.kind === 'blocked') blocked(p, fill); });
+    });
+    build(); box.appendChild(kinds); box.appendChild(form); box.appendChild(note);
+    box.appendChild(el('div', 'dim small', 'Phone TV has no channels of its own. Your playlists stay in this browser' + (kit.signedIn() ? ' and in your Phone TV account.' : ', and in your account if you sign in to one.')
+      + ' A browser plays channels sent over a secure address (https) by providers that allow web pages. For the rest, each channel can be opened in VLC or another player, and the Android app has none of these limits.'));
+  }
+
+  function toChannels() { if (location.hash === '#/live') kit.render(); else kit.go('#/live'); }
+  function fromFile(f, into, note) {
+    var p = into || { id: Date.now().toString(36), kind: 'file', url: '', user: '', name: f.name.replace(/\.[^.]+$/, ''), guide: '' }, reader = m3uReader(p);
+    if (note) note.textContent = 'Reading\u2026';
+    return pieces(f.stream(), reader.take).then(reader.end).then(function (list) { if (!into) add(p); return took(p, list); })
+      .then(function () { keep(); toChannels(); }, function (e) { var why = e.kind ? e.message.replace(/^.* didn\u2019t send a playlist.*$/, 'That file isn\u2019t an M3U playlist.') : 'That file couldn\u2019t be read.'; if (note) note.textContent = why; else notice('That didn\u2019t work', why); });
+  }
+  /** The provider won't let a page read its playlist. A person still can: save it, then open the file here. */
+  function blocked(p, done) {
+    var link = p.kind === 'xtream' ? server(p) + '/get.php?username=' + encodeURIComponent(p.user) + '&password=' + encodeURIComponent(p.pass) + '&type=m3u_plus&output=ts' : p.url;
+    var box = el('div', 'stack'); box.appendChild(el('div', null, p.error));
+    box.appendChild(el('div', 'dim', 'You can still bring your channels in: save the playlist from its address, then open the saved file here. Channels that a browser can\u2019t play open in VLC or another player. The Android app has none of these limits.'));
+    var save = el('a', 'pill primary', '1. Save the playlist'); save.href = link; save.target = '_blank'; save.rel = 'noopener noreferrer'; save.download = 'playlist.m3u'; save.style.justifySelf = 'start'; box.appendChild(save);
+    var pick = button('pill', '2. Open the saved file', function () { pickFile('.m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain', function (f) { kit.closeNotice(); fromFile(f, p).then(done); }); }); pick.style.justifySelf = 'start'; box.appendChild(pick);
+    notice('This provider is closed to web pages', box);
+  }
+  function guideForm(p, done) {
+    var form = el('form', 'stack'), f = el('input', 'field'), say = el('div', 'dim', 'The guide usually comes with the playlist. If yours has its own address (XMLTV), or you have the file, give it here.'), acts = el('div', 'actions');
+    f.type = 'url'; f.placeholder = 'Guide address (XMLTV)'; f.setAttribute('aria-label', f.placeholder); f.value = p.guide || '';
+    acts.appendChild(el('button', 'pill primary', 'Use this address'));
+    acts.appendChild(button('pill', 'Open a guide file', function () { pickFile('.xml,.gz,.xmltv,text/xml,application/xml,application/gzip', function (file) { say.textContent = 'Reading\u2026'; readGuide(p, file.stream()).then(function () { kit.closeNotice(); done(); }, function (e) { say.textContent = e.kind ? e.message : 'That file couldn\u2019t be read.'; }); }); }));
+    form.appendChild(say); form.appendChild(f); form.appendChild(acts);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); p.guide = f.value.trim(); keep(); say.textContent = 'Asking\u2026';
+      loadGuide(p).then(function () { if (p.guideError) say.textContent = p.guideError; else { kit.closeNotice(); done(); } });
+    });
+    notice('Guide for ' + p.name, form);
+  }
+
+  // ---------------------------------------------------------------- the player
+
+  /** The ways to play one address, best first. Providers offer most streams as HLS too, which browsers take more readily. */
+  function ways(url) {
+    var bare = url.split('?')[0].toLowerCase(), hls = window.Hls && window.Hls.isSupported(), native = document.createElement('video').canPlayType('application/vnd.apple.mpegurl'), out = [];
+    function asHls(u) { addresses(u).forEach(function (a) { if (hls) out.push(['hls', a]); if (native) out.push(['video', a]); }); }
+    function asTs(u) { if (window.MediaSource || window.ManagedMediaSource) addresses(u).forEach(function (a) { out.push(['ts', a]); }); }
+    if (/\.m3u8?$/.test(bare)) asHls(url);
+    else if (/\.ts$/.test(bare)) { if (/^https?:\/\/[^\/]+\/(live\/)?[^\/]+\/[^\/]+\/\d+\.ts$/.test(bare)) asHls(url.replace(/\.ts(\?|$)/i, '.m3u8$1')); asTs(url); }
+    else if (/^https?:\/\/[^\/]+\/(live\/)?[^\/]+\/[^\/]+\/\d+$/.test(bare)) { asHls(url.replace(/(\/\d+)(\?|$)/, '$1.m3u8$2')); asTs(url); }
+    else { asHls(url); asTs(url); addresses(url).forEach(function (a) { out.push(['video', a]); }); }
+    return out;
+  }
+  var tsLoading = null;
+  function tsPlayer() {
+    if (window.mpegts) return Promise.resolve();
+    return tsLoading || (tsLoading = new Promise(function (ok, no) { var s = el('script'); s.src = 'mpegts.js'; s.onload = ok; s.onerror = function () { tsLoading = null; no(); }; document.head.appendChild(s); }));
+  }
+  var worked = {}, cannot = {}; // by server, for as long as the page is open: which way plays there, and which servers play none
+
+  function play(c, list) {
+    if (watching) { watching.to(c); return; }
+    var box = el('div', 'live-player'), video = el('video'), banner = el('div', 'live-banner'), info = el('div', 'live-info'), acts = el('div', 'actions'), mid = el('div', 'live-mid'), top = el('div', 'top');
+    var engine = null, turn = 0, timer = 0, hide = 0, back = document.activeElement, slips = 0;
+    box.id = 'player'; video.playsInline = true; video.autoplay = true;
+    var shutIt = button('pill', 'Back to the guide', leave); top.appendChild(shutIt);
+    box.appendChild(video); box.appendChild(mid); box.appendChild(top); banner.appendChild(info); banner.appendChild(acts); box.appendChild(banner); document.body.appendChild(box);
+    var star = button('pill', '', function () { favorite(c); tell(); }), quiet = button('pill', 'Mute', function () { video.muted = !video.muted; });
+    acts.appendChild(button('pill', '\u25B2 Channel', function () { step(1); })); acts.appendChild(button('pill', '\u25BC Channel', function () { step(-1); }));
+    acts.appendChild(star); acts.appendChild(quiet);
+    if (box.requestFullscreen || video.webkitEnterFullscreen) acts.appendChild(button('pill', 'Full screen', full));
+    acts.appendChild(button('pill', 'Another player', function () { notice(c.name, 'Open this channel in a player on this device.', kit.handOver(c.url, c.name)); }));
+    video.addEventListener('volumechange', function () { quiet.textContent = video.muted ? 'Sound on' : 'Mute'; });
+
+    function full() { if (document.fullscreenElement) document.exitFullscreen(); else if (box.requestFullscreen) box.requestFullscreen().catch(function () { }); else video.webkitEnterFullscreen(); }
+    function step(by) { var at = list.indexOf(c); to(list[(at + by + list.length) % list.length]); }
+    function tell() { // what the banner says
+      var on = onNow(c), next = onNext(c); info.textContent = '';
+      info.appendChild(logo(c)); var w = el('div', 'live-words'); w.appendChild(el('div', 'dim one', (c.number ? c.number + '  ' : '') + c.name)); w.appendChild(el('div', 'live-title', on ? on.t : c.name));
+      if (on) { w.appendChild(el('div', 'dim one', clock(on.s) + ' to ' + clock(on.e) + (on.p ? '  \u00b7  ' + on.p : ''))); w.appendChild(bar(on)); }
+      if (next) w.appendChild(el('div', 'dim one', 'Next, ' + clock(next.s) + ': ' + next.t));
+      info.appendChild(w); star.textContent = store.favs.indexOf(c.key) >= 0 ? '\u2605 Favorite' : '\u2606 Favorite';
+    }
+    function awake() { box.classList.remove('idle'); clearTimeout(hide); hide = setTimeout(function () { if (!mid.textContent && !video.paused && !kit.noticeOpen()) { box.classList.add('idle'); if (banner.contains(document.activeElement) || document.activeElement === shutIt) document.activeElement.blur(); } }, 5000); }
+    function stop() {
+      turn++; clearTimeout(timer);
+      if (engine) { try { engine.destroy(); } catch (e) { /* already gone */ } engine = null; }
+      video.pause(); video.removeAttribute('src'); video.load();
+    }
+    function host(u) { try { return new URL(u).host; } catch (e) { return u; } }
+
+    function to(other) {
+      c = other; stop(); mid.textContent = ''; slips = 0; tell(); awake();
+      var h = host(c.url), all = ways(c.url), best = worked[h];
+      if (best != null) all.sort(function (a, b) { return (b[0] === best) - (a[0] === best); });
+      store.recent = [c.key].concat(store.recent.filter(function (k) { return k !== c.key; })).slice(0, 30); keep(true);
+      if (cannot[h] >= 3 || !all.length) { sorry(); return; } // three channels of this server failed in a row: straight to the other ways
+      mid.appendChild(el('div', 'live-spin')); attempt(all, turn);
+    }
+    function attempt(all, mine) {
+      if (mine !== turn) return;
+      clearTimeout(timer);
+      if (engine) { try { engine.destroy(); } catch (e) { } engine = null; }
+      var w = all.shift(); if (!w) { var h = host(c.url); cannot[h] = (cannot[h] || 0) + 1; stop(); sorry(); return; }
+      var moved = false, going = false;
+      function next() { if (moved || mine !== turn) return; moved = true; clearTimeout(timer); video.removeEventListener('playing', good); video.removeEventListener('error', bad); attempt(all, mine); }
+      function bad() { if (!going) next(); else slipped(); }
+      function good() { if (going || mine !== turn) return; going = true; clearTimeout(timer); mid.textContent = ''; var h = host(c.url); worked[h] = w[0]; cannot[h] = 0; awake(); }
+      function slipped() { // it was playing and broke off: picked up again a few times, a little later each time
+        if (moved || mine !== turn) return; moved = true; video.removeEventListener('playing', good); video.removeEventListener('error', bad);
+        if (++slips > 4) { stop(); sorry(true); return; }
+        mid.textContent = ''; mid.appendChild(el('div', 'live-spin')); timer = setTimeout(function () { attempt([w], mine); }, slips * 1500);
+      }
+      video.addEventListener('playing', good); video.addEventListener('error', bad);
+      timer = setTimeout(next, w[0] === 'video' && window.Hls && window.Hls.isSupported() ? 8000 : 15000);
+      function begin() { var r = video.play(); if (r) r.catch(function (e) { if (e.name === 'NotAllowedError' && !video.muted) { video.muted = true; video.play().catch(function () { }); } }); }
+      if (w[0] === 'hls') {
+        engine = new window.Hls({ manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 9000, maxLoadTimeMs: 10000, timeoutRetry: null, errorRetry: null } } });
+        engine.on(window.Hls.Events.ERROR, function (e, d) {
+          if (!d.fatal) return;
+          // The server answered, and it was no: the browser's own HLS would hear the same from that address.
+          if (!going && d.response && d.response.code >= 400 && all[0] && all[0][0] === 'video' && all[0][1] === w[1]) all.shift();
+          bad();
+        });
+        engine.on(window.Hls.Events.MANIFEST_PARSED, begin); engine.loadSource(w[1]); engine.attachMedia(video);
+      } else if (w[0] === 'ts') {
+        tsPlayer().then(function () {
+          if (moved || mine !== turn) return;
+          if (!window.mpegts.isSupported()) { next(); return; }
+          window.mpegts.LoggingControl.enableAll = false;
+          engine = window.mpegts.createPlayer({ type: 'mpegts', isLive: true, url: w[1], cors: true }, { enableWorker: false, liveBufferLatencyChasing: false, lazyLoad: false, autoCleanupSourceBuffer: true });
+          engine.on(window.mpegts.Events.ERROR, bad); engine.on(window.mpegts.Events.LOADING_COMPLETE, function () { if (going) bad(); });
+          engine.attachMediaElement(video); engine.load(); begin();
+        }, next);
+      } else { video.src = w[1]; begin(); }
+    }
+    function sorry(broke) {
+      mid.textContent = ''; box.classList.remove('idle');
+      var card = el('div', 'panel'), http = /^http:/i.test(c.url) && secure() && !own(c.url);
+      card.appendChild(el('h2', null, broke ? 'The channel stopped' : 'This channel can\u2019t play in a browser'));
+      card.appendChild(el('div', 'dim', broke ? 'The provider stopped sending it. It may be busy, or your account may be in use on another screen.'
+        : http ? 'It is sent over an address that isn\u2019t secure (http), and browsers don\u2019t open those from a web page. VLC and the Phone TV app play it.'
+          : 'The channel may be off the air, its provider may not allow web pages, or it is in a format browsers don\u2019t have. VLC and the Phone TV app can usually play it.'));
+      var a = el('div', 'actions'); if (broke) a.appendChild(button('pill primary', 'Try again', function () { to(c); }));
+      kit.handOver(c.url, c.name).forEach(function (x, i) { a.appendChild(button('pill' + (!broke && !i ? ' primary' : ''), x[0], x[1])); });
+      if (!broke) a.appendChild(button('pill', 'Try again', function () { cannot[host(c.url)] = 0; to(c); }));
+      card.appendChild(a); mid.appendChild(card); a.firstChild.focus();
+    }
+
+    function keys(e) {
+      if (kit.noticeOpen()) return;
+      var k = e.key, line = [shutIt].concat([].slice.call((mid.querySelector('.actions') || acts).children)), at = line.indexOf(document.activeElement), taken = true;
+      if (k === 'ArrowUp' || k === 'PageUp' || k === 'ChannelUp') step(1);
+      else if (k === 'ArrowDown' || k === 'PageDown' || k === 'ChannelDown') step(-1);
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') line[at < 0 ? 1 : Math.max(0, Math.min(line.length - 1, at + (k === 'ArrowLeft' ? -1 : 1)))].focus();
+      else if (k === 'Escape' || k === 'Backspace' || k === 'GoBack') { if (!document.fullscreenElement || k !== 'Escape') leave(); }
+      else if (k === 'm') video.muted = !video.muted; else if (k === 'f') full(); else taken = false;
+      if (taken) { e.preventDefault(); e.stopPropagation(); }
+      awake();
+    }
+    document.addEventListener('keydown', keys, true);
+    box.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') awake(); });
+    var y0 = null; box.addEventListener('touchstart', function (e) { y0 = e.touches.length === 1 && e.target === video ? e.touches[0].clientY : null; }, { passive: true });
+    box.addEventListener('touchend', function (e) { if (y0 == null) return; var d = e.changedTouches[0].clientY - y0; y0 = null; if (Math.abs(d) > 60) { e.preventDefault(); step(d < 0 ? 1 : -1); } });
+    video.addEventListener('click', function () { if (box.classList.contains('idle')) awake(); else { clearTimeout(hide); box.classList.add('idle'); } });
+
+    // The browser's own Back closes the player and lands on the guide.
+    var pushed = true; history.pushState({ live: 1 }, '');
+    function popped() { pushed = false; end(); }
+    window.addEventListener('popstate', popped);
+    function leave() { if (pushed) history.back(); else end(); }
+    function end() {
+      if (!watching) return; watching = null; stop(); clearTimeout(hide); window.removeEventListener('popstate', popped); document.removeEventListener('keydown', keys, true);
+      if (document.fullscreenElement) document.exitFullscreen(); box.remove(); redraw(); if (back && back.isConnected) back.focus({ preventScroll: true });
+    }
+    watching = { to: to, end: end, tell: tell };
+    to(c); shutIt.blur();
+  }
+
+  // ---------------------------------------------------------------- the account
+
+  var LISTS = { iptvFavs: 'favs', iptvHidden: 'hidden', iptvHiddenGroups: 'hiddenGroups' };
+  function mineToSend() { return store.playlists.filter(function (p) { return p.kind !== 'file' && !own(p.url); }); } // a file on this computer is no use to another
+  /** Takes in the account's Live TV and says what the account should hold now. `news` is true when another device wrote it. */
+  function exchange(theirs, news, seen) {
+    var other = theirs && Array.isArray(theirs.playlists) ? theirs.playlists.filter(function (p) { return p && p.url; }) : null, fresh = false;
+    if (other) {
+      var had = other.map(which);
+      mineToSend().forEach(function (p) {
+        if (had.indexOf(which(p)) < 0 && seen.indexOf(which(p)) >= 0) { remove(p); fresh = true; return; } // taken out elsewhere
+        var same = other[had.indexOf(which(p))];
+        if (same && same.id && same.id !== p.id) { // the same playlist under two numbers: the account's is used, since favorites are kept by it
+          var old = p.id, list = channels[old] || []; delete channels[old]; drop('ch:' + old); drop('tv:' + old); list.forEach(function (c) { delete byKey[c.key]; });
+          ['favs', 'hidden', 'recent'].forEach(function (k) { store[k] = store[k].map(function (x) { return x.indexOf(old + '|') === 0 ? same.id + x.slice(old.length) : x; }); });
+          p.id = same.id; p.loaded = 0; fresh = true;
+        }
+      });
+      var have = store.playlists.map(which);
+      other.forEach(function (p) { if (have.indexOf(which(p)) < 0 && seen.indexOf(which(p)) < 0) { store.playlists.push(JSON.parse(JSON.stringify(p))); fresh = true; } });
+    }
+    var set = theirs && theirs.settings || {};
+    if (theirs) Object.keys(set).forEach(function (k) {
+      if (!LISTS[k]) { store.passed[k] = set[k]; return; }
+      if (!news) return;
+      try { var v = JSON.parse(set[k].v); if (Array.isArray(v)) store[LISTS[k]] = v; } catch (e) { /* left as it is */ }
+    });
+    if (fresh) readied = null;
+    keep(true);
+    var out = {}; Object.keys(store.passed).forEach(function (k) { out[k] = store.passed[k]; });
+    Object.keys(LISTS).forEach(function (k) { if (store[LISTS[k]].length || set[k]) out[k] = { t: 's', v: JSON.stringify(store[LISTS[k]]) }; });
+    return { playlists: mineToSend().map(function (p) { var o = JSON.parse(JSON.stringify(p)); ['loaded', 'channels', 'onDemand', 'error', 'blocked', 'guideError'].forEach(function (k) { delete o[k]; }); return o; }), settings: out };
+  }
+
+  return {
+    show: show,
+    stop: function () { if (watching) watching.end(); rows = []; timesHead = null; },
+    any: function () { return store.playlists.length > 0; },
+    exchange: exchange,
+    sent: function () { return mineToSend().map(which); },
+    forget: function () { store.playlists.slice().forEach(remove); store = shape({}); channels = {}; shows = {}; byKey = {}; readied = null; opened = false; localStorage.removeItem('phonetv.live'); },
+    test: { m3uReader: m3uReader, guideReader: guideReader, inOrder: inOrder, stamp: stamp, ways: ways, addresses: addresses, plain: plain, javaHash: javaHash, channels: channels, store: function () { return store; } }
+  };
+};

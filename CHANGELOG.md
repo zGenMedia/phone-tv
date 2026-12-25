@@ -3,6 +3,18 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## Web version (2026-12-25)
+
+### Added
+- **Live TV.** Add a playlist link, an Xtream login or a playlist file. Groups,
+  favorites, recent channels, search by channel or by what is on, a TV guide
+  on wide screens and what's on now and next on phones. Groups and channels can
+  be hidden, and groups locked with a PIN.
+- With an account, playlists, favorites and hidden channels are shared with the
+  Android app. A playlist opened from a file stays in that browser.
+- A browser only plays channels sent over https by providers that allow web
+  pages. For the others there is Open in VLC, a playlist file and Copy the link.
+
 ## 0.62.1 (2026-12-25)
 
 ### Fixed

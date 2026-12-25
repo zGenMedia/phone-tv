@@ -40,9 +40,9 @@ Phone TV is a free, open-source suite that brings a TV-style launcher, a media l
 | **TV box or stick** (Shield, Google TV, Fire TV) | The same app with full remote support, in front of the stock home screen | Sideload the same APK |
 | **Windows PC** | A computer app, no emulator. Installer or portable zip. Updates from inside the app | [Download page](https://zgenmedia.github.io/phone-tv/download.html) |
 | **Mac** (Apple chip or Intel) | A computer app, no emulator. Updates from inside the app | [Download page](https://zgenmedia.github.io/phone-tv/download.html) |
-| **Any browser** | Catalog, library and Trakt, with Watch opening Netflix, Prime Video and the other services you have, plus your own add-ons. Laid out for phones, tablets and desktops. Nothing to install | [Open the web version](https://zgenmedia.github.io/phone-tv/app/) |
+| **Any browser** | Catalog, library and Trakt, with Watch opening Netflix, Prime Video and the other services you have, plus your own add-ons. Live TV from your own playlists, where the provider allows web pages. Laid out for phones, tablets and desktops. Nothing to install | [Open the web version](https://zgenmedia.github.io/phone-tv/app/) |
 
-The Android app has the most in it. The computer app and the web version cover browsing, add-ons, the library and playing; launcher features and Live TV are in the Android app. An iPhone and iPad edition is in `ios/` and is not released yet.
+The Android app has the most in it. The computer app and the web version cover browsing, add-ons, the library and playing; launcher features and Plex are in the Android app, and Live TV is in the Android app and the web version. An iPhone and iPad edition is in `ios/` and is not released yet.
 
 New here? A fresh install asks one question: **Try the demo** (a ready-made look and a sample list, nothing signed in, nothing plays until you add your own add-ons) or **Set it up myself** (the set-up guide).
 
@@ -257,4 +257,4 @@ The web version is the static page in `docs/app/`.
 The computer app includes software from other projects: VLC's engine libVLC (LGPL-2.1 or later, with plug-ins
 under the GPL), vlcj and vlcj-javafx (GPL-3.0), TwelveMonkeys ImageIO (BSD 3-Clause), OpenJFX and the Java runtime (GPL-2.0 with the Classpath
 exception), JNA (LGPL-2.1 or Apache-2.0) and Android's org.json (Apache-2.0). The web version loads hls.js
-(Apache-2.0).
+(Apache-2.0) and includes mpegts.js (Apache-2.0).

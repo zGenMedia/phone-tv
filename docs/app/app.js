@@ -5,7 +5,7 @@
   'use strict';
   var CINEMETA = 'https://v3-cinemeta.strem.io';
   var GENRES = ['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller'];
-  var TABS = [['', 'For you'], ['movies', 'Movies'], ['shows', 'Shows'], ['list', 'Library'], ['addons', 'Add-ons'], ['setup', 'Setup']];
+  var TABS = [['', 'For you'], ['movies', 'Movies'], ['shows', 'Shows'], ['live', 'Live TV'], ['list', 'Library'], ['addons', 'Add-ons'], ['setup', 'Setup']];
   var page = document.getElementById('page'), layer = document.getElementById('layer'), tabs = document.getElementById('tabs');
   var seen = {}; // titles met while browsing, so a page opens with its name and picture at once
 
@@ -13,7 +13,7 @@
 
   var setup = null;
   try { setup = JSON.parse(localStorage.getItem('phonetv.setup') || 'null'); } catch (e) { setup = null; }
-  var manifests = {};
+  var manifests = {}, live = null;
   try { manifests = JSON.parse(localStorage.getItem('phonetv.manifests') || '{}'); } catch (e) { manifests = {}; }
 
   /** Copies times from one list of removals to another, the later one winning, and drops the oldest past 400. */
@@ -143,16 +143,16 @@
     return mine.filter(function (x) { return theirs.indexOf(x) >= 0 || before.indexOf(x) < 0; })
       .concat(theirs.filter(function (x) { return mine.indexOf(x) < 0 && before.indexOf(x) < 0; }));
   }
-  // What an account holds: history, where things were stopped, the add-ons, and Live TV. This version has no Live TV,
-  // so it hands that part back as it came and keeps none of it here. On or off, looks and the saved list stay put.
+  // What an account holds: history, where things were stopped, the add-ons, and Live TV (see live.js).
+  // On or off, looks and the saved list stay put.
   function shareable() { return setup.addons.map(baseOf).filter(function (b) { return !/^https?:\/\/(localhost|127\.)/.test(b); }); } // one on this computer is no use to another
-  function accountCopy(theirs) {
+  function accountCopy(theirs, tv) {
     var gone = travels(setup.library.gone), h = {}; Object.keys(gone).forEach(function (k) { if (/^h:/.test(k)) h[k] = gone[k]; });
     var places = cleanList(setup.progress, true); if (Object.keys(setup.progressGone).length) places.push({ id: '', gone: travels(setup.progressGone) });
     var out = { phoneTvSetup: 1, version: 'web', library: { watched: cleanList(setup.library.watched, false), gone: h }, progress: places };
     if (account.logins) out.addons = shareable().map(function (b) { return b + '/manifest.json'; });
     else if (theirs && theirs.addons) out.addons = theirs.addons;
-    if (theirs && theirs.iptv) out.iptv = theirs.iptv;
+    if (tv) out.iptv = tv;
     return out;
   }
   function accountTake(theirs) { // what was added on either side is on both after this, and so is what was removed
@@ -175,14 +175,14 @@
   }
   // Whose list this browser holds. It outlives signing out, so the next person to sign in isn't handed it.
   function listOf() { return localStorage.getItem('phonetv.account.listOf') || ''; }
-  function holdsList() { return !!setup && (setup.addons.length + setup.library.watched.length + setup.progress.length) > 0; }
+  function holdsList() { return !!setup && (setup.addons.length + setup.library.watched.length + setup.progress.length) > 0 || live.any(); }
   function someoneElses() { return !!account && !!listOf() && listOf() !== account.id && holdsList(); }
   function accountSync() {
     if (!account || accountBusy || someoneElses()) return Promise.resolve(false);
     accountBusy = true; clearTimeout(accountTimer); accountTimer = 0;
     return accountToken().then(function (token) {
       return api('GET', '/rest/v1/setups?select=data,updated_at', token).then(function (rows) {
-        var row = rows && rows[0], changed = false;
+        var row = rows && rows[0], changed = false, tv = row && row.data && row.data.iptv;
         if (!setup) setup = tidy({});
         if (!account.rev) { setup.library.gone = {}; setup.progressGone = {}; } // removals from before this sign-in aren't this account's
         if (row && row.data && row.data.phoneTvSetup === 1) {
@@ -190,9 +190,10 @@
           accountTake(row.data);
           localStorage.setItem('phonetv.setup', JSON.stringify(setup));
         }
+        if (account.logins) tv = live.exchange(tv, changed, account.lists || []);
         return api('POST', '/rest/v1/setups?on_conflict=user_id&select=updated_at', token,
-          { user_id: account.id, data: accountCopy(row && row.data), updated_at: 'now()' }, 'resolution=merge-duplicates,return=representation').then(function (back) {
-          account.rev = back && back[0] ? back[0].updated_at : ''; account.synced = Date.now(); if (account.logins) account.seen = shareable(); accountKeep(); localStorage.setItem('phonetv.account.listOf', account.id);
+          { user_id: account.id, data: accountCopy(row && row.data, tv), updated_at: 'now()' }, 'resolution=merge-duplicates,return=representation').then(function (back) {
+          account.rev = back && back[0] ? back[0].updated_at : ''; account.synced = Date.now(); if (account.logins) { account.seen = shareable(); account.lists = live.sent(); } accountKeep(); localStorage.setItem('phonetv.account.listOf', account.id);
           return changed;
         });
       });
@@ -205,17 +206,17 @@
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden && account && accountTimer) accountSync().catch(function () { });
-    if (!document.hidden && account && Date.now() - (account.synced || 0) > 5 * 60000) accountSync().then(function (changed) { if (changed) render(); }, function () { });
+    if (!document.hidden && account && Date.now() - (account.synced || 0) > 5 * 60000) accountSync().then(function (changed) { if (changed && !document.getElementById('player')) render(); }, function () { });
   });
   function signedIn(o, typed) {
     account = sessionOf(o, typed); account.logins = true; accountKeep(); // the form said add-on links go with it
     if (!someoneElses()) return accountSync();
     return new Promise(function (ok, fail) {
       function on(keepIt) {
-        if (!keepIt) { setup.library.watched = []; setup.library.gone = {}; setup.progress = []; setup.progressGone = {}; setup.addons = []; }
+        if (!keepIt) { setup.library.watched = []; setup.library.gone = {}; setup.progress = []; setup.progressGone = {}; setup.addons = []; live.forget(); }
         localStorage.setItem('phonetv.account.listOf', account.id); accountSync().then(ok, fail);
       }
-      notice('Whose setup is this?', 'This browser has history or add-ons from another account. They haven\u2019t been added to ' + account.name + '. Using only yours takes them out of this browser.',
+      notice('Whose setup is this?', 'This browser has history, add-ons or playlists from another account. They haven\u2019t been added to ' + account.name + '. Using only yours takes them out of this browser.',
         [['Use only mine', function () { on(false); }], ['Put them together', function () { on(true); }]], function () { ok(false); });
     });
   }
@@ -1237,6 +1238,20 @@
       ['Copy the link', function () { if (navigator.clipboard) navigator.clipboard.writeText(url); }]]);
   }
 
+  /** The ways to open an address in a player outside of the browser, as buttons for a notice. */
+  function handOver(url, name) {
+    var phone = /Android/i.test(navigator.userAgent), apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return [
+      ['Open in VLC', function () {
+        var bare = url.replace(/#.*$/, '');
+        if (phone) location.href = 'intent://' + bare.replace(/^https?:\/\//, '') + '#Intent;scheme=' + bare.split(':')[0] + ';action=android.intent.action.VIEW;package=org.videolan.vlc;type=video/*;S.title=' + encodeURIComponent(name || 'Phone TV') + ';end';
+        else if (apple) location.href = 'vlc-x-callback://x-callback-url/stream?url=' + encodeURIComponent(bare);
+        else vlcFile(bare, name);
+      }],
+      ['Download a playlist file', function () { var a = el('a'); a.href = URL.createObjectURL(new Blob(['#EXTM3U\n#EXTINF:-1,' + (name || 'Phone TV') + '\n' + url + '\n'], { type: 'audio/x-mpegurl' })); a.download = 'phone-tv.m3u'; document.body.appendChild(a); a.click(); a.remove(); }],
+      ['Copy the link', function () { if (navigator.clipboard) navigator.clipboard.writeText(url); }]];
+  }
+
   function play(s, name) {
     if (s.ytId && !s.url) { window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(s.ytId), '_blank', 'noopener'); return; }
     if (!/^https?:\/\//.test(s.url || '')) {
@@ -1249,17 +1264,7 @@
     function close() { if (hls) hls.destroy(); video.pause(); video.removeAttribute('src'); video.load(); box.remove(); document.removeEventListener('keydown', keys, true); }
     function keys(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
     function elsewhere() {
-      var body = el('div', 'dim', 'Browsers can\u2019t play every kind of film file (MKV, HEVC and some sound formats are common ones). Open it in a player on this device instead. The playlist file opens in VLC or any player with a double click.');
-      var phone = /Android/i.test(navigator.userAgent), apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      notice('Play it in another player', body, [
-        ['Download a playlist file', function () { var a = el('a'); a.href = URL.createObjectURL(new Blob(['#EXTM3U\n#EXTINF:-1,' + (name || 'Phone TV') + '\n' + url + '\n'], { type: 'audio/x-mpegurl' })); a.download = 'phone-tv.m3u'; document.body.appendChild(a); a.click(); a.remove(); }],
-        ['Open in VLC', function () {
-          var bare = url.replace(/#.*$/, '');
-          if (phone) location.href = 'intent://' + bare.replace(/^https?:\/\//, '') + '#Intent;scheme=' + bare.split(':')[0] + ';action=android.intent.action.VIEW;package=org.videolan.vlc;type=video/*;S.title=' + encodeURIComponent(name || 'Phone TV') + ';end';
-          else if (apple) location.href = 'vlc-x-callback://x-callback-url/stream?url=' + encodeURIComponent(bare);
-          else vlcFile(bare, name);
-        }],
-        ['Copy the link', function () { if (navigator.clipboard) navigator.clipboard.writeText(url); }]]);
+      notice('Play it in another player', 'Browsers can\u2019t play every kind of film file (MKV, HEVC and some sound formats are common ones). Open it in a player on this device instead. The playlist file opens in VLC or any player with a double click.', handOver(url, name));
     }
     top.appendChild(button('pill', 'Back', close)); top.appendChild(el('div', 'one', name)); 
     var other = button('pill', 'Another player', elsewhere); other.style.marginLeft = 'auto'; top.appendChild(other);
@@ -1357,12 +1362,12 @@
     acts.appendChild(button('pill primary', 'Save a setup file', saveFile));
     acts.appendChild(button('pill', 'Open a setup file', pickFile));
     acts.appendChild(button('pill', 'Forget this browser\u2019s setup', function () {
-      notice('Forget everything here?', 'Your add-ons and list are removed from this browser, and it is signed out of your Phone TV account. A setup file you saved stays where you put it.', [['Forget it', function () { localStorage.removeItem('phonetv.setup'); localStorage.removeItem('phonetv.manifests'); accountOut(); localStorage.removeItem('phonetv.account.listOf'); setup = null; manifests = {}; go('#/'); render(); }]]);
+      notice('Forget everything here?', 'Your add-ons and list are removed from this browser, and it is signed out of your Phone TV account. A setup file you saved stays where you put it.', [['Forget it', function () { localStorage.removeItem('phonetv.setup'); localStorage.removeItem('phonetv.manifests'); accountOut(); live.forget(); localStorage.removeItem('phonetv.account.listOf'); setup = null; manifests = {}; go('#/'); render(); }]]);
     }));
     box.appendChild(acts);
     accountSection(box);
     box.appendChild(el('h2', null, 'What the web version does'));
-    box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and opens a title in Netflix, Prime Video, Disney+ and the other services you have. Add-ons you bring yourself work too: it plays sources that are direct links in formats a browser handles (MP4, WebM, HLS). For other files it hands the link to a player on your device. Torrents, Live TV, Plex and service sign-ins are in the apps: Android, Windows and Mac.'));
+    box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and opens a title in Netflix, Prime Video, Disney+ and the other services you have. Add-ons you bring yourself work too: it plays sources that are direct links in formats a browser handles (MP4, WebM, HLS). For other files it hands the link to a player on your device. Live TV plays your own playlists, as far as a browser can. Torrents, Plex and service sign-ins are in the apps: Android, Windows and Mac.'));
     var get = el('a', 'pill', 'Get the apps'); get.href = '../'; get.style.justifySelf = 'start'; box.appendChild(get);
     page.appendChild(box);
   }
@@ -1371,10 +1376,10 @@
 
   function render() {
     var parts = location.hash.replace(/^#\/?/, '').split('/'), at = parts[0] || '';
-    page.textContent = ''; layer.textContent = ''; window.scrollTo(0, 0);
+    live.stop(); page.textContent = ''; layer.textContent = ''; window.scrollTo(0, 0);
     var old = document.getElementById('player'); if (old) old.remove();
     // Sent a link to a film, a show or a person: that is what opens, not the first page. Nothing is kept untill they save something.
-    if (!setup && /^(title|watch|person|company|search|movies|shows)$/.test(at)) setup = tidy({});
+    if (!setup && /^(title|watch|person|company|search|movies|shows|live)$/.test(at)) setup = tidy({});
     document.getElementById('bar').hidden = !setup;
     if (!setup && at === 'link') { linkPage(parts[1]); return; }
     if (!setup) { start(); return; }
@@ -1386,6 +1391,7 @@
     if (at === 'movies') browse('movie');
     else if (at === 'shows') browse('series');
     else if (at === 'list') myList(parts[1]);
+    else if (at === 'live') live.show(parts[1]);
     else if (at === 'addons') addonsPage();
     else if (at === 'setup') setupPage();
     else if (at === 'link') linkPage(parts[1]);
@@ -1459,6 +1465,11 @@
     } catch (e) { /* a damaged link opens the usual first page */ }
     history.replaceState(null, '', '#/');
   }
+  live = window.PhoneTVLive({
+    el: el, button: button, notice: notice, page: page, go: go, render: render, handOver: handOver,
+    changed: accountSoon, signedIn: function () { return !!account; },
+    noticeOpen: function () { return !!layer.firstChild; }, closeNotice: function () { layer.textContent = ''; }
+  });
   if (setup) tidy(setup);
   render();
   if (account && setup) accountSync().then(function (changed) { if (changed && !document.getElementById('player')) render(); }, function () { });
