@@ -26,6 +26,7 @@ import android.util.DisplayMetrics;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -3252,7 +3253,7 @@ public class HomeActivity extends Activity {
         heroSummary = ui.label("", land ? 15 : 14, Ui.TEXT_DIM, null);
         heroSummary.setLineSpacing(0, 1.15f);
         // A phone on its side is wide but short: one line less keeps the title clear of the top menu.
-        heroSummary.setMaxLines(land && dm.heightPixels >= ui.dp(560) ? 3 : 2);
+        heroSummary.setMaxLines(land && dm.heightPixels < ui.dp(500) ? 2 : 3);
         heroSummary.setEllipsize(TextUtils.TruncateAt.END);
         info.addView(heroSummary);
 
@@ -5675,6 +5676,79 @@ public class HomeActivity extends Activity {
         if (d.getWindow() != null) d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         d.show();
         if (row.getChildCount() > 0) row.getChildAt(0).requestFocus();
+    }
+
+    /** A long text in full, over the page: a finger scrolls it, and so do up and down on a remote. */
+    void showReading(String title, String body) {
+        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
+        Pad.answer(d, null);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(ui.round(Ui.PANEL, 18));
+        card.setPadding(ui.dp(24), ui.dp(20), ui.dp(24), ui.dp(18));
+        TextView heading = ui.label(title, 20, Ui.TEXT, Ui.BOLD);
+        heading.setMaxLines(2);
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(heading);
+        TextView text = ui.label(body, 16, Ui.TEXT_DIM, null);
+        text.setLineSpacing(0, 1.3f);
+        final ScrollView scroller = new ScrollView(this);
+        scroller.setFocusable(false);
+        scroller.addView(text);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, 0, 1);
+        slp.setMargins(0, ui.dp(10), 0, ui.dp(16));
+        card.addView(scroller, slp);
+        TextView close = ui.primary(getString(R.string.close));
+        close.setGravity(Gravity.CENTER);
+        close.setOnClickListener(v -> d.dismiss());
+        close.setOnKeyListener((v, code, event) -> {
+            if (code != KeyEvent.KEYCODE_DPAD_UP && code != KeyEvent.KEYCODE_DPAD_DOWN) return false;
+            if (event.getAction() == KeyEvent.ACTION_DOWN) scroller.smoothScrollBy(0, ui.dp(code == KeyEvent.KEYCODE_DPAD_UP ? -90 : 90));
+            return true;
+        });
+        card.addView(close, new LinearLayout.LayoutParams(-2, -2));
+
+        int w = Math.min(metrics().widthPixels - ui.dp(32), ui.dp(620)), tallest = metrics().heightPixels - insetTop - insetBottom - ui.dp(48);
+        // As tall as the words need, up to the screen.
+        text.measure(View.MeasureSpec.makeMeasureSpec(w - ui.dp(48), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        card.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        d.setContentView(card, new ViewGroup.LayoutParams(w, Math.min(tallest, card.getMeasuredHeight())));
+        if (d.getWindow() != null) d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        d.setCanceledOnTouchOutside(true);
+        d.show();
+        close.requestFocus();
+    }
+
+    /**
+     * The small "More" that goes under a text with a line limit. It is only there when words were
+     * really left out, and opens all of them; tapping the text itself does the same.
+     */
+    TextView moreOf(final TextView words, final String title) {
+        final TextView more = ui.label(getString(R.string.read_more), 13, Ui.ACCENT, Ui.BOLD);
+        more.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5));
+        ui.roundButton(more, 14, 0x33FFFFFF);
+        more.setVisibility(View.GONE);
+        final View.OnClickListener open = v -> showReading(title, words.getText().toString());
+        more.setOnClickListener(open);
+        words.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            android.text.Layout drawn = words.getLayout();
+            final boolean cut = words.getVisibility() == View.VISIBLE && drawn != null && drawn.getLineCount() > 0
+                    && drawn.getEllipsisCount(drawn.getLineCount() - 1) > 0;
+            if (cut == (more.getVisibility() == View.VISIBLE)) return;
+            more.post(() -> {
+                more.setVisibility(cut ? View.VISIBLE : View.GONE);
+                words.setOnClickListener(cut ? open : null);
+                words.setClickable(cut);
+                words.setFocusable(false);
+            });
+        });
+        return more;
+    }
+
+    LinearLayout.LayoutParams moreSpacing() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = ui.dp(6);
+        return lp;
     }
 
     // ==================================================================== dialogs

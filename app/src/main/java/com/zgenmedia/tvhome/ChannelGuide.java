@@ -151,6 +151,7 @@ final class ChannelGuide {
         text.addView(now);
         final TextView when = ui.label("", 12, Ui.TEXT_DIM, Ui.MEDIUM);
         when.setMaxLines(1);
+        when.setEllipsize(TextUtils.TruncateAt.END);
         when.setPadding(0, ui.dp(2), 0, ui.dp(6));
         text.addView(when);
         final FrameLayout track = new FrameLayout(a);

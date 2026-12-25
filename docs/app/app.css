@@ -271,3 +271,10 @@ body.picking #foot { display:none; }
 @media (max-width:700px) { .pick .mixed .shops { margin:0 -14px; padding:0 14px; } .pick .mixed .shop { width:158px; } }
 @media (max-width:700px) { .pick .sheet { margin:0; } }
 .pick .mixed .shop .dim { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* Long texts: More opens what the line limit left out. */
+.more { justify-self:center; padding:5px 14px; border:0; border-radius:999px; background:rgba(255,255,255,.14); color:#fff; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.more:hover, .more:focus-visible { background:#fff; color:#0b0d12; }
+.more[hidden] { display:none; }
+.bio + .more { justify-self:start; margin-top:8px; }
+.pick .plot.open, .bio.open { -webkit-line-clamp:none; max-height:none; }

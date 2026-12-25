@@ -239,6 +239,8 @@ public final class PlayerActivity extends Activity {
         if (!label.isEmpty() || !addon.isEmpty()) {
             TextView sub = sourceLine = ui.label(TextUtils.join("  ·  ", nonEmpty(label, addon)), 13, Ui.TEXT_DIM, null);
             sub.setPadding(0, ui.dp(2), 0, ui.dp(10));
+            sub.setMaxLines(1);
+            sub.setEllipsize(TextUtils.TruncateAt.END);
             bar.addView(sub);
         }
         LinearLayout line = new LinearLayout(this);
@@ -389,6 +391,7 @@ public final class PlayerActivity extends Activity {
         final TextView name = ui.label(title, 30, Color.WHITE, Ui.BOLD);
         name.setGravity(Gravity.CENTER);
         name.setMaxLines(2);
+        name.setEllipsize(TextUtils.TruncateAt.END);
         name.setShadowLayer(ui.dp(6), 0, ui.dp(2), 0xB3000000);
         FrameLayout.LayoutParams above = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
         above.bottomMargin = ui.dp(150); // clear of the dots and the line under them
@@ -2314,6 +2317,7 @@ public final class PlayerActivity extends Activity {
             box.addView(paused);
             TextView name = ui.label(title, 30, Color.WHITE, Ui.BOLD);
             name.setMaxLines(2);
+            name.setEllipsize(TextUtils.TruncateAt.END);
             box.addView(name);
             if (!label.isEmpty()) box.addView(ui.label(label, 16, Ui.TEXT_DIM, null));
             pauseInfo = box;

@@ -3,6 +3,22 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.62.1 (2026-12-25)
+
+### Fixed
+- **Synopses are no longer cut off.** A film or show's page gives its synopsis
+  all the room there is. When it is longer than that, More opens the rest, with
+  a finger or a remote. The same goes for Pick for me and the page of sources,
+  here and on the web version. On a show's page, tap an episode's text or hold
+  its card to read all of it.
+- **Live TV guide: names no longer run into each other.** Some guides list two
+  shows in the same slot, and both names were drawn in one place. Each show now
+  has its own place, and a long name ends in "...".
+- The guide on a phone held upright cut the text about a show through the
+  middle of a line. It now shows whole lines.
+- The Live TV banner left out the channel's name on a phone held upright. It is
+  above the show's name now.
+
 ## 0.62.0 (2026-12-24)
 
 ### Changed

@@ -152,6 +152,7 @@
     <string name="not_now">Not now</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
+    <string name="read_more">More</string>
 
     <string name="save">Save</string>
     <string name="plex_connected_offline">Plex linked: %1$s (not reachable right now, will retry)</string>

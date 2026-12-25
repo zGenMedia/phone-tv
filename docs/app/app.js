@@ -341,6 +341,16 @@
   // ---------------------------------------------------------------- small parts
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  // A text with a line limit gets a More button while words are really left out; it opens them and shuts them again.
+  function readAll(words) {
+    var more = button('more', 'More', function () { var open = words.classList.toggle('open'); more.textContent = open ? 'Less' : 'More'; });
+    more.hidden = true;
+    words.after(more);
+    function look() { if (!words.isConnected) return; if (!words.classList.contains('open')) more.hidden = words.scrollHeight <= words.clientHeight + 2; }
+    if (window.ResizeObserver) new ResizeObserver(look).observe(words);
+    new MutationObserver(function () { setTimeout(look, 30); }).observe(words, { childList: true, characterData: true, subtree: true });
+    setTimeout(look, 30);
+  }
   function button(cls, text, act) { var b = el('button', cls, text); b.type = 'button'; if (act) b.addEventListener('click', act); return b; }
   function dots() { return Array.prototype.filter.call(arguments, Boolean).join('  \u00b7  '); }
   function go(hash) { location.hash = hash; }
@@ -955,7 +965,7 @@
     if (kept.photo) picture(kept.photo);
     var h = el('h1', null, kept.name), born = el('div', 'dim'), bio = el('div', 'bio'), acts = el('div', 'actions');
     saveToggle(setup.library.people, kept, acts); shareLink('person', id, kept.name, acts);
-    [h, born, bio, acts].forEach(function (n) { words.appendChild(n); });
+    [h, born, bio, acts].forEach(function (n) { words.appendChild(n); }); readAll(bio);
     head.appendChild(ph); head.appendChild(words); page.appendChild(head);
     var here = location.hash;
     sparql('SELECT ?born ?died ?place ?country ?img ?name ?wiki WHERE { BIND(wd:' + id + ' AS ?p) OPTIONAL { ?p wdt:P569 ?born } OPTIONAL { ?p wdt:P570 ?died } '
@@ -1099,7 +1109,7 @@
     var parts = id.split(':'), ep = parts.length === 3, here = location.hash, m = seen[parts[0]] || {}, name = m.title || '';
     var wrap = el('div', 'pick'), bg = el('div', 'bg'), who = el('div', 'billing'), sheet = el('div', 'sheet');
     var mark = el('h1'), sub = el('div', 'sub'), plot = el('p', 'plot'), chips = el('div', 'chips who'), list = el('div', 'groups');
-    who.appendChild(mark); who.appendChild(sub); who.appendChild(plot);
+    who.appendChild(mark); who.appendChild(sub); who.appendChild(plot); readAll(plot);
     sheet.appendChild(chips); sheet.appendChild(list);
     wrap.appendChild(bg); wrap.appendChild(who); wrap.appendChild(sheet); page.appendChild(wrap);
 

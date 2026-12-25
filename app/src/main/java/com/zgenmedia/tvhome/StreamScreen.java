@@ -417,11 +417,12 @@ final class StreamScreen implements Overlay {
         } else if (item.summary != null && !item.summary.isEmpty()) {
             TextView plot = ui.label(item.summary, 13, Ui.TEXT_DIM, null);
             plot.setGravity(Gravity.CENTER);
-            plot.setMaxLines(land ? 4 : 3);
+            plot.setMaxLines(land ? 6 : 4);
             plot.setEllipsize(TextUtils.TruncateAt.END);
             plot.setShadowLayer(ui.dp(4), 0, ui.dp(1), 0xCC000000);
             plot.setPadding(0, ui.dp(10), 0, 0);
             words.addView(plot);
+            words.addView(a.moreOf(plot, item.title), a.moreSpacing());
         }
         return words;
     }

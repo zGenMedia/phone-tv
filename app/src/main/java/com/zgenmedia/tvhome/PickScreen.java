@@ -162,11 +162,12 @@ final class PickScreen implements Overlay {
             column.addView(meta);
             if (!pick.summary.isEmpty()) {
                 TextView summary = ui.label(pick.summary, 14, Ui.TEXT, null);
-                summary.setMaxLines(land ? 3 : 4);
+                summary.setMaxLines(land ? 5 : 10);
                 summary.setEllipsize(TextUtils.TruncateAt.END);
                 summary.setLineSpacing(0, 1.2f);
                 summary.setPadding(0, ui.dp(10), 0, 0);
                 column.addView(summary);
+                column.addView(a.moreOf(summary, pick.title), a.moreSpacing());
             }
             TextView why = ui.label(reason, 13, Ui.MUTED, null);
             why.setPadding(0, ui.dp(10), 0, ui.dp(14));

@@ -416,7 +416,36 @@ final class LiveGuide {
                 // Fetched again next time.
             }
         }
-        for (List<Show> list : byChannel.values()) Collections.sort(list, (a, b) -> Long.compare(a.start, b.start));
+        for (List<Show> list : byChannel.values()) tidy(list);
+    }
+
+    /**
+     * Puts one channel's shows in order with none on top of another. Guides often list a show
+     * twice, or let one run past the start of the next, and the grid then drew both names in
+     * the same place. The later start wins, as it does on air; of two starting together the
+     * one that says more about itself is kept.
+     */
+    static void tidy(List<Show> list) {
+        Collections.sort(list, (a, b) -> Long.compare(a.start, b.start));
+        List<Show> kept = new ArrayList<>(list.size());
+        for (Show s : list) {
+            if (s.end <= s.start) continue;
+            Show last = kept.isEmpty() ? null : kept.get(kept.size() - 1);
+            if (last != null && s.start < last.end) {
+                boolean again = s.end <= last.end && s.title.equalsIgnoreCase(last.title); // the same show, listed inside itself
+                if (again) { if (last.about.isEmpty()) last.about = s.about; continue; }
+                if (s.start - last.start < 60_000L) {
+                    if (s.about.length() > last.about.length()) kept.set(kept.size() - 1, s);
+                    // Whichever stays ends where the longer one did, so no gap opens up behind it.
+                    kept.get(kept.size() - 1).end = Math.max(s.end, last.end);
+                    continue;
+                }
+                last.end = s.start;
+            }
+            kept.add(s);
+        }
+        list.clear();
+        list.addAll(kept);
     }
 
     private static String clean(String s) { return nz(s).replace('\t', ' ').replace('\n', ' ').replace('\r', ' '); }

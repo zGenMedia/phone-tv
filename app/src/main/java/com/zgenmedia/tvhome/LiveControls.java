@@ -186,7 +186,7 @@ final class LiveControls {
         text.addView(meta);
 
         about = ui.label("", 14, Ui.TEXT_DIM, null);
-        about.setMaxLines(2);
+        about.setMaxLines(3);
         about.setEllipsize(TextUtils.TruncateAt.END);
         about.setPadding(0, ui.dp(6), 0, 0);
         text.addView(about);
@@ -518,6 +518,23 @@ final class LiveControls {
         stillThere();
     }
 
+    /**
+     * The channel's name sits after the times, never so long that it pushes the tags away. Held
+     * upright there's no room left on that line, so it has one of its own above the show.
+     */
+    private void placeName() {
+        LinearLayout meta = (LinearLayout) times.getParent(), words = (LinearLayout) meta.getParent();
+        android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
+        boolean upright = dm.heightPixels > dm.widthPixels;
+        channelName.setMaxWidth(upright ? Integer.MAX_VALUE : ui.dp(360));
+        if (upright != (channelName.getParent() == words)) {
+            ((ViewGroup) channelName.getParent()).removeView(channelName);
+            if (upright) words.addView(channelName, 0, new LinearLayout.LayoutParams(-1, -2));
+            else meta.addView(channelName, meta.indexOfChild(tags), new LinearLayout.LayoutParams(-2, -2));
+        }
+        if (upright) channelName.setPadding(0, 0, 0, ui.dp(2));
+    }
+
     /** Puts what's on now into the banner. */
     private void fill() {
         Iptv.Channel c = Iptv.of(a).channel(host.playing());
@@ -548,6 +565,7 @@ final class LiveControls {
             channelName.setPadding(left.getText().length() > 0 ? ui.dp(22) : 0, 0, ui.dp(10), 0);
             timeline.set(-1f);
         }
+        placeName();
         timeline.paused = host.paused();
         timeline.invalidate();
         upNext.setText(next == null ? "" : span(next) + "    " + next.title);
@@ -904,7 +922,9 @@ final class LiveControls {
         if (upright) {
             pw = gw - 2 * pad;
             ph = pw * 9 / 16;
-            int wanted = pad + ph + ui.dp(14) + ui.dp(150);
+            // Room for the channel, the show, its times and three lines about it, in whatever size the letters are.
+            int words = gChannel.getLineHeight() + gTitle.getLineHeight() + gTimes.getLineHeight() + 3 * gAbout.getLineHeight() + ui.dp(28);
+            int wanted = pad + ph + ui.dp(14) + words;
             if (tlp.weight != 0 || tlp.height != wanted) {
                 tlp.weight = 0;
                 tlp.height = wanted;
@@ -913,7 +933,7 @@ final class LiveControls {
                 return;
             }
             ilp.setMargins(pad + ui.dp(4), pad + ph + ui.dp(14), pad, 0);
-            gAbout.setMaxLines(2);
+            gTitle.setMaxLines(1);
         } else {
             if (tlp.weight != 42) {
                 tlp.weight = 42;
@@ -928,7 +948,7 @@ final class LiveControls {
             pw = ph * 16 / 9;
             if (pw > w * 0.5f) { pw = (int) (w * 0.5f); ph = pw * 9 / 16; }
             ilp.setMargins(pad + pw + ui.dp(26), pad, ui.dp(28), pad);
-            gAbout.setMaxLines(4);
+            gTitle.setMaxLines(2);
         }
         Rect at = new Rect(pad, pad, pad + pw, pad + ph);
         int[] here = new int[2], base = new int[2];
@@ -942,6 +962,18 @@ final class LiveControls {
         frame.setLayoutParams(flp);
         top.getChildAt(1).setLayoutParams(ilp);
         grid.invalidate();
+        aboutRoom();
+    }
+
+    /** As many lines about the show as there's really room for: whole lines, ending in "…", never one cut through the middle. */
+    private void aboutRoom() {
+        gAbout.post(() -> {
+            View words = (View) gAbout.getParent();
+            int room = words.getHeight() - gAbout.getTop();
+            if (words.getHeight() == 0 || room <= 0) return;
+            int lines = Math.max(1, (int) ((room + gAbout.getLineSpacingExtra()) / gAbout.getLineHeight()));
+            if (gAbout.getMaxLines() != lines) gAbout.setMaxLines(lines);
+        });
     }
 
     /** The guide's top shows the show under the remote, not the one playing. */
@@ -980,6 +1012,7 @@ final class LiveControls {
         long minutes = on ? (s.end - now) / 60_000L : (s.end - s.start) / 60_000L;
         gLeft.setText(a.getString(on ? R.string.live_minutes_left : R.string.live_minutes, (int) Math.max(1, minutes)));
         gAbout.setText(s.about);
+        aboutRoom(); // a name on one line leaves more room than a name on two
     }
 
     /**

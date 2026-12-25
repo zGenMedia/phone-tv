@@ -242,6 +242,8 @@ final class LiveTv {
         TextView fallback = ui.label(c.name, 13, Ui.MUTED, Ui.MEDIUM);
         fallback.setGravity(Gravity.CENTER);
         fallback.setPadding(ui.dp(8), 0, ui.dp(8), 0);
+        fallback.setMaxLines(3);
+        fallback.setEllipsize(TextUtils.TruncateAt.END);
         card.addView(fallback, new FrameLayout.LayoutParams(-1, -1));
         if (!c.logo.isEmpty()) {
             ImageView logo = new ImageView(a);

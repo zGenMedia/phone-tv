@@ -251,9 +251,12 @@ final class DetailsScreen implements Overlay {
 
         summary = ui.label("", land ? 15 : 14, Ui.TEXT_DIM, null);
         summary.setLineSpacing(0, 1.18f);
-        summary.setMaxLines(land ? 4 : 6);
+        // All of it wherever it fits. On its side the page must keep Play in sight, so there it
+        // gets the lines left over by everything else in the header; past that, More opens the rest.
+        summary.setMaxLines(land ? Math.max(4, (screenH - a.insetTop - ui.dp(330)) / Math.max(1, summary.getLineHeight())) : 14);
         summary.setEllipsize(TextUtils.TruncateAt.END);
         head.addView(summary);
+        head.addView(a.moreOf(summary, item.title), a.moreSpacing());
 
         credits = ui.label("", 12, Ui.MUTED, null);
         credits.setLineSpacing(0, 1.2f);
@@ -971,8 +974,15 @@ final class DetailsScreen implements Overlay {
             if (!aired.isEmpty() && e.unaired(System.currentTimeMillis())) aired = a.getString(R.string.details_airs, aired);
             String blurb = aired.isEmpty() ? e.overview : e.overview.isEmpty() ? aired : aired + "  ·  " + e.overview;
             TextView about = ui.label(blurb, 11, Ui.MUTED, null);
-            about.setMaxLines(2);
+            about.setMaxLines(4);
             about.setEllipsize(TextUtils.TruncateAt.END);
+            if (!e.overview.isEmpty()) {
+                // Holding the card, or tapping the words, opens all of it.
+                Runnable read = () -> a.showReading(name.getText().toString(), blurb);
+                card.setOnLongClickListener(v -> { read.run(); return true; });
+                about.setOnClickListener(v -> read.run());
+                about.setFocusable(false);
+            }
             about.setPadding(ui.dp(2), ui.dp(2), ui.dp(2), 0);
             cell.addView(about, new LinearLayout.LayoutParams(w, -2));
 
