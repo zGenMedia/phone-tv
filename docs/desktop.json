@@ -1,24 +1,24 @@
 {
- "version": "0.62.0",
- "page": "https://zgenmedia.github.io/phone-tv/download.html",
- "notes": "Phone TV 0.62.0 for computers. Optional account, a new page for choosing a source, actor and studio pages, and a fuller Library. Remove from my list works again.",
- "files": {
-  "PhoneTV-0.62.0-mac-arm64.dmg": {
-   "sha256": "b9bd658bd1a5aaba3686d74c621b82255a2364444ae83cbfa64063b8c2f18483",
-   "size": 102375175
+  "version": "0.63.0",
+  "page": "https://zgenmedia.github.io/phone-tv/download.html",
+  "notes": "A new computer is offered Sign in or register, the demo, or setting it up yourself.",
+  "files": {
+    "PhoneTV-0.63.0-mac-arm64.dmg": {
+      "sha256": "78a5ed704b3eff6bf18feea2f9c1964a110a1b70f235c18437156ba04286394f",
+      "size": 102340579
+    },
+    "PhoneTV-0.63.0-mac-intel.dmg": {
+      "sha256": "07373d0d9d243bfd85d9400b4627b94168b031177c68ec86f62bdd475b94fe27",
+      "size": 111516421
+    },
+    "PhoneTV-0.63.0-windows-portable.zip": {
+      "sha256": "79ae2e7ad845f1c5031ebc5ece9740da1fe3401e29f3d729266823a1e6a85e10",
+      "size": 117389869
+    },
+    "PhoneTV-0.63.0-windows.msi": {
+      "sha256": "8f05bffc5d7ccb40ae3de1c04ee388c61544abc1c7c3f7c923878ff4a96d078b",
+      "size": 121052563
+    }
   },
-  "PhoneTV-0.62.0-mac-intel.dmg": {
-   "sha256": "009a9460548dc8ead63d53dafc74cd286ed15c6ae2c4deccbe640b1e13d257be",
-   "size": 111550580
-  },
-  "PhoneTV-0.62.0-windows-portable.zip": {
-   "sha256": "53dea750819c6edbf813e2207316662a700b5f2d96f2395744fe1f463d14f933",
-   "size": 117388613
-  },
-  "PhoneTV-0.62.0-windows.msi": {
-   "sha256": "770ffc24a08feedc7ddd710c4a6c1c900d73ffa4ce23e2144ff90a6708ff99b1",
-   "size": 121052563
-  }
- },
- "previous": "0.61.1"
+  "previous": "0.62.0"
 }
