@@ -208,6 +208,7 @@ final class Ui {
 
     /** A button under the remote also grows and comes forward, so it stands out of its row. */
     static void lift(View v, boolean focused) {
+        if (focused) makeRoom(v);
         Motion.scale(v, focused ? 1.12f : 1f);
         v.setTranslationZ(focused ? 12f : 0f);
     }
@@ -292,6 +293,40 @@ final class Ui {
             if (g.getClipToPadding()) g.setClipToPadding(false);
             p = g.getParent();
         }
+    }
+
+    /**
+     * The same for a button that lifts, in a strip that scrolls sideways or not. Such a strip fits
+     * its buttons exactly, so one that grew had its band cut flat along the strip's edges. The
+     * strip gets a little room on each side, taken back from its margins so that nothing moves,
+     * and still hides what is scrolled out of it.
+     */
+    static void makeRoom(View v) {
+        ViewParent p = v.getParent();
+        while (p instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) p;
+            if (g instanceof android.widget.ScrollView || g instanceof androidx.core.widget.NestedScrollView || g.getClass().getName().endsWith("RecyclerView")) return;
+            if (g instanceof android.widget.HorizontalScrollView) roomAround(g, v);
+            if (g.getClipChildren()) g.setClipChildren(false);
+            if (g.getClipToPadding()) g.setClipToPadding(false);
+            p = g.getParent();
+        }
+    }
+
+    private static void roomAround(android.view.ViewGroup strip, View button) {
+        if (strip.getClipToOutline()) return; // done before
+        // Its holder no longer clips it, so it clips itself.
+        strip.setOutlineProvider(android.view.ViewOutlineProvider.BOUNDS);
+        strip.setClipToOutline(true);
+        if (!(strip.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams)) return;
+        int need = Math.round(8 * strip.getResources().getDisplayMetrics().density + button.getWidth() * 0.06f);
+        int l = Math.max(0, need - strip.getPaddingLeft()), t = Math.max(0, need - strip.getPaddingTop());
+        int r = Math.max(0, need - strip.getPaddingRight()), b = Math.max(0, need - strip.getPaddingBottom());
+        if (l + t + r + b == 0) return;
+        android.view.ViewGroup.MarginLayoutParams lp = (android.view.ViewGroup.MarginLayoutParams) strip.getLayoutParams();
+        lp.setMargins(lp.leftMargin - l, lp.topMargin - t, lp.rightMargin - r, lp.bottomMargin - b);
+        strip.setPadding(strip.getPaddingLeft() + l, strip.getPaddingTop() + t, strip.getPaddingRight() + r, strip.getPaddingBottom() + b);
+        strip.setLayoutParams(lp);
     }
 
     static void raise(View card, boolean up) {

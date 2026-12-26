@@ -440,6 +440,8 @@ final class SettingsScreen implements Overlay {
         }
         toggle(size, "tabsFollow", R.string.set_tabs_follow, R.string.set_tabs_follow_hint, prefs.tabsFollowFocus(),
                 () -> { prefs.setTabsFollowFocus(!prefs.tabsFollowFocus()); apply(PANE); });
+        toggle(size, "wideMargins", R.string.set_wide_margins, R.string.set_wide_margins_hint, prefs.wideMargins(),
+                () -> { prefs.setWideMargins(!prefs.wideMargins()); apply(EVERYTHING); });
         toggle(size, "clearTitleArt", R.string.set_clear_art, R.string.set_clear_art_hint, prefs.clearTitleArt(),
                 () -> { prefs.setClearTitleArt(!prefs.clearTitleArt()); apply(PANE); });
         choice(size, "zoom", R.string.set_zoom, R.string.set_zoom_hint, names(R.string.zoom_subtle, R.string.zoom_medium, R.string.zoom_strong),

@@ -3,6 +3,21 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.63.1 (2026-12-26)
+
+### Added
+- "Wide side margins" in Settings, for a TV that cuts off the edges of the
+  picture.
+
+### Changed
+- The space down both sides of every page is narrower on a TV.
+
+### Fixed
+- The selection ring was cut flat on the top menu, the search and settings
+  buttons, and the buttons on a title.
+- On a TV, the row of add-ons above the sources didn't scroll along with the
+  remote, so the ones past the edge could not be seen.
+
 ## 0.63.0 (2026-12-26)
 
 ### Added

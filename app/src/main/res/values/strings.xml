@@ -1783,4 +1783,6 @@
     <string name="keys_shift">Shift</string>
     <string name="keys_space">Space</string>
     <string name="keys_done">Done</string>
+    <string name="set_wide_margins">Wide side margins</string>
+    <string name="set_wide_margins_hint">More space at the left and right of every page. For a TV that cuts off the edges of the picture.</string>
 </resources>

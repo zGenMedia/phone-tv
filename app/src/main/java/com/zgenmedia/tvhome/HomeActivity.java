@@ -829,8 +829,8 @@ public class HomeActivity extends Activity {
             if (shelf == null && p instanceof HorizontalScrollView) shelf = (HorizontalScrollView) p;
             if (p instanceof ScrollView) { page = (ScrollView) p; break; }
         }
-        if (page == null) return;
-        boolean onHome = page == scroll;
+        // A strip fixed above a list (the add-ons over the sources, on a TV) scrolls sideways with no page around it.
+        boolean onHome = page != null && page == scroll;
         if (onHome) setHeroCollapsed(false);
 
         android.graphics.Rect r = new android.graphics.Rect();
@@ -841,6 +841,7 @@ public class HomeActivity extends Activity {
             Motion.glideX(shelf, r.centerX() - shelf.getPaddingLeft() - (int) (visible * Motion.PIVOT));
             growRow(shelf, v);
         }
+        if (page == null) return;
         v.getDrawingRect(r);
         page.offsetDescendantRectToMyCoords(v, r);
         Object zone = page.getTag(R.id.top_zone);
@@ -2705,7 +2706,8 @@ public class HomeActivity extends Activity {
     }
 
     boolean land() { return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE; }
-    int gutter() { return insetLeft + ui.dp(land() ? 40 : 20); }
+    /** The space down the left of every page. Narrow, unless a TV that hides its edges needs the wide one. */
+    int gutter() { return insetLeft + ui.dp(land() ? prefs.wideMargins() ? 40 : 24 : 20); }
     DisplayMetrics metrics() { return getResources().getDisplayMetrics(); }
 
     // ====================================================================== render
@@ -3213,7 +3215,7 @@ public class HomeActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(gutter() - ui.dp(4), insetTop + ui.dp(10), insetRight + ui.dp(land() ? 36 : 16), ui.dp(12));
+        bar.setPadding(gutter() - ui.dp(4), insetTop + ui.dp(10), insetRight + ui.dp(land() ? prefs.wideMargins() ? 36 : 20 : 16), ui.dp(12));
         bar.setBackground(Ui.gradient(GradientDrawable.Orientation.TOP_BOTTOM, 0xCC000000, 0x00000000));
 
         if (tabShown(TAB_DISCOVER)) bar.addView(focusKey(roundIcon(android.R.drawable.ic_menu_search, v -> { tab = TAB_DISCOVER; render(); }), "top:search"),

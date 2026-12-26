@@ -206,6 +206,9 @@ final class Prefs {
 
     /** The focus outline glides from card to card instead of blinking off one and on the next. */
     /** Title pages show their picture whole, shading only the corner the words are in. Off: the older look, the picture fading into the page. */
+    boolean wideMargins() { return sp.getBoolean("wideMargins", false); }
+    void setWideMargins(boolean on) { sp.edit().putBoolean("wideMargins", on).apply(); }
+
     boolean clearTitleArt() { return sp.getBoolean("clearTitleArt", true); }
     void setClearTitleArt(boolean on) { sp.edit().putBoolean("clearTitleArt", on).apply(); }
 
