@@ -172,7 +172,7 @@ footer a:hover{color:var(--text)}
           <div class="top">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg></div>
             <h3>Android phone or tablet<span class="here">This device</span></h3>
-            <span class="ver" data-v="android">v0.62.1</span>
+            <span class="ver" data-v="android">v0.63.0</span>
           </div>
           <p>The full app, built to run cool on older phones. Plug the phone into a TV and it is your streaming box.</p>
           <ul class="meta"><li><b>Needs</b> Android 7.1 or newer</li><li><b>Size</b> about 54 MB complete, or a base app under 4 MB with parts you add only if you use them</li></ul>
@@ -312,28 +312,30 @@ footer a:hover{color:var(--text)}
   </div>
 </footer>
 
+<script src="assets/device.js"></script>
 <script>
 (function () {
   var ua = navigator.userAgent, plat = navigator.platform || '';
-  var ios = /iPhone|iPad|iPod/.test(ua) || (plat === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var tv = /Android TV|GoogleTV|AFT[A-Z]|BRAVIA|SHIELD|SmartTV|Chromecast/i.test(ua);
-  var android = /Android/i.test(ua);
-  var win = /Windows/i.test(ua), mac = !ios && /Macintosh|Mac OS X/i.test(ua);
-  var mine = ios ? 'ios' : tv ? 'tv' : android ? 'android' : win ? 'windows' : mac ? 'mac' : '';
+  var here = window.PhoneTVDevice || {}, mine = here.row || '', ios = mine === 'ios', mac = mine === 'mac';
   var desktopFiles = {};
 
   function byId(id) { return document.getElementById(id); }
 
   // The card for the device this page is open on, marked and named at the top.
   function pick() {
-    if (!mine) return;
+    if (!mine) {
+      if (here.say) { byId('pick-title').textContent = here.say[0]; byId('pick-line').textContent = here.say[1]; byId('pick-btn').textContent = here.say[2]; }
+      return;
+    }
     var card = byId('c-' + mine);
     if (card) card.classList.add('mine');
     var first = card && card.querySelector('.btn-primary, .btn-ghost[download]');
     var titles = { ios: 'On an iPhone or iPad: use the web version', tv: 'For this TV: the Android app', android: 'For this phone: the Android app', windows: 'For this PC: the Windows app', mac: 'For this Mac: the Mac app' };
     var lines = { ios: 'It opens in Safari. Nothing to install.', tv: 'One small file. It updates itself after that.', android: 'One small file. It updates itself after that.', windows: 'An installer with everything inside. It updates itself after that.', mac: 'Pick Apple silicon or Intel below if this guess is wrong.' };
     byId('pick-title').textContent = titles[mine];
-    byId('pick-line').textContent = lines[mine];
+    byId('pick-line').textContent = here.tv || mine === 'android' ? here.say[1] : lines[mine];
+    if (here.kind === 'fire') byId('pick-title').textContent = 'For this Fire TV: the Android app';
+    if (here.tablet && mine === 'android') byId('pick-title').textContent = 'For this tablet: the Android app';
     var btn = byId('pick-btn');
     if (mine === 'ios') { btn.textContent = 'Open Phone TV'; btn.href = 'app/'; return; }
     if (first) {

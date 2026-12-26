@@ -14,7 +14,7 @@ import java.util.List;
 final class LightsSetup {
 
     /** How long the bridge's button is waited for, and how often it is asked. */
-    static final long WAIT_MS = 40_000, ASK_EVERY_MS = 2_000;
+    static final long WAIT_MS = 120_000, ASK_EVERY_MS = 2_000;
 
     private LightsSetup() {}
 
@@ -25,9 +25,7 @@ final class LightsSetup {
                 .setNegativeButton(R.string.cancel, null)
                 .show();
         later(() -> {
-            List<Lights.Bridge> found;
-            try { found = Lights.find(); } catch (IOException e) { found = java.util.Collections.emptyList(); }
-            final List<Lights.Bridge> bridges = found;
+            final List<Lights.Bridge> bridges = Lights.findAll(SetupTransfer.localAddress());
             a.main.post(() -> {
                 if (!looking.isShowing()) return; // cancelled
                 looking.dismiss();
@@ -87,7 +85,7 @@ final class LightsSetup {
             a.main.post(() -> {
                 if (!waiting.isShowing()) return; // cancelled
                 waiting.dismiss();
-                if (ok) chooseRoom(a, done);
+                if (ok) { Chime.ring(); chooseRoom(a, done); } // whoever pressed the button may still be beside the bridge
                 else a.showNotice(a.getString(R.string.lights_setup_title),
                         a.getString(answered ? R.string.lights_no_press : R.string.lights_no_answer, address),
                         new String[]{a.getString(R.string.retry), a.getString(R.string.cancel)},
@@ -104,7 +102,12 @@ final class LightsSetup {
             final List<Lights.Room> found = rooms;
             a.main.post(() -> {
                 if (a.isFinishing()) return;
-                if (found == null || found.isEmpty()) { a.toast(a.getString(R.string.lights_no_rooms)); return; }
+                if (found == null) { a.toast(a.getString(R.string.lights_no_answer, Lights.of(a).bridgeAddress())); return; }
+                // Last, every light the bridge has: a home may never have put its lights in rooms.
+                Lights.Room every = new Lights.Room();
+                every.id = "0";
+                every.name = a.getString(R.string.lights_every);
+                found.add(every);
                 String[] names = new String[found.size()];
                 for (int i = 0; i < names.length; i++) names[i] = found.get(i).name;
                 new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.lights_which_room)

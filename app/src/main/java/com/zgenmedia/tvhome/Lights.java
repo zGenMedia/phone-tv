@@ -38,7 +38,8 @@ final class Lights {
     static final String FIND = "https://discovery.meethue.com/";
 
     private static final String K_ADDRESS = "lightsBridge", K_USER = "lightsUser", K_ROOM = "lightsRoom",
-            K_ROOM_NAME = "lightsRoomName", K_MODE = "lightsMode", K_PAUSE = "lightsOnPause", K_BEFORE = "lightsBefore";
+            K_ROOM_NAME = "lightsRoomName", K_MODE = "lightsMode", K_PAUSE = "lightsOnPause", K_BEFORE = "lightsBefore",
+            K_CERT = "lightsCert";
 
     /** A bridge found on the network. */
     static final class Bridge {
@@ -77,7 +78,8 @@ final class Lights {
         base = a.isEmpty() ? "" : at(a);
     }
 
-    private static String at(String address) { return address.startsWith("http") ? address : "http://" + address; }
+    /** Older pairings were kept as a bare address. Bridges answer on https now; {@link #ask} falls back for the first ones. */
+    private static String at(String address) { return address.startsWith("http") ? address : "https://" + address; }
 
     // ------------------------------------------------------------ settings
 
@@ -97,7 +99,7 @@ final class Lights {
 
     String roomName() { return sp.getString(K_ROOM_NAME, ""); }
 
-    String bridgeAddress() { return sp.getString(K_ADDRESS, ""); }
+    String bridgeAddress() { return sp.getString(K_ADDRESS, "").replaceFirst("^https?://", ""); }
 
     void setRoom(Room r) { sp.edit().putString(K_ROOM, r.id).putString(K_ROOM_NAME, r.name).apply(); }
 
@@ -111,7 +113,7 @@ final class Lights {
 
     /** Forgets the bridge. The lights are left as they are. */
     void forget() {
-        sp.edit().remove(K_ADDRESS).remove(K_USER).remove(K_ROOM).remove(K_ROOM_NAME).remove(K_BEFORE).apply();
+        sp.edit().remove(K_ADDRESS).remove(K_USER).remove(K_ROOM).remove(K_ROOM_NAME).remove(K_BEFORE).remove(K_CERT).apply();
         base = "";
     }
 
@@ -138,6 +140,24 @@ final class Lights {
         return out;
     }
 
+    /**
+     * Every bridge that can be found: Philips' look-up first, since it is quick, and when that
+     * knows none that really answers, each address on this network is tried. The look-up misses
+     * bridges that aren't online, and turns away homes that asked it too often.
+     */
+    static List<Bridge> findAll(String mine) {
+        List<Bridge> out = new ArrayList<>();
+        try { for (Bridge b : find()) if (!HueWire.reach(b.address, 4_000).isEmpty()) out.add(b); }
+        catch (IOException none) { /* on to the network itself */ }
+        if (!out.isEmpty() || !looksLocal(mine)) return out;
+        for (String at : HueWire.sweep(mine.substring(0, mine.lastIndexOf('.') + 1), 443)) {
+            Bridge b = new Bridge();
+            b.address = at;
+            out.add(b);
+        }
+        return out;
+    }
+
     /** A bridge's address must be on the home network: the look-up is never trusted to send us anywhere else. */
     static boolean looksLocal(String ip) {
         return ip != null && (ip.matches("10(\\.\\d{1,3}){3}") || ip.matches("192\\.168(\\.\\d{1,3}){2}")
@@ -149,15 +169,18 @@ final class Lights {
      * returns false; ask again every couple of seconds while the viewer goes to press it.
      */
     boolean pair(String address, String device) throws IOException {
-        String where = at(address);
+        String where = HueWire.reach(address, 6_000);
+        if (where.isEmpty()) throw new IOException("no bridge at " + address);
         try {
-            String name = ("phone_tv#" + device.replaceAll("[^A-Za-z0-9 ]", "")).trim();
-            JSONObject ask = new JSONObject().put("devicetype", name.length() > 40 ? name.substring(0, 40) : name);
-            JSONArray r = new JSONArray(new String(Http.post(where + "/api", Collections.emptyMap(), ask.toString(), 6_000), StandardCharsets.UTF_8));
+            // The bridge takes no more than 19 letters for the device, and refuses the whole request over it.
+            String model = device.replaceAll("[^A-Za-z0-9 ]", "").trim();
+            JSONObject ask = new JSONObject().put("devicetype", "phone_tv#" + (model.isEmpty() ? "tv" : model.length() > 19 ? model.substring(0, 19) : model));
+            String[] cert = {""};
+            JSONArray r = new JSONArray(HueWire.ask("POST", where, "/api", ask.toString(), "", cert, 6_000));
             JSONObject first = r.optJSONObject(0);
             String user = first == null ? "" : first.optJSONObject("success") == null ? "" : first.optJSONObject("success").optString("username");
             if (user.isEmpty()) return false; // 101: the button hasn't been pressed yet
-            sp.edit().putString(K_ADDRESS, address).putString(K_USER, user).apply();
+            sp.edit().putString(K_ADDRESS, where).putString(K_USER, user).putString(K_CERT, cert[0]).apply();
             base = where;
             return true;
         } catch (JSONException e) {
@@ -373,11 +396,30 @@ final class Lights {
     private String api() throws IOException {
         String user = sp.getString(K_USER, "");
         if (base.isEmpty() || user.isEmpty()) throw new IOException("no bridge");
-        return base + "/api/" + user;
+        return "/api/" + user;
+    }
+
+    /** Asks the bridge. One that answered on http when it was paired may have had an update since, and the other way is tried. */
+    private String ask(String method, String path, String body) throws IOException {
+        String known = sp.getString(K_CERT, "");
+        String[] met = {""};
+        try {
+            String said = HueWire.ask(method, base, path, body, known, met, 5_000);
+            if (known.isEmpty() && !met[0].isEmpty()) sp.edit().putString(K_CERT, met[0]).apply();
+            return said;
+        } catch (IOException e) {
+            // One bound to a certificate is never spoken to in the open.
+            if (!known.isEmpty()) throw e;
+            String other = base.startsWith("https://") ? "http://" + base.substring(8) : "https://" + base.substring(7);
+            String said = HueWire.ask(method, other, path, body, "", met, 5_000);
+            base = other;
+            sp.edit().putString(K_ADDRESS, other).putString(K_CERT, met[0]).apply();
+            return said;
+        }
     }
 
     private JSONObject getObject(String path) throws IOException {
-        String body = new String(Http.get(api() + path, Collections.emptyMap(), 5_000), StandardCharsets.UTF_8);
+        String body = ask("GET", api() + path, null);
         try {
             if (body.trim().startsWith("[")) throw new IOException("the bridge said no: " + body); // an error, e.g. the app was removed from the bridge
             return new JSONObject(body);
@@ -393,7 +435,7 @@ final class Lights {
     }
 
     private void put(String path, JSONObject body) throws IOException {
-        Http.put(api() + path, Collections.emptyMap(), body.toString(), 5_000);
+        ask("PUT", api() + path, body.toString());
     }
 
     /** For tests: the bridge answers here instead. */

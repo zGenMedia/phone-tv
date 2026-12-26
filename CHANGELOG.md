@@ -3,6 +3,34 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.63.0 (2026-12-26)
+
+### Added
+- **A new install starts with the account.** Sign in or register, try the demo,
+  or set it up yourself. When the account already has add-ons, playlists or a
+  history, they come in and the guide is over. The computer app and the web
+  version offer the same three.
+- **QR codes for setting up.** "Set up from a phone or computer" shows a picture
+  to scan, and the page opens with the code already in it.
+- **Type it on a phone.** On a TV, every notice with text boxes can be filled in
+  from a phone or computer.
+- **Phone TV's own on-screen keyboard**, for a TV whose keyboard doesn't open.
+- The TV chimes when Hue lights or Home Assistant connect.
+- "Install unknown apps" is explained where it is needed, with the steps for
+  Fire TV, Android TV and phones, and has a page in the guide.
+- The website says what to do on the device it is open on: Fire TV, Android TV,
+  other smart TVs, phones, tablets, iPhone, Windows and Mac.
+
+### Fixed
+- **Philips Hue bridges with current firmware connect.** They no longer answer
+  on http. Phone TV now uses https and remembers the bridge it was paired with.
+- A Hue bridge is found on the home network when Philips' look-up doesn't know
+  it, there are two minutes to press its button in place of 40 seconds, and a
+  home with no rooms in the Hue app can use every light.
+- **Home Assistant with a name of its own** (a reverse proxy) no longer fails
+  because a port was added. The address is tried with and without port 8123.
+- The keyboard didn't open for text boxes on some TVs.
+
 ## Web version (2026-12-25)
 
 ### Added

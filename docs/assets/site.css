@@ -56,3 +56,13 @@ body .before{color:#a394ff}
 body .laptop .lid{background:#0a0b14;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 40px 80px -30px rgba(63,125,255,.5)}
 body .phone img{box-shadow:0 0 0 1.5px rgba(255,255,255,.22),0 40px 80px -30px rgba(122,92,255,.6)}
 body .open,body a.open{background:linear-gradient(135deg,#ffb62e,#ff8a3d);color:#1c1203;box-shadow:0 12px 34px -10px rgba(255,160,50,.7)}
+
+/* The line for the device the page is open on (assets/device.js). */
+.device-strip{display:flex;align-items:center;gap:14px 24px;flex-wrap:wrap;max-width:1120px;box-sizing:border-box;margin:18px auto;padding:16px 20px;border:1px solid rgba(255,182,46,.4);border-radius:18px;background:rgba(255,182,46,.08);width:calc(100% - 40px)}
+.device-strip[hidden]{display:none}
+.device-strip div{flex:1 1 300px;min-width:0}
+.device-strip b{display:block;font-size:17px}
+.device-strip span{display:block;margin-top:3px;font-size:15px;line-height:1.5;opacity:.85}
+.device-strip .btn{flex:none}
+.on-tv .device-strip b{font-size:24px}.on-tv .device-strip span{font-size:19px}
+.on-tv a:focus-visible,.on-tv button:focus-visible{outline:4px solid #ffb62e;outline-offset:4px}

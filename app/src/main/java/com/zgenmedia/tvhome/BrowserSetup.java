@@ -38,10 +38,20 @@ final class BrowserSetup {
         void locked();
     }
 
+    /** One thing asked for on the phone, when the TV wants something in particular rather than the whole form. */
+    static final class Ask {
+        final String label, help, value;
+        final boolean secret;
+        Ask(String label, String help, String value, boolean secret) { this.label = label; this.help = help; this.value = value; this.secret = secret; }
+    }
+
     private ServerSocket server;
 
     /** Starts serving. Returns the port (the usual one unless something else holds it). */
-    int start(final String code, final String deviceName, final Receiver receiver) throws IOException {
+    int start(String code, String deviceName, Receiver receiver) throws IOException { return start(code, deviceName, null, receiver); }
+
+    /** @param asks what the page asks for ("a0", "a1"… in the form sent back), or null for everything there is */
+    int start(final String code, final String deviceName, final java.util.List<Ask> asks, final Receiver receiver) throws IOException {
         stop();
         final ServerSocket socket = new ServerSocket();
         socket.setReuseAddress(true);
@@ -56,21 +66,23 @@ final class BrowserSetup {
                     Request r = read(peer.getInputStream());
                     OutputStream out = peer.getOutputStream();
                     if (r == null) { reply(out, "400 Bad Request", "Bad request"); continue; }
-                    if ("GET".equals(r.method)) { reply(out, "200 OK", page(deviceName, null, false)); continue; }
+                    if ("GET".equals(r.method)) { reply(out, "200 OK", page(deviceName, asks, r.given, null, false)); continue; }
                     Map<String, String> form = form(r.body);
                     String given = String.valueOf(form.get("code")).replaceAll("\\D", "");
                     if (!code.equals(given)) {
                         if (++wrong >= MAX_WRONG) {
-                            reply(out, "403 Forbidden", page(deviceName, "Too many wrong codes. Open the setup screen on the TV again for a new one.", false));
+                            reply(out, "403 Forbidden", page(deviceName, asks, "", "Too many wrong codes. Open the setup screen on the TV again for a new one.", false));
                             receiver.locked();
                             break;
                         }
-                        reply(out, "200 OK", page(deviceName, "That code doesn't match the one on the TV. Check it and send again.", false));
+                        reply(out, "200 OK", page(deviceName, asks, "", "That code doesn't match the one on the TV. Check it and send again.", false));
                         continue;
                     }
                     form.remove("code");
                     receiver.received(form);
-                    reply(out, "200 OK", page(deviceName, "Sent. Look at the TV: it's adding what you sent. You can send more.", true));
+                    reply(out, "200 OK", asks == null
+                            ? page(deviceName, null, code, "Sent. Look at the TV: it's adding what you sent. You can send more.", true)
+                            : page(deviceName, new java.util.ArrayList<>(), code, "Sent. Look at the TV, it carries on from here. You can close this page.", true));
                 } catch (IOException oneVisitor) {
                     // A dropped connection or the socket closing: the loop condition decides what's next.
                 }
@@ -90,6 +102,8 @@ final class BrowserSetup {
 
     private static final class Request {
         String method = "";
+        /** The code, when the page was opened from the picture on the TV, which carries it. */
+        String given = "";
         String body = "";
     }
 
@@ -106,6 +120,8 @@ final class BrowserSetup {
         if (lines.length == 0 || !lines[0].contains(" ")) return null;
         Request r = new Request();
         r.method = lines[0].substring(0, lines[0].indexOf(' '));
+        java.util.regex.Matcher c6 = java.util.regex.Pattern.compile("[?&]c=(\\d{6})(?:[& ]|$)").matcher(lines[0]);
+        if (c6.find()) r.given = c6.group(1);
         int length = 0;
         for (String line : lines) {
             if (line.toLowerCase(java.util.Locale.ROOT).startsWith("content-length:")) {
@@ -148,7 +164,14 @@ final class BrowserSetup {
     }
 
     /** The one page: a form, with a line at the top saying how the last send went. */
-    private static String page(String deviceName, String message, boolean good) {
+    private static String page(String deviceName, java.util.List<Ask> asks, String given, String message, boolean good) {
+        StringBuilder only = new StringBuilder();
+        for (int i = 0; asks != null && i < asks.size(); i++) {
+            Ask q = asks.get(i);
+            only.append("<label>").append(esc(q.label)).append("<small>").append(esc(q.help).replace("\n", "<br>")).append("</small><input name=\"a").append(i).append("\" value=\"").append(esc(q.value))
+                    .append("\" autocapitalize=\"off\" autocorrect=\"off\" autocomplete=\"off\" spellcheck=\"false\"").append(q.secret ? " type=\"password\"" : "").append("></label>");
+        }
+        boolean sent = asks != null && asks.isEmpty();
         return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
                 + "<title>Set up Phone TV</title><style>"
                 + "body{margin:0;background:#0b0c10;color:#eef0f5;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px 16px 40px}"
@@ -158,12 +181,20 @@ final class BrowserSetup {
                 + "textarea{min-height:110px}button{margin-top:22px;width:100%;border:0;border-radius:999px;padding:14px;font:inherit;font-weight:700;background:#eef0f5;color:#0b0c10}"
                 + ".msg{border-radius:12px;padding:12px 14px;margin:14px 0;background:#3a1f25;color:#ffb3c0}.msg.ok{background:#16332a;color:#8ff0c2}"
                 + ".tip{border:1px solid #242836;border-radius:12px;padding:12px 14px;margin-top:26px;color:#a3a9b8;font-size:14px}"
-                + "</style></head><body><main><h1>Set up Phone TV</h1><p>Sending to <b>" + esc(deviceName) + "</b>. Fill in only what you want to send.</p>"
+                + "</style></head><body><main><h1>Set up Phone TV</h1><p>Sending to <b>" + esc(deviceName) + "</b>. " + (asks == null ? "Fill in only what you want to send." : "") + "</p>"
                 + (message == null ? "" : "<div class=\"msg" + (good ? " ok" : "") + "\">" + esc(message) + "</div>")
                 + "<form method=\"post\" action=\"/\">"
-                + "<label>Code on the TV<input name=\"code\" inputmode=\"numeric\" autocomplete=\"off\" required placeholder=\"6 digits\"></label>"
-                + "<label>TV pairing code<small>Only for making Phone TV the Home button on this TV. On the TV: Settings, Developer options, Wireless debugging, Pair device with pairing code. Type the 6 digits it shows. Leave empty otherwise.</small><input name=\"adbcode\" inputmode=\"numeric\" autocomplete=\"off\" placeholder=\"6 digits from the TV's popup\"></label>"
-                + "<label>Pairing port<small>Optional. The number after the colon on the same popup, if the TV asks for it or the code alone doesn't work.</small><input name=\"adbport\" inputmode=\"numeric\" autocomplete=\"off\"></label>"
+                + (given.isEmpty() ? "<label>Code on the TV<input name=\"code\" inputmode=\"numeric\" autocomplete=\"off\" required placeholder=\"6 digits\"></label>"
+                        : "<input type=\"hidden\" name=\"code\" value=\"" + given + "\">")
+                + (asks == null ? everything() : only)
+                + (sent ? "</form>" : "<button type=\"submit\">Send to the TV</button></form>")
+                + (asks != null ? "" : "<div class=\"tip\"><b>Signing in</b> to Trakt, Plex or Stremio doesn't happen here. Choose it on the TV: it shows a short code to enter on this phone, and that works from an iPhone as well.</div>")
+                + "</main></body></html>";
+    }
+
+    /** Everything Phone TV can be sent, the usual things first. */
+    private static String everything() {
+        return ""
                 + "<label>Add-on links<small>One per line. Stremio add-on (manifest) links work.</small><textarea name=\"addons\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\"></textarea></label>"
                 + "<label>TMDB key<small>Optional. The \"API Key\" from themoviedb.org.</small><input name=\"tmdb\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
                 + "<label>AI key for subtitle translation<small>Optional. Your own key from OpenAI or another service that speaks the same format. Its address and model are in Settings.</small><input name=\"aikey\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
@@ -176,9 +207,8 @@ final class BrowserSetup {
                 + "<label>Xtream username<input name=\"iptvUser\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
                 + "<label>Xtream password<input name=\"iptvPass\" type=\"password\" autocapitalize=\"off\" autocorrect=\"off\"></label>"
                 + "<label>Home Assistant token<small>Optional. In Home Assistant: your profile › Security › Long-lived access tokens › Create token. Paste it here.</small><textarea name=\"haToken\" autocapitalize=\"off\" autocorrect=\"off\" spellcheck=\"false\" style=\"min-height:70px\"></textarea></label>"
-                + "<label>Home Assistant address<small>Only if the TV doesn't find it by itself, like http://192.168.1.20:8123</small><input name=\"haUrl\" autocapitalize=\"off\" autocorrect=\"off\" inputmode=\"url\"></label>"
-                + "<button type=\"submit\">Send to the TV</button></form>"
-                + "<div class=\"tip\"><b>Signing in</b> to Trakt, Plex or Stremio doesn't happen here. Choose it on the TV: it shows a short code to enter on this phone, and that works from an iPhone as well.</div>"
-                + "</main></body></html>";
+                + "<label>Home Assistant address<small>Only if the TV doesn't find it by itself, like 192.168.1.20 or ha.example.com</small><input name=\"haUrl\" autocapitalize=\"off\" autocorrect=\"off\" inputmode=\"url\"></label>"
+                + "<label>TV pairing code<small>Only for making Phone TV the Home button on this TV. On the TV: Settings, Developer options, Wireless debugging, Pair device with pairing code. Type the 6 digits it shows. Leave empty otherwise.</small><input name=\"adbcode\" inputmode=\"numeric\" autocomplete=\"off\" placeholder=\"6 digits from the TV's popup\"></label>"
+                + "<label>Pairing port<small>Optional. The number after the colon on the same popup, if the TV asks for it or the code alone doesn't work.</small><input name=\"adbport\" inputmode=\"numeric\" autocomplete=\"off\"></label>";
     }
 }

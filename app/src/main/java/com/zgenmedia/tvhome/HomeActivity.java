@@ -863,11 +863,27 @@ public class HomeActivity extends Activity {
         });
     }
 
-    private void showKeyboard(EditText box) {
+    /** Phone TV's own keyboard, when the TV's doesn't come up. Kept so it is never opened twice. */
+    private android.app.Dialog ownKeys;
+
+    private void showKeyboard(final EditText box) {
         box.requestFocus();
-        android.view.inputmethod.InputMethodManager imm =
+        final android.view.inputmethod.InputMethodManager imm =
                 (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (imm != null) imm.showSoftInput(box, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        final boolean[] up = {false};
+        // Asked for outright, not as a hint: on a wide screen a keyboard is allowed to ignore a hint, and on a TV it does.
+        boolean asked = imm != null && imm.showSoftInput(box, 0, new android.os.ResultReceiver(main) {
+            @Override protected void onReceiveResult(int result, android.os.Bundle data) {
+                up[0] = result == android.view.inputmethod.InputMethodManager.RESULT_SHOWN || result == android.view.inputmethod.InputMethodManager.RESULT_UNCHANGED_SHOWN;
+            }
+        });
+        if (!tvDevice) return;
+        main.postDelayed(() -> { if (!up[0] && box.isAttachedToWindow() && box.hasFocus()) typeHere(box); }, asked ? 900 : 0);
+    }
+
+    void typeHere(EditText box) {
+        if (isFinishing() || ownKeys != null && ownKeys.isShowing()) return;
+        ownKeys = TvKeys.open(this, box);
     }
 
     private boolean isTvDevice() {
@@ -1422,7 +1438,10 @@ public class HomeActivity extends Activity {
             final String told = problem;
             main.post(() -> {
                 accountBusy = false;
+                final Runnable then = accountReady;
+                accountReady = null;
                 if (said) toast(told == null ? getString(R.string.account_synced) : told);
+                if (then != null && told == null) then.run();
                 if (said && overlay instanceof SettingsScreen) overlay.rebuild();
             });
         }, "phonetv-account").start();
@@ -1450,6 +1469,9 @@ public class HomeActivity extends Activity {
 
     /** Create an account, or sign in to one, with a username and a password typed here. */
     void accountForm(final boolean fresh) { accountForm(fresh, ""); }
+
+    /** What to do once an account that was just signed in to has been brought in, for the guide. */
+    Runnable accountReady;
 
     /** @param typed the username to start with, so a slip in the password doesn't mean typing it all again */
     private void accountForm(final boolean fresh, String typed) {
@@ -1506,7 +1528,10 @@ public class HomeActivity extends Activity {
      * phone's camera, and a wait while the phone signs in (with Google, or a username)
      * and says yes.
      */
-    void accountByPhone() {
+    void accountByPhone() { accountByPhone(false); }
+
+    /** @param first from the guide: typing here instead, or making an account here, is offered beside it */
+    void accountByPhone(final boolean first) {
         toast(getString(R.string.account_working));
         new Thread(() -> {
             final Account.Link link;
@@ -1527,10 +1552,13 @@ public class HomeActivity extends Activity {
                 shown.setGravity(Gravity.CENTER);
                 shown.setLetterSpacing(0.12f);
                 final boolean[] open = {true};
-                final android.app.Dialog box = new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.account_phone_title)
+                AlertDialog.Builder b = new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.account_phone_title)
                         .setView(dialogForm(dialogText(getString(R.string.account_phone_about)), qrRow, shown))
-                        .setNegativeButton(R.string.cancel, null)
-                        .show();
+                        .setNegativeButton(R.string.cancel, null);
+                if (first) b.setNeutralButton(R.string.account_here, (d, w) -> showNotice(getString(R.string.account_here), getString(R.string.account_here_about),
+                        new String[]{getString(R.string.account_sign_in), getString(R.string.account_create), getString(R.string.cancel)},
+                        new Runnable[]{() -> accountForm(false), () -> accountForm(true), null}));
+                final android.app.Dialog box = b.show();
                 box.setOnDismissListener(x -> open[0] = false);
                 new Thread(() -> {
                     long until = System.currentTimeMillis() + 14 * 60_000L;
@@ -1822,8 +1850,6 @@ public class HomeActivity extends Activity {
 
     // ------------------------------------------------------ from a phone's browser
 
-    private BrowserSetup browserSetup;
-
     /**
      * Opens the TV to one small web page on the home network so any phone or computer,
      * iPhones included, can paste in add-on links and keys. See {@link BrowserSetup}.
@@ -1835,32 +1861,7 @@ public class HomeActivity extends Activity {
                     new String[]{getString(R.string.close)}, new Runnable[]{null});
             return;
         }
-        final String code = SetupTransfer.newCode();
-        TextView body = dialogText(getString(R.string.browser_setup_help));
-        final TextView where = dialogCode("…");
-        where.setTextSize(22);
-        where.setLetterSpacing(0.02f);
-        TextView codeLabel = dialogText(getString(R.string.browser_setup_code));
-        TextView codeView = dialogCode(code.substring(0, 3) + " " + code.substring(3));
-        final TextView log = dialogText("");
-        log.setTextColor(Ui.ACCENT);
-        final AlertDialog dialog = new Pad.Builder(this, R.style.PhoneTvDialog)
-                .setTitle(R.string.browser_setup_title).setView(dialogForm(body, where, codeLabel, codeView, log))
-                .setNegativeButton(R.string.setup_stop, null).create();
-        if (browserSetup == null) browserSetup = new BrowserSetup();
-        dialog.setOnDismissListener(d -> browserSetup.stop());
-        dialog.show();
-        new Thread(() -> {
-            try {
-                int port = browserSetup.start(code, SetupTransfer.deviceName(this), new BrowserSetup.Receiver() {
-                    @Override public void received(Map<String, String> fields) { main.post(() -> log.setText(applyBrowserSetup(fields))); }
-                    @Override public void locked() { main.post(() -> { if (dialog.isShowing()) dialog.dismiss(); toast(getString(R.string.setup_too_many)); }); }
-                });
-                main.post(() -> where.setText("http://" + ip + ":" + port));
-            } catch (IOException e) {
-                main.post(() -> { if (dialog.isShowing()) dialog.dismiss(); toast(getString(R.string.setup_failed, String.valueOf(e.getMessage()))); });
-            }
-        }, "phonetv-browser-setup-start").start();
+        askPhone(getString(R.string.browser_setup_title), getString(R.string.browser_setup_help), null, null, null, null);
     }
 
     /** Puts to use what a phone's browser sent. Returns a line saying what was taken. */
@@ -2099,6 +2100,7 @@ public class HomeActivity extends Activity {
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0);
         for (View part : parts) form.addView(part, new LinearLayout.LayoutParams(-1, -2));
+        if (tvDevice) otherWaysToType(form, parts);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(form);
         // A long report (a list of add-ons) is read with the remote too: when it doesn't fit, the
@@ -2110,6 +2112,119 @@ public class HomeActivity extends Activity {
         LinearLayout holder = new LinearLayout(this);
         holder.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
         return holder;
+    }
+
+    /** Under boxes to type in, on a TV: do it on a phone or computer, or with Phone TV's own keyboard. */
+    private void otherWaysToType(LinearLayout form, View[] parts) {
+        final List<EditText> boxes = new ArrayList<>();
+        for (View v : parts) if (v instanceof EditText && (((EditText) v).getInputType() & android.text.InputType.TYPE_MASK_CLASS) == android.text.InputType.TYPE_CLASS_TEXT) boxes.add((EditText) v);
+        if (boxes.isEmpty()) return; // a PIN is quicker here
+        LinearLayout row = new LinearLayout(this);
+        row.setClipChildren(false);
+        row.setPadding(0, ui.dp(10), 0, ui.dp(4));
+        if (phoneCanReach()) {
+            TextView phone = ui.pill(getString(R.string.type_on_phone), 0x26FFFFFF, Ui.TEXT);
+            phone.setTag("type:phone");
+            phone.setOnClickListener(v -> typeOnPhone(boxes));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = ui.dp(10);
+            row.addView(phone, lp);
+        }
+        TextView keys = ui.pill(getString(R.string.type_here), 0x26FFFFFF, Ui.TEXT);
+        keys.setOnClickListener(v -> {
+            for (EditText b : boxes) if (b.getVisibility() == View.VISIBLE && b.getText().length() == 0) { b.requestFocus(); typeHere(b); return; }
+            typeHere(boxes.get(0));
+        });
+        row.addView(keys);
+        form.addView(row);
+    }
+
+    /** The same boxes on a phone's page. What comes back is put in them, and the notice's own button pressed. */
+    private void typeOnPhone(final List<EditText> all) {
+        final List<EditText> boxes = new ArrayList<>();
+        List<BrowserSetup.Ask> asks = new ArrayList<>();
+        for (EditText b : all) {
+            if (b.getVisibility() != View.VISIBLE) continue;
+            boolean secret = (b.getInputType() & android.text.InputType.TYPE_MASK_VARIATION) == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;
+            boxes.add(b);
+            asks.add(new BrowserSetup.Ask(b.getHint() == null ? getString(R.string.type_text) : b.getHint().toString(), "", secret ? "" : b.getText().toString(), secret));
+        }
+        askPhone(getString(R.string.type_on_phone), getString(R.string.type_on_phone_body), asks, got -> {
+            for (int i = 0; i < boxes.size(); i++) boxes.get(i).setText(got.get(i));
+            View go = boxes.get(0).getRootView().findViewById(android.R.id.button1);
+            if (go != null && go.isShown()) go.performClick();
+        }, null, null);
+    }
+
+    interface Got { void got(List<String> answers); }
+
+    /** Whether a phone on the same network could open a page here: not without a network, nor from inside an emulator. */
+    boolean phoneCanReach() {
+        String ip = SetupTransfer.localAddress();
+        return !ip.isEmpty() && !SetupTransfer.behindEmulator(ip);
+    }
+
+    /** A picture to scan, black on white with room around it. */
+    private LinearLayout qrPicture() {
+        ImageView qr = new ImageView(this);
+        qr.setId(R.id.qr_picture);
+        qr.setBackgroundColor(0xFFFFFFFF);
+        qr.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+        qr.setContentDescription(getString(R.string.share_qr_label));
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(0, ui.dp(8), 0, ui.dp(4));
+        row.addView(qr, new LinearLayout.LayoutParams(ui.dp(176), ui.dp(176)));
+        return row;
+    }
+
+    /**
+     * Asks for something on a phone or computer: a picture to scan, which opens the page with the code
+     * already in it, and the address and code for a computer.
+     *
+     * @param asks what to ask for; null for the page with everything
+     * @param got  their answers, in order
+     */
+    void askPhone(String title, String help, List<BrowserSetup.Ask> asks, Got got, String other, Runnable otherWay) {
+        final String ip = SetupTransfer.localAddress(), code = SetupTransfer.newCode();
+        final LinearLayout picture = qrPicture();
+        final TextView where = dialogText("");
+        where.setGravity(Gravity.CENTER);
+        final TextView log = dialogText("");
+        log.setTextColor(Ui.ACCENT);
+        log.setVisibility(View.GONE);
+        AlertDialog.Builder b = new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(title)
+                .setView(dialogForm(dialogText(help), picture, where, log))
+                .setNegativeButton(asks == null ? R.string.setup_stop : R.string.cancel, null);
+        if (other != null) b.setNeutralButton(other, (d, w) -> otherWay.run());
+        final AlertDialog dialog = b.create();
+        final BrowserSetup page = new BrowserSetup();
+        dialog.setOnDismissListener(d -> page.stop());
+        dialog.show();
+        new Thread(() -> {
+            try {
+                int port = page.start(code, SetupTransfer.deviceName(this), asks, new BrowserSetup.Receiver() {
+                    @Override public void received(Map<String, String> fields) {
+                        main.post(() -> {
+                            if (!dialog.isShowing()) return;
+                            if (asks == null) { log.setVisibility(View.VISIBLE); log.setText(applyBrowserSetup(fields)); return; }
+                            List<String> answers = new ArrayList<>();
+                            for (int i = 0; i < asks.size(); i++) { String v = fields.get("a" + i); answers.add(v == null ? "" : v); }
+                            // A moment, so the phone hears that it arrived before its page is taken away.
+                            main.postDelayed(() -> { if (dialog.isShowing()) dialog.dismiss(); got.got(answers); }, 400);
+                        });
+                    }
+                    @Override public void locked() { main.post(() -> { if (dialog.isShowing()) dialog.dismiss(); toast(getString(R.string.setup_too_many)); }); }
+                });
+                final String address = "http://" + ip + ":" + port;
+                main.post(() -> {
+                    ((ImageView) picture.findViewById(R.id.qr_picture)).setImageBitmap(QrCode.of(address + "/?c=" + code, ui.dp(200)));
+                    where.setText(getString(R.string.phone_or_computer, address, code.substring(0, 3) + " " + code.substring(3)));
+                });
+            } catch (IOException e) {
+                main.post(() -> { if (dialog.isShowing()) dialog.dismiss(); toast(getString(R.string.setup_failed, String.valueOf(e.getMessage()))); });
+            }
+        }, "phonetv-browser-setup-start").start();
     }
 
     private static boolean hasFocusable(View v) {
@@ -2287,14 +2402,42 @@ public class HomeActivity extends Activity {
 
     private boolean refetchedOnce;
 
+    /** Where the one-time permission to install is on this kind of device, step by step. */
+    String allowInstallsSteps() {
+        return getString(isFireTv() ? R.string.unknown_steps_fire : tvDevice ? R.string.unknown_steps_tv : R.string.unknown_steps_phone);
+    }
+
+    boolean canInstall() { return updater.canInstall(); }
+
+    /** Opens the screen with that switch, or the nearest there is: some TVs have no screen for one app. */
+    void openInstallPermission() {
+        Uri me = Uri.parse("package:" + getPackageName());
+        if (Build.VERSION.SDK_INT >= 26 && startSafely(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, me))) return;
+        if (isFireTv() && startSafely(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))) return;
+        if (!startSafely(new Intent(Settings.ACTION_SETTINGS))) toast(getString(R.string.unknown_open_yourself));
+    }
+
+    /** Says why Phone TV needs to be allowed to install, and how, and carries on once it is. */
+    void allowInstalls(final Runnable then) {
+        final AlertDialog d = new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.unknown_title)
+                .setView(dialogForm(dialogText(getString(R.string.unknown_why)), dialogText(allowInstallsSteps())))
+                .setPositiveButton(R.string.unknown_open, null).setNeutralButton(R.string.unknown_done, null)
+                .setNegativeButton(R.string.cancel, null).create();
+        d.setOnShowListener(x -> { // it stays up behind the settings screen, with the steps on it
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> openInstallPermission());
+            d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                if (!updater.canInstall()) { toast(getString(R.string.unknown_not_yet)); return; }
+                d.dismiss();
+                if (then != null) then.run();
+            });
+        });
+        d.show();
+    }
+
     void installUpdate() {
         if (readyApk == null) return;
         if (!updater.canInstall()) {
-            // One-time permission: Android asks the user to allow this app to install updates.
-            // Fire TV has no per-app screen for this; it lives under My Fire TV > Developer options.
-            boolean opened = Build.VERSION.SDK_INT >= 26
-                    && startSafely(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
-            toast(getString(opened ? R.string.update_allow : isFireTv() ? R.string.update_allow_tv : R.string.update_allow_android_tv));
+            allowInstalls(this::installUpdate);
             return;
         }
         final Updater.Release release = readyUpdate;
@@ -2335,9 +2478,7 @@ public class HomeActivity extends Activity {
      */
     void changePlugin(final String plugin, final boolean add) {
         if (!updater.canInstall()) {
-            boolean opened = Build.VERSION.SDK_INT >= 26
-                    && startSafely(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
-            toast(getString(opened ? R.string.update_allow : isFireTv() ? R.string.update_allow_tv : R.string.update_allow_android_tv));
+            allowInstalls(() -> changePlugin(plugin, add));
             return;
         }
         // Pressed again while the first is still downloading: once is enough.

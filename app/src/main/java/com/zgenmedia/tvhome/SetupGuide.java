@@ -26,7 +26,7 @@ final class SetupGuide implements Overlay {
     static boolean offer = true;
 
     private static final String START = "start", PARTS = "parts", BRING = "bring", ADDONS = "addons", SERVICE = "service",
-            TRAKT = "trakt", PLEX = "plex", LIVE = "live", LIGHTS = "lights", CHECK = "check", DONE = "done";
+            TRAKT = "trakt", PLEX = "plex", LIVE = "live", LIGHTS = "lights", MORE = "more", CHECK = "check", DONE = "done";
     /** What the last check on the Check page found, in a line, so the page can say it was done. */
     private String checked = "";
 
@@ -80,10 +80,12 @@ final class SetupGuide implements Overlay {
         List<String> p = new ArrayList<>();
         if (firstRun) p.add(START); // a new install picks first: look around with the demo, or set it up
         p.add(PARTS);
-        p.add(BRING);
+        // Someone who just signed in has brought what there is to bring.
+        if (!firstRun || !Account.of(a).signedIn()) p.add(BRING);
         if (Features.on(a, Features.MOVIES)) { p.add(ADDONS); p.add(SERVICE); p.add(TRAKT); p.add(PLEX); }
         if (Features.on(a, Features.LIVE)) p.add(LIVE);
         if (Features.on(a, Features.HOME)) p.add(LIGHTS);
+        if (!BuildConfig.STORE) p.add(MORE);
         p.add(CHECK);
         p.add(DONE);
         return p;
@@ -228,6 +230,35 @@ final class SetupGuide implements Overlay {
                 new Runnable[]{null, () -> a.showPage(new SetupGuide(a, false))});
     }
 
+    /**
+     * Signing in, or making an account. One that already holds a history, add-ons or playlists
+     * brings them, and the guide is over; a new one goes on with it.
+     */
+    private void account() {
+        a.accountReady = () -> {
+            if (root.getParent() == null) return;
+            int addons = Addons.of(a).all().size(), lists = Iptv.of(a).sources().size();
+            if (addons == 0 && lists == 0 && a.library.noHistory()) {
+                a.toast(a.getString(R.string.first_account_new));
+                at = pages().indexOf(PARTS);
+                build();
+                focusFirst();
+                return;
+            }
+            a.main.removeCallbacks(watch);
+            markDone(a);
+            a.closeOverlay();
+            a.partsChanged();
+            a.showNotice(a.getString(R.string.first_account_in_title),
+                    a.getString(R.string.first_account_in_body,
+                            a.getResources().getQuantityString(R.plurals.first_addons_have, addons, addons),
+                            a.getResources().getQuantityString(R.plurals.first_playlists_have, lists, lists)),
+                    new String[]{a.getString(R.string.first_account_home), a.getString(R.string.first_account_rest)},
+                    new Runnable[]{null, () -> a.showPage(new SetupGuide(a, false))});
+        };
+        a.accountByPhone(true);
+    }
+
     private void finish() {
         a.main.removeCallbacks(watch);
         markDone(a);
@@ -254,6 +285,7 @@ final class SetupGuide implements Overlay {
             case PLEX: return R.string.first_plex_title;
             case LIVE: return R.string.first_live_title;
             case LIGHTS: return R.string.first_lights_title;
+            case MORE: return R.string.first_more_title;
             case CHECK: return R.string.first_check_title;
             case DONE: return R.string.first_done_title;
             default: return R.string.first_parts_title;
@@ -270,6 +302,7 @@ final class SetupGuide implements Overlay {
             case PLEX: return R.string.first_plex_body;
             case LIVE: return R.string.first_live_body;
             case LIGHTS: return R.string.first_lights_body;
+            case MORE: return R.string.first_more_body;
             case CHECK: return R.string.first_check_body;
             case DONE: return R.string.first_done_body;
             default: return R.string.first_parts_body;
@@ -303,6 +336,7 @@ final class SetupGuide implements Overlay {
                 if (HomeAssistant.of(a).connected()) return "Home Assistant";
                 return Lights.of(a).connected() ? "Philips Hue · " + Lights.of(a).roomName() : "";
             }
+            case MORE: return a.canInstall() ? a.getString(R.string.first_more_have) : "";
             case CHECK: return checked;
             default: return "";
         }
@@ -311,6 +345,7 @@ final class SetupGuide implements Overlay {
     private void fill(String page, LinearLayout column) {
         switch (page) {
             case START:
+                offer(column, R.string.first_start_account, R.string.first_start_account_about, this::account);
                 offer(column, R.string.first_start_demo, R.string.first_start_demo_about, this::demo);
                 offer(column, R.string.first_start_own, R.string.first_start_own_about, () -> { at++; build(); focusFirst(); });
                 break;
@@ -357,6 +392,17 @@ final class SetupGuide implements Overlay {
             case LIGHTS:
                 offer(column, "Philips Hue", a.getString(R.string.first_lights_hue), () -> LightsSetup.start(a, this::build));
                 offer(column, "Home Assistant", a.getString(R.string.first_lights_ha), () -> HomeAssistantSetup.start(a));
+                break;
+            case MORE:
+                if (!a.canInstall()) {
+                    TextView how = ui.label(a.allowInstallsSteps(), 14, Ui.TEXT, null);
+                    how.setLineSpacing(0, 1.3f);
+                    how.setPadding(0, 0, 0, ui.dp(14));
+                    column.addView(how);
+                    offer(column, R.string.unknown_open, R.string.first_more_open, a::openInstallPermission);
+                } else if (!Plugins.has(a, Plugins.FORMATS)) {
+                    offer(column, Plugins.name(Plugins.FORMATS), Plugins.about(Plugins.FORMATS), () -> a.offerPlugin(Plugins.FORMATS));
+                }
                 break;
             case CHECK:
                 // The same check Settings has. It sets picture quality, buffering and picture storage to suit this device.

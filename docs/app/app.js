@@ -414,16 +414,18 @@
     words.appendChild(el('h1', null, 'Find something to watch'));
     words.appendChild(el('p', 'lead', 'Search any movie or show, see which service has it, and open it there. Netflix, Prime Video, Disney+ and more, all from one screen.'));
     words.appendChild(el('p', 'dim', 'Phone TV is free. Nothing to install and no sign-up needed.'));
-    var acts = el('div', 'actions');
-    acts.appendChild(button('pill primary', 'Start browsing', function () { setup = tidy({}); keep(); render(); }));
-    acts.appendChild(button('pill', 'Try the demo', demo));
-    words.appendChild(acts);
-    var have = el('div', 'have'), ways = el('div', 'actions');
-    have.appendChild(el('div', 'dim', 'Already use Phone TV?'));
-    ways.appendChild(button('pill', 'Sign in', function () {
-      have.textContent = '';
+    // The same three ways in as the apps: an account, the demo, or on your own.
+    var acts = el('div', 'actions'), have = el('div', 'have');
+    acts.appendChild(button('pill primary', 'Sign in or register', function () {
+      acts.remove(); have.textContent = '';
+      have.appendChild(el('div', 'dim', 'Your history, add-ons and Live TV come with you.'));
       have.appendChild(signInForm(function (o, typed) { return signedIn(o, typed).then(function () { keep(); render(); }); }));
+      have.appendChild(button('pill', 'Back', render));
     }));
+    acts.appendChild(button('pill', 'Try the demo', demo));
+    acts.appendChild(button('pill', 'Start without an account', function () { setup = tidy({}); keep(); render(); }));
+    words.appendChild(acts);
+    var ways = el('div', 'actions');
     ways.appendChild(button('pill', 'Open a setup file', pickFile));
     have.appendChild(ways); words.appendChild(have);
     box.appendChild(wall); box.appendChild(words); page.appendChild(box);

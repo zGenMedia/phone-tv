@@ -157,9 +157,9 @@ public class DesktopApp extends Application {
         own.edit().putBoolean("welcomed", true).apply();
         // Someone who had Phone TV before this question existed already has there own setup.
         if (!addons.all().isEmpty() || Library.of(ctx).titleCount() > 0) return;
-        notice("Welcome to Phone TV", "Start with the demo to look around right away, or set Phone TV up as your own. The demo is a ready-made look and a sample list. "
+        notice("Welcome to Phone TV", "Have an account? Sign in and most of the set-up is done for you. Or look around with the demo, or set it up yourself. The demo is a ready-made look and a sample list. "
                 + "Nothing is signed in and nothing plays until you add your own add-ons. You can do the other one later.",
-                "Try the demo", (Runnable) this::demo, "Set it up myself", (Runnable) () -> tabs.get(4).fire());
+                "Sign in or register", (Runnable) () -> tabs.get(5).fire(), "Try the demo", (Runnable) this::demo, "Set it up myself", (Runnable) () -> tabs.get(4).fire());
     }
 
     private void demo() {

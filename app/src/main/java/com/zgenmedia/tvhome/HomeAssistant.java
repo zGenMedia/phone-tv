@@ -113,7 +113,7 @@ final class HomeAssistant {
 
     // ------------------------------------------------------------ setting up (off the main thread)
 
-    /** Cleans up what was typed or pasted: "homeassistant.local:8123/" becomes "http://homeassistant.local:8123". */
+    /** Cleans up what was typed or pasted: "homeassistant.local:8123/lovelace" becomes "http://homeassistant.local:8123". */
     static String address(String typed) {
         String a = typed == null ? "" : typed.trim();
         if (a.isEmpty()) return "";
@@ -121,8 +121,36 @@ final class HomeAssistant {
         a = a.replaceAll("/+$", "");
         int path = a.indexOf('/', a.indexOf("//") + 2);
         if (path > 0) a = a.substring(0, path); // a pasted dashboard link: just the server
-        if (!a.matches("(?i)https?://[^/]+:\\d+") && a.toLowerCase(java.util.Locale.US).startsWith("http://")) a += ":8123";
         return a;
+    }
+
+    /**
+     * The addresses worth trying for what was typed, best first. At home, Home Assistant answers
+     * on port 8123. Behind a reverse proxy it has a name of its own and no port ("ha.example.com"),
+     * and adding one would miss it; some do need it. So both are tried, whatever was typed.
+     */
+    static List<String> candidates(String typed) {
+        String a = address(typed);
+        List<String> out = new ArrayList<>();
+        if (a.isEmpty()) return out;
+        boolean said = typed.trim().matches("(?i)https?://.*"), safe = a.toLowerCase(java.util.Locale.US).startsWith("https://");
+        String host = a.substring(a.indexOf("//") + 2), bare = host.replaceFirst(":\\d+$", "");
+        boolean port = !host.equals(bare);
+        boolean home = Lights.looksLocal(bare) || !bare.contains(".") || bare.matches("(?i).*\\.(local|lan|home|internal|home\\.arpa)");
+        if (port) { out.add(a); out.add((safe ? "http://" : "https://") + host); }
+        if (home) {
+            if (said && !port) out.add(a);
+            out.add("http://" + bare + ":8123");
+            out.add("https://" + bare + ":8123");
+            out.add("http://" + bare);
+            out.add("https://" + bare);
+        } else { // a name on the internet: https before plain http, so the token isn't sent in the open when it needn't be
+            out.add("https://" + bare);
+            out.add("https://" + bare + ":8123");
+            out.add("http://" + bare + ":8123");
+            out.add("http://" + bare);
+        }
+        return new ArrayList<>(new java.util.LinkedHashSet<>(out));
     }
 
     /** Where Home Assistant answers on this network, from the usual addresses; empty when none does. */
@@ -144,19 +172,30 @@ final class HomeAssistant {
      * @return null when connected, or what went wrong, in words for the viewer
      */
     String connect(String typedUrl, String token, Context c) {
-        String u = address(typedUrl), t = token == null ? "" : token.trim().replaceAll("\\s+", "");
-        if (u.isEmpty()) return c.getString(R.string.ha_no_address);
+        List<String> tries = candidates(typedUrl);
+        String t = token == null ? "" : token.trim().replaceAll("\\s+", "");
+        if (tries.isEmpty()) return c.getString(R.string.ha_no_address);
         if (t.length() < 20) return c.getString(R.string.ha_no_token);
-        try {
-            JSONObject r = new JSONObject(new String(Http.get(u + "/api/", auth(t), 6_000), StandardCharsets.UTF_8));
-            if (!r.has("message")) return c.getString(R.string.ha_not_ha, u);
-        } catch (Http.StatusException e) {
-            return c.getString(e.code == 401 ? R.string.ha_bad_token : R.string.ha_not_ha, u);
-        } catch (IOException | JSONException e) {
-            return c.getString(R.string.ha_no_answer, u);
+        String problem = null;
+        for (String u : tries) {
+            try {
+                JSONObject r = new JSONObject(new String(Http.get(u + "/api/", auth(t), 5_000), StandardCharsets.UTF_8));
+                if (r.has("message")) {
+                    sp.edit().putString(K_URL, u).putString(K_TOKEN, t).apply();
+                    return null;
+                }
+                if (problem == null) problem = c.getString(R.string.ha_not_ha, u);
+            } catch (Http.StatusException e) {
+                if (e.code == 401) return c.getString(R.string.ha_bad_token, u); // found it: only the token is wrong
+                if (e.code == 400) problem = c.getString(R.string.ha_proxy_refused, u);
+                else if (problem == null) problem = c.getString(R.string.ha_not_ha, u);
+            } catch (JSONException e) {
+                if (problem == null) problem = c.getString(R.string.ha_not_ha, u);
+            } catch (IOException e) {
+                // nothing there: the next
+            }
         }
-        sp.edit().putString(K_URL, u).putString(K_TOKEN, t).apply();
-        return null;
+        return problem != null ? problem : c.getString(R.string.ha_no_answer, android.text.TextUtils.join(", ", tries));
     }
 
     /** Areas that have lights in them. */

@@ -281,8 +281,11 @@ final class SetupTransfer {
         return b.toString("UTF-8").trim();
     }
 
+    static String addressForTests;
+
     /** This device's address on the local network, for typing in when discovery is blocked. */
     static String localAddress() {
+        if (addressForTests != null) return addressForTests;
         try {
             for (java.net.NetworkInterface nic : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
                 if (!nic.isUp() || nic.isLoopback()) continue;

@@ -17,6 +17,15 @@ final class HomeAssistantSetup {
 
     /** The three steps, and the two ways to hand over the token. */
     static void start(final HomeActivity a) {
+        // On a TV the picture comes straight up; the steps are on the phone's page, where they are followed.
+        if (a.tvDevice && a.phoneCanReach()) {
+            List<BrowserSetup.Ask> asks = java.util.Arrays.asList(
+                    new BrowserSetup.Ask(a.getString(R.string.ha_token_hint), a.getString(R.string.ha_token_steps), "", false),
+                    new BrowserSetup.Ask(a.getString(R.string.ha_address_label), a.getString(R.string.ha_address_help), HomeAssistant.of(a).url(), false));
+            a.askPhone(a.getString(R.string.ha_setup_title), a.getString(R.string.ha_phone_body), asks,
+                    got -> connect(a, got.get(1), got.get(0)), a.getString(R.string.ha_setup_type), () -> type(a));
+            return;
+        }
         new Pad.Builder(a, R.style.PhoneTvDialog)
                 .setTitle(R.string.ha_setup_title)
                 .setView(a.dialogForm(a.dialogText(a.getString(R.string.ha_setup_steps))))
@@ -61,6 +70,7 @@ final class HomeAssistantSetup {
                             new Runnable[]{() -> type(a), null});
                     return;
                 }
+                Chime.ring();
                 a.toast(a.getString(R.string.ha_connected));
                 chooseRoom(a);
             });

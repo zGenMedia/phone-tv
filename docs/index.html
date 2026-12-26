@@ -38,7 +38,7 @@
   "applicationSubCategory": "Launcher",
   "operatingSystem": "Android 7.1+; Android TV; Google TV; Fire OS 6+; Windows 10 and 11; macOS; any modern web browser",
   "screenshot": ["https://zgenmedia.github.io/phone-tv/assets/screens/pc-bluestacks-landscape.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/phone-portrait.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/details-page.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/settings-page.jpg"],
-  "softwareVersion": "0.62.1",
+  "softwareVersion": "0.63.0",
   "fileSize": "7MB",
   "downloadUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
   "url": "https://zgenmedia.github.io/phone-tv/",
@@ -116,7 +116,6 @@ code,pre,.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-
 .top nav a{color:var(--dim);text-decoration:none;font-size:15px;font-weight:600;white-space:nowrap}
 .top nav a:hover{color:#fff}
 .top .btn{padding:10px 20px;font-size:15px}
-#ios-strip{display:none;background:linear-gradient(90deg,var(--violet),var(--blue));color:#fff;text-align:center;font-weight:700;font-size:15px;padding:10px 16px;text-decoration:none}
 
 /* hero */
 .hero{position:relative;padding:76px 0 120px;overflow:hidden;background:
@@ -355,16 +354,20 @@ footer .legal{margin-top:22px;color:var(--mute);font-size:13.5px;max-width:110ch
   .lead{font-size:17.5px}
   .getbar p span{display:none}
 }
+/* The line for the device the page is open on (assets/device.js). */
+.device-strip{display:flex;align-items:center;gap:14px 24px;flex-wrap:wrap;max-width:1120px;box-sizing:border-box;margin:18px auto;padding:16px 20px;border:1px solid rgba(255,182,46,.4);border-radius:18px;background:rgba(255,182,46,.08);width:calc(100% - 40px)}
+.device-strip[hidden]{display:none}
+.device-strip div{flex:1 1 300px;min-width:0}
+.device-strip b{display:block;font-size:17px}
+.device-strip span{display:block;margin-top:3px;font-size:15px;line-height:1.5;opacity:.85}
+.device-strip .btn{flex:none}
+.on-tv .device-strip b{font-size:24px}.on-tv .device-strip span{font-size:19px}
+.on-tv a:focus-visible,.on-tv button:focus-visible{outline:4px solid #ffb62e;outline-offset:4px}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.dev,.feat,.guidecards a{transition:none}.btn:hover,.dev:hover,.feat:hover,.guidecards a:hover{transform:none}}
 </style>
 </head>
 <body>
 
-<a id="ios-strip" href="app/">On an iPhone or iPad? Phone TV runs in Safari today. Open the web version</a>
-<script>
-// iPhones and iPads have no app yet: the web version is the one for them.
-if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.getElementById('ios-strip').style.display = 'block';
-</script>
 <header class="top">
   <div class="wrap">
     <a class="logo" href="#top" aria-label="Phone TV home"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb62e"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient></defs><rect x="2" y="6" width="28" height="19" rx="5" fill="url(#lg)"/><path d="M13 11.5l7.5 4-7.5 4z" fill="#1c1203"/><rect x="11" y="27" width="10" height="2.4" rx="1.2" fill="#fff"/></svg>Phone TV</a>
@@ -383,13 +386,15 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
     <a class="btn btn-gold" href="download.html">Download</a>
   </div>
 </header>
+<script src="assets/device.js"></script>
+<div data-device-strip hidden></div>
 
 <main id="top">
 
   <div class="hero">
     <div class="wrap">
       <div>
-        <span class="badge"><i></i>Free and open source, version 0.62.1</span>
+        <span class="badge"><i></i>Free and open source, version 0.63.0</span>
         <h1>One TV home screen. Every screen you own.</h1>
         <p class="lead">Phone TV is a lean-back launcher and media suite for the devices already in your house: an old Android phone, a Shield or Fire TV, a Windows PC, a Mac, or a browser tab. Your apps, your add-ons, Plex, Live TV and one library that follows you.</p>
         <div class="row">
@@ -811,6 +816,15 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
       </div>
       <div class="box">
       <div class="log">
+<h3>v0.63.0 <span>December 2026</span></h3>
+<ul>
+  <li><b>Sign in first.</b> A new install offers three ways in: sign in or register, the demo, or set it up yourself. An account that already has your add-ons and playlists skips the rest.</li>
+  <li><b>Scan instead of typing.</b> Setting up from a phone shows a QR code, with no code to copy. Any box on a TV can be filled in from a phone or computer.</li>
+  <li><b>A keyboard that always opens on a TV.</b> If the TV's own doesn't come up, Phone TV brings its own.</li>
+  <li><b>Philips Hue works with updated bridges again</b>, is found without its address, and the TV chimes when it connects.</li>
+  <li><b>Home Assistant behind a reverse proxy</b> connects with just its name. The port is tried both ways.</li>
+  <li><b>"Install unknown apps" is explained</b>, step by step for Fire TV, Android TV and phones.</li>
+</ul>
 <h3>Web version <span>December 2026</span></h3>
 <ul>
   <li><b>Live TV in the browser.</b> Add your playlist link, Xtream login or playlist file and get your groups, favorites, search and a TV guide, on a computer, tablet or phone. Sign in and it shares playlists and favorites with the Android app.</li>
@@ -1186,22 +1200,20 @@ document.querySelectorAll('.video[data-video]').forEach(function (b) {
 (function () {
   // The row for the device this page is open on is marked, and the first button goes straight to it.
   var ua = navigator.userAgent, plat = navigator.platform || '';
-  var ios = /iPhone|iPad|iPod/.test(ua) || (plat === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var tv = /Android TV|GoogleTV|AFT[A-Z]|BRAVIA|SHIELD|SmartTV|Chromecast/i.test(ua);
-  var mine = ios ? 'ios' : tv ? 'tv' : /Android/i.test(ua) ? 'android' : /Windows/i.test(ua) ? 'windows' : /Macintosh|Mac OS X/i.test(ua) ? 'mac' : '';
+  var here = window.PhoneTVDevice || {}, mine = here.row || '';
   var row = mine && document.getElementById('dev-' + mine), pick = document.getElementById('pick');
   if (row) {
     row.classList.add('mine');
     var a = row.querySelector('a.btn');
     pick.href = mine === 'tv' ? 'downloads/PhoneTV.apk' : a.getAttribute('href');
     if (a.hasAttribute('download') || mine === 'tv') pick.setAttribute('download', '');
-    pick.textContent = { ios: 'Open Phone TV in Safari', tv: 'Download for this TV', android: 'Download for this phone', windows: 'Download for Windows', mac: 'Download for Mac' }[mine];
+    pick.textContent = { ios: 'Open Phone TV in Safari', tv: 'Download for this TV', android: here.tablet ? 'Download for this tablet' : 'Download for this phone', windows: 'Download for Windows', mac: 'Download for Mac' }[mine];
   }
   // Download bar: appears once the opening buttons have scrolled away.
   var bar = document.getElementById('getbar'), first = document.querySelector('.hero .row');
   if (bar && first && 'IntersectionObserver' in window) {
     new IntersectionObserver(function (e) {
-      var show = !e[0].isIntersecting;
+      var show = !e[0].isIntersecting && e[0].boundingClientRect.top < 0;
       bar.classList.toggle('show', show);
       bar.setAttribute('aria-hidden', show ? 'false' : 'true');
       bar.querySelector('a').tabIndex = show ? 0 : -1;
@@ -1209,7 +1221,9 @@ document.querySelectorAll('.video[data-video]').forEach(function (b) {
   }
   // After the APK starts downloading, say what to do next on this kind of device.
   var next = document.getElementById('nextstep'), text = document.getElementById('nextstep-text');
-  var steps = /Android/i.test(ua)
+  var steps = here.kind === 'fire'
+    ? 'When it has downloaded, open it. If the Fire TV refuses: Settings, My Fire TV, Developer options, Install unknown apps, turn on this browser, then open the file again.'
+    : /Android/i.test(ua)
     ? 'Open it from your notifications or Downloads and tap Install. If Android asks, allow installs from your browser. Then press Home and choose Phone TV.'
     : /Mac/i.test(ua)
     ? 'That file is the Android app. For this Mac, <a href="download.html#c-mac">get Phone TV for Mac</a>. To run the Android app here, drag PhoneTV.apk onto BlueStacks Air: <a href="mac.html#steps">Mac steps</a>.'
