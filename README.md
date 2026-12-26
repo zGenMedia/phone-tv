@@ -44,7 +44,7 @@ Phone TV is a free, open-source suite that brings a TV-style launcher, a media l
 
 The Android app has the most in it. The computer app and the web version cover browsing, add-ons, the library and playing; launcher features and Plex are in the Android app, and Live TV is in the Android app and the web version. An iPhone and iPad edition is in `ios/` and is not released yet.
 
-New here? A fresh install asks one question: **Try the demo** (a ready-made look and a sample list, nothing signed in, nothing plays until you add your own add-ons) or **Set it up myself** (the set-up guide).
+New here? A fresh install asks one question: **Sign in or register** (an account brings your add-ons, playlists and history; it is optional), **Try the demo** (a ready-made look and a sample list, nothing signed in, nothing plays until you add your own add-ons) or **Set it up myself** (the set-up guide).
 
 ## Why
 
@@ -143,7 +143,7 @@ Plug the computer into a TV and you have a lean-back screen without buying a str
 
 ## In a browser
 
-Open [zgenmedia.github.io/phone-tv/app](https://zgenmedia.github.io/phone-tv/app/) on a phone, tablet or computer. Open a setup file saved from the Android app, try the demo, or start fresh. Watch opens the title in the streaming service you have. Everything stays in that browser's own storage.
+Open [zgenmedia.github.io/phone-tv/app](https://zgenmedia.github.io/phone-tv/app/) on a phone, tablet or computer. Open a setup file saved from the Android app, sign in, try the demo, or start fresh. Watch opens the title in the streaming service you have. Everything stays in that browser's own storage.
 
 ## Building from source
 
