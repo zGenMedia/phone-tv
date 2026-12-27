@@ -1296,6 +1296,18 @@
       ['Copy the link', function () { if (navigator.clipboard) navigator.clipboard.writeText(url); }]];
   }
 
+  var filmLoading = null;
+  /** The player for files a browser can't open by itself: about 600 KB, fetched the first time one is met. */
+  function filmPlayer() {
+    if (window.PhoneTVFilm) return Promise.resolve(window.PhoneTVFilm);
+    return filmLoading || (filmLoading = new Promise(function (ok, no) {
+      var sc = el('script'); sc.type = 'module'; sc.src = 'film.js';
+      sc.onload = function () { if (window.PhoneTVFilm) ok(window.PhoneTVFilm); else no(new Error('not here')); };
+      sc.onerror = function () { filmLoading = null; no(new Error('not fetched')); };
+      document.head.appendChild(sc);
+    }));
+  }
+
   function play(s, name) {
     if (s.ytId && !s.url) { window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(s.ytId), '_blank', 'noopener'); return; }
     if (!/^https?:\/\//.test(s.url || '')) {
@@ -1303,20 +1315,47 @@
       notice('This one needs the app', 'It\u2019s a torrent source, and a browser can\u2019t play those. Phone TV on a TV, phone or computer can. Add-ons set up with a download service (Real-Debrid, TorBox, Premiumize) give direct links, which do play here.');
       return;
     }
-    var url = s.url, box = el('div'), video = el('video'), top = el('div', 'top'), hls = null;
-    box.id = 'player'; video.controls = true; video.autoplay = true; video.playsInline = true;
-    function close() { if (hls) hls.destroy(); video.pause(); video.removeAttribute('src'); video.load(); box.remove(); document.removeEventListener('keydown', keys, true); }
+    var url = s.url, box = el('div'), video = el('video'), top = el('div', 'top'), hls = null, film = null, tried = false, closed = false, note = el('div', 'film-note');
+    box.id = 'player'; note.hidden = true; note.setAttribute('role', 'status'); video.controls = true; video.autoplay = true; video.playsInline = true;
+    function close() { closed = true; if (hls) hls.destroy(); if (film) film.close(); video.pause(); video.removeAttribute('src'); video.load(); box.remove(); document.removeEventListener('keydown', keys, true); }
     function keys(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
-    function elsewhere() {
-      notice('Play it in another player', 'Browsers can\u2019t play every kind of film file (MKV, HEVC and some sound formats are common ones). Open it in a player on this device instead. The playlist file opens in VLC or any player with a double click.', handOver(url, name));
+    function elsewhere(why) {
+      notice('Play it in another player', (typeof why === 'string' && why ? why : 'Browsers can\u2019t play every kind of film file (HEVC and DTS sound are common ones).') + ' Or open it in a player on this device instead. The playlist file opens in VLC or any player with a double click.', handOver(url, name));
     }
     top.appendChild(button('pill', 'Back', close)); top.appendChild(el('div', 'one', name)); 
     var other = button('pill', 'Another player', elsewhere); other.style.marginLeft = 'auto'; top.appendChild(other);
-    box.appendChild(video); box.appendChild(top); document.body.appendChild(box);
+    box.appendChild(video); box.appendChild(top); box.appendChild(note); document.body.appendChild(box);
     document.addEventListener('keydown', keys, true);
     var failed = false;
-    function fail() { if (failed) return; failed = true; close(); elsewhere(); }
-    video.addEventListener('error', fail);
+    function say(words, ms) { note.textContent = words; note.hidden = !words; if (ms) setTimeout(function () { if (note.textContent === words) note.hidden = true; }, ms); }
+    function fail(why) { if (failed || closed) return; failed = true; close(); elsewhere(why); }
+    // What the browser can't open by itself (MKV on most of them), or plays without its Dolby sound, goes through film.js.
+    function ourWay(forSound) {
+      if (tried || closed || hls) { if (!forSound) fail(); return; }
+      tried = true; say(forSound ? 'Getting the sound ready\u2026' : 'Getting this file ready for the browser\u2026');
+      var at = video.currentTime;
+      filmPlayer().then(function (player) { return closed ? null : player.open(url, video, at, forSound); }).then(function (got) {
+        if (!got) return;
+        if (closed) { got.close(); return; }
+        film = got; say(''); video.play().catch(function () { });
+        if (film.sounds().length > 1) top.insertBefore(button('pill', 'Sound', function () {
+          notice('Sound', 'Which one to listen to.', film.sounds().map(function (x, i) { return [(x.on ? '\u2713  ' : '') + x.name, function () { film.sound(i); }]; }));
+        }), other);
+      }, function (e) {
+        var why = e && e.kind;
+        if (forSound) { say(why === 'silent' ? '' : 'No sound? This file\u2019s sound is in a format this browser doesn\u2019t have' + (why === 'blocked' ? ', and its server doesn\u2019t let a web page turn it into one' : '') + '. Another source, or Another player above, will have it.', 12000); return; }
+        fail(why === 'blocked' ? 'Its server only gives the file to a player, not to a web page.' : why === 'picture' ? 'Its picture is ' + (/hevc|h265/i.test(e.message) ? 'HEVC, which' : 'in a format that') + ' this browser can\u2019t show on this device. A 1080p H.264 source will play here.'
+          : why === 'sound' ? 'Its sound is DTS or TrueHD, which no browser can play. A source with Dolby or AAC sound will play here.' : '');
+      });
+    }
+    video.addEventListener('filmbroken', function () { fail(); });
+    video.addEventListener('error', function () { if (tried) fail(); else ourWay(false); });
+    video.addEventListener('timeupdate', function hear() {
+      if (tried || video.currentTime < 1) return;
+      if (video.played.length && video.played.end(video.played.length - 1) - video.played.start(video.played.length - 1) < 2) return;
+      video.removeEventListener('timeupdate', hear);
+      if (video.webkitAudioDecodedByteCount === 0 || video.mozHasAudio === false) ourWay(true);
+    });
     if (/\.m3u8(\?|$)/i.test(url) && window.Hls && window.Hls.isSupported() && !video.canPlayType('application/vnd.apple.mpegurl')) {
       hls = new window.Hls(); hls.on(window.Hls.Events.ERROR, function (e, d) { if (d.fatal) fail(); }); hls.loadSource(url); hls.attachMedia(video);
     } else video.src = url;
@@ -1411,7 +1450,7 @@
     box.appendChild(acts);
     accountSection(box);
     box.appendChild(el('h2', null, 'What the web version does'));
-    box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and opens a title in Netflix, Prime Video, Disney+ and the other services you have. Add-ons you bring yourself work too: it plays sources that are direct links in formats a browser handles (MP4, WebM, HLS). For other files it hands the link to a player on your device. Live TV plays your own playlists, as far as a browser can. Torrents and service sign-ins are in the apps for Android, Windows and Mac, and Plex is in the Android app.'));
+    box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and opens a title in Netflix, Prime Video, Disney+ and the other services you have. Add-ons you bring yourself work too: it plays sources that are direct links: MP4, WebM and HLS, and most MKV files and Dolby sound too, right in the page. What a browser can\u2019t do (DTS, TrueHD, and HEVC on some devices) goes to a player on your device. Live TV plays your own playlists, as far as a browser can. Torrents and service sign-ins are in the apps for Android, Windows and Mac, and Plex is in the Android app.'));
     var get = el('a', 'pill', 'Get the apps'); get.href = '../'; get.style.justifySelf = 'start'; box.appendChild(get);
     page.appendChild(box);
   }

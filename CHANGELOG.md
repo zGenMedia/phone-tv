@@ -9,6 +9,7 @@ version is shown in the app's footer and at the top of Settings.
 - **Full screen looks and moves like a TV.** Everything is drawn larger, and the arrow keys, a remote or a game controller take you everywhere. In Settings it can open full screen and start with the computer.
 - **Back from anywhere on Windows:** Ctrl+Alt+Home, or both small middle buttons held on a controller.
 - **Tidier updates on Android.** One box says what is happening from the press to the end. On Android 12 and newer, once Phone TV has updated itself, later updates can go in without Android asking again.
+- **The web version plays more.** Many MKV files and Dolby Digital sound now play right in the page, with a button to pick the sound track. The file has to come from a server that lets web pages read it. DTS and TrueHD sound still need an app.
 
 ## 0.65.0 (2026-12-27)
 
