@@ -42,6 +42,12 @@ Phone TV is a free, open-source suite that brings a TV-style launcher, a media l
 | **Mac** (Apple chip or Intel) | A computer app, no emulator. Updates from inside the app | [Download page](https://zgenmedia.github.io/phone-tv/download.html) |
 | **Any browser** | Catalog, library and Trakt, with Watch opening Netflix, Prime Video and the other services you have, plus your own add-ons. Live TV from your own playlists, where the provider allows web pages. Laid out for phones, tablets and desktops. Nothing to install | [Open the web version](https://zgenmedia.github.io/phone-tv/app/) |
 
+Three ways people use it:
+
+1. **You already have a TV box.** Phone TV is your home screen, IPTV player and the player for your Stremio add-ons in one app. Add the other apps you like beside it.
+2. **You look after your parents' TV.** Put your add-ons, playlists and their favorite shows on your own phone, install Phone TV on their Android TV, and scan a code to sign it in to the same account. Fix things later from your phone.
+3. **You don't have a smart TV.** Install Phone TV on an old phone and run a USB-C to HDMI cable to the TV. Check first that the phone can send video over USB-C, because some can't.
+
 The Android app has the most in it. The computer app and the web version cover browsing, add-ons, the library, Live TV and playing; launcher features and Plex are in the Android app for now. An iPhone and iPad edition is in `ios/` and is not released yet.
 
 New here? A fresh install asks one question: **Sign in or register** (an account brings your add-ons, playlists and history; it is optional), **Try the demo** (a ready-made look and a sample list, nothing signed in, nothing plays until you add your own add-ons) or **Set it up myself** (the set-up guide).
