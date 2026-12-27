@@ -1,24 +1,24 @@
 {
-  "version": "0.64.1",
+  "version": "0.65.0",
   "page": "https://zgenmedia.github.io/phone-tv/download.html",
-  "notes": "Rows that run past the edge have arrows for the mouse.",
+  "notes": "Live TV from your own playlists, and your Library follows your account.",
   "files": {
-    "PhoneTV-0.64.1-mac-arm64.dmg": {
-      "sha256": "40d465e37d399f51c6c90e7c221c78d683666294d266dee9ff3664f0a2a8c931",
-      "size": 102343079
+    "PhoneTV-0.65.0-mac-arm64.dmg": {
+      "sha256": "12ca51a0efa74c4c39af8f3e500cecfb746ac04ece93138bdbec5114d4efbb73",
+      "size": 102738857
     },
-    "PhoneTV-0.64.1-mac-intel.dmg": {
-      "sha256": "8a80b3fd906cb651e1cda1adcdbcc95b267a440fe49ab8f13a089d5a4315c842",
-      "size": 111547020
+    "PhoneTV-0.65.0-mac-intel.dmg": {
+      "sha256": "beadf280e094f81d3666f641d1dcd9cc81e6cd8be4417f5b31d01f2b52765c3e",
+      "size": 111935713
     },
-    "PhoneTV-0.64.1-windows-portable.zip": {
-      "sha256": "59b8b93633f10adacda1d5394fad697221f543cd5a830047ddb7e4e289a44b64",
-      "size": 117392211
+    "PhoneTV-0.65.0-windows-portable.zip": {
+      "sha256": "b250acb6e5a383c83afe73fd09b38751dee160c3f53d63aeb2a97c8e3d934c7c",
+      "size": 117802243
     },
-    "PhoneTV-0.64.1-windows.msi": {
-      "sha256": "74a1bb25a8a6f1600916229b16d0071c096c6446f0dfcb8007d585fdc3c664eb",
-      "size": 121056659
+    "PhoneTV-0.65.0-windows.msi": {
+      "sha256": "6b5dcdd3ec84291f02abb09d4f38b1b92a360b68bc58e20a79e8adf9819df930",
+      "size": 121466911
     }
   },
-  "previous": "0.64.0"
+  "previous": "0.64.1"
 }
