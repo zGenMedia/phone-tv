@@ -36,6 +36,7 @@ public class Context {
 
     public Context getApplicationContext() { return this; }
     public File getFilesDir() { return new File(home, "files"); }
+    public File getNoBackupFilesDir() { return getFilesDir(); }
     public File getCacheDir() { return new File(home, "cache"); }
     public String getPackageName() { return "com.zgenmedia.phonetv.desktop"; }
     public Resources getResources() { return resources; }

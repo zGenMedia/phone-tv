@@ -82,6 +82,7 @@ final class LiveTv {
         if (asGuide) addChip(bar, a.getString(R.string.live_open_guide), "live:guide", () -> openGuide(null));
         addChip(bar, a.getString(R.string.live_search), "live:search", () -> a.showPage(new LiveScreen(a, this, LiveScreen.SEARCH, "")));
         addChip(bar, a.getString(R.string.live_playlists), "live:playlists", this::playlists);
+        if (tv.sources().size() > 1) addChip(bar, tv.only().isEmpty() ? a.getString(R.string.live_all_playlists) : a.getString(R.string.live_only, tv.source(tv.only()).name), "live:only", this::pickOne);
         int hidden = tv.hiddenCount();
         if (hidden > 0) addChip(bar, a.getString(R.string.live_hidden, hidden), "live:hidden", () -> a.showPage(new LiveScreen(a, this, LiveScreen.HIDDEN, "")));
 
@@ -453,6 +454,19 @@ final class LiveTv {
         e.setInputType(secret ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         a.keyboardOnSelect(e);
         return e;
+    }
+
+    /** Every playlist together, or one of them by itself. */
+    private void pickOne() {
+        final Iptv tv = Iptv.of(a);
+        final List<Iptv.Source> all = tv.sources();
+        String[] names = new String[all.size() + 1];
+        names[0] = a.getString(R.string.live_all_playlists);
+        for (int i = 0; i < all.size(); i++) names[i + 1] = all.get(i).name;
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_only_title)
+                .setItems(names, (d, which) -> { tv.setOnly(which == 0 ? "" : all.get(which - 1).id); a.renderPreservingScroll(); })
+                .setNegativeButton(R.string.close, null)
+                .show();
     }
 
     /** Each playlist: refresh it, change it, or take it away. */

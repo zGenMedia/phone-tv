@@ -313,9 +313,12 @@ window.PhoneTVLive = function (kit) {
   function shut(g) { return locked(g) && !opened; }
   function groupOf(c) { return c.group || 'Other channels'; }
   function every() { var out = []; store.playlists.forEach(function (p) { out = out.concat(channels[p.id] || []); }); return out; }
+  // With several playlists, one can be shown by itself. Favorites and recents always come from all of them.
+  function only() { return store.playlists.length > 1 && playlist(store.only) || null; }
+  function shown() { var p = only(); return p ? channels[p.id] || [] : every(); }
   function groups() {
     var map = {}, order = [], hid = {}; store.hidden.forEach(function (k) { hid[k] = 1; });
-    every().forEach(function (c) { if (hid[c.key]) return; var g = groupOf(c); if (!map[g]) { map[g] = []; order.push(g); } map[g].push(c); });
+    shown().forEach(function (c) { if (hid[c.key]) return; var g = groupOf(c); if (!map[g]) { map[g] = []; order.push(g); } map[g].push(c); });
     return order.filter(function (g) { return store.hiddenGroups.indexOf(g) < 0; }).map(function (g) { return { name: g, list: map[g] }; });
   }
   function byKeys(keys) { return keys.map(function (k) { return byKey[k]; }).filter(function (c) { return c && !shut(groupOf(c)); }); }
@@ -332,7 +335,7 @@ window.PhoneTVLive = function (kit) {
   }
   function search(q) {
     q = fold(q); var hid = {}, out = []; store.hidden.forEach(function (k) { hid[k] = 1; });
-    every().forEach(function (c, i) {
+    shown().forEach(function (c, i) {
       if (hid[c.key] || locked(groupOf(c))) return;
       if (c.fold == null) Object.defineProperty(c, 'fold', { value: fold(c.name), enumerable: false });
       var f = c.fold, n = onNow(c), s = f === q ? 100 : f.indexOf(q) === 0 ? 90 : (' ' + f).indexOf(' ' + q) >= 0 ? 80 : f.indexOf(q) >= 0 ? 60 : n && fold(n.t).indexOf(q) >= 0 ? 50 : 0;
@@ -422,6 +425,10 @@ window.PhoneTVLive = function (kit) {
     var wait = 0; field.addEventListener('input', function () { clearTimeout(wait); wait = setTimeout(function () { typed = field.value; fill(); }, 200); });
     top.appendChild(title); top.appendChild(field);
     top.appendChild(button('pill', 'Group\u2026', function () { groupMenu(box); }));
+    if (store.playlists.length > 1) top.appendChild(button('pill live-which', only() ? 'Only ' + only().name : 'All playlists', function () {
+      function to(id) { return function () { store.only = id; keep(); draw(box); }; }
+      notice('Which playlist to show', 'All of them together, or one by itself.', [['All playlists', to('')]].concat(store.playlists.map(function (p) { return [p.name, to(p.id)]; })));
+    }));
     top.appendChild(link('pill', 'Playlists', '#/live/playlists'));
     main.appendChild(top);
     store.playlists.forEach(function (p) { if (p.error) main.appendChild(el('div', 'live-note dim', p.name + ': ' + p.error + ((channels[p.id] || []).length ? ' Showing the channels kept from last time.' : ''))); });

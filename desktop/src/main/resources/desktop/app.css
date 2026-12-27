@@ -64,3 +64,26 @@
 
 .pill.arrow { -fx-background-color: #f2f3f7; -fx-text-fill: #10131a; -fx-font-size: 24px; -fx-font-weight: bold; -fx-min-width: 46; -fx-min-height: 46; -fx-max-height: 46; -fx-padding: 0 0 4 0; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.6), 14, 0, 0, 3); }
 .pill.arrow:hover { -fx-background-color: #ffffff; }
+
+.say { -fx-background-color: rgba(21,25,36,0.94); -fx-background-radius: 999; -fx-padding: 10 20 10 20; -fx-border-color: rgba(255,255,255,0.14); -fx-border-radius: 999; }
+.list-view { -fx-background-color: transparent; -fx-padding: 0; -fx-background-insets: 0; }
+.list-cell { -fx-background-color: transparent; -fx-text-fill: #f2f3f7; }
+.shelves .list-cell { -fx-padding: 9 12 9 12; -fx-background-radius: 10; -fx-cursor: hand; }
+.shelves .list-cell:filled:hover { -fx-background-color: rgba(255,255,255,0.10); }
+.shelves .list-cell:filled:selected { -fx-background-color: #f2f3f7; }
+.shelves .list-cell:filled:selected .label { -fx-text-fill: #10131a; }
+.shelves:focused .list-cell:filled:selected { -fx-effect: dropshadow(gaussian, #3d8bff, 4, 0.9, 0, 0); }
+.side { -fx-background-color: rgba(11,13,18,0.88); }
+.channels .list-cell { -fx-padding: 1 0 1 0; -fx-cursor: hand; -fx-background-radius: 10; -fx-border-color: transparent; -fx-border-width: 2; -fx-border-radius: 10; }
+.channels .list-cell:filled:hover { -fx-background-color: rgba(255,255,255,0.06); }
+.channels .list-cell:filled:selected { -fx-background-color: rgba(255,255,255,0.10); }
+.channels:focused .list-cell:filled:selected { -fx-border-color: #3d8bff; }
+.show { -fx-background-color: rgba(255,255,255,0.07); -fx-background-radius: 8; -fx-padding: 0 10 0 10; -fx-font-size: 13px; -fx-text-fill: #c9cddb; }
+.show:hover { -fx-background-color: rgba(255,255,255,0.18); }
+.show.now { -fx-background-color: rgba(61,139,255,0.30); -fx-text-fill: #f2f3f7; }
+.small { -fx-background-color: transparent; -fx-text-fill: #f2f3f7; -fx-font-size: 16px; -fx-padding: 2 6 2 6; -fx-cursor: hand; -fx-background-radius: 999; }
+.small:hover { -fx-background-color: rgba(255,255,255,0.18); }
+.check-box { -fx-text-fill: #f2f3f7; }
+.shelves .list-cell:filled:selected .check-box { -fx-text-fill: #10131a; }
+.progress-bar .track { -fx-background-color: rgba(255,255,255,0.25); -fx-background-radius: 4; }
+.progress-bar .bar { -fx-background-color: #3d8bff; -fx-background-insets: 0; -fx-background-radius: 4; -fx-padding: 2; }

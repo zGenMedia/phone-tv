@@ -3,6 +3,14 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.65.0 (2026-12-27)
+
+- **Live TV on Windows and Mac.** Add an M3U link or an Xtream login and get your groups, favorites, search and a TV guide, with channel up and down, a channel list over the picture and a PIN for locked groups. What you watch goes in your History, as on the TV.
+- **One set of playlists everywhere.** Sign in to the same Phone TV account on Android, Windows, Mac and the web, and playlists, favorites and hidden groups are on all of them.
+- **Several playlists at once, on every version.** Add as many as you like. Groups with the same name come together, and with two or more you can show one playlist by itself.
+- **Your Library follows your account again.** Saved titles, actors and studios are back on every device you sign in to. The home screen, pictures and plug-ins still stay with each device.
+- **Web version:** taking a title or an actor out of your Library works again, and stays that way.
+
 ## 0.64.1 (2026-12-27)
 
 ### Fixed

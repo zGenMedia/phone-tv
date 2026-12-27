@@ -103,7 +103,7 @@ final class DesktopPlayer {
         }
     }
 
-    void open(ImageView into, String url, Map<String, String> headers, long startMs, Events events) {
+    void open(ImageView into, String url, Map<String, String> headers, long startMs, Events events, String... more) {
         close();
         player = factory.mediaPlayers().newEmbeddedMediaPlayer();
         player.videoSurface().set(new ImageViewVideoSurface(into));
@@ -113,7 +113,7 @@ final class DesktopPlayer {
             @Override public void finished(MediaPlayer p) { Platform.runLater(events::ended); }
             @Override public void error(MediaPlayer p) { Platform.runLater(events::failed); }
         });
-        List<String> options = new ArrayList<>();
+        List<String> options = new ArrayList<>(java.util.Arrays.asList(more));
         if (headers != null) for (Map.Entry<String, String> h : headers.entrySet()) {
             if ("user-agent".equalsIgnoreCase(h.getKey())) options.add(":http-user-agent=" + h.getValue());
             if ("referer".equalsIgnoreCase(h.getKey())) options.add(":http-referrer=" + h.getValue());
@@ -127,6 +127,7 @@ final class DesktopPlayer {
     boolean isPlaying() { return player != null && player.status().isPlaying(); }
     void seekBy(long ms) { if (player != null) player.controls().skipTime(ms); }
     void seekTo(long ms) { if (player != null) player.controls().setTime(ms); }
+    void mute() { if (player != null) player.audio().mute(); }
     int volume() { return player == null ? 100 : player.audio().volume(); }
     void volume(int v) { if (player != null) player.audio().setVolume(Math.max(0, Math.min(150, v))); }
 

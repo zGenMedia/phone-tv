@@ -484,8 +484,13 @@ final class Library {
     /** Someone else is signing in here: what was removed before then is not theirs to pass on. */
     void forgetRemovals() { if (!gone.isEmpty()) { gone.clear(); save(); } }
 
-    /** Empties the history on this device only. Nothing is noted as removed, so no account loses it. */
-    void startHistoryOver() { watched.clear(); gone.clear(); save(); }
+    /** The same for saved titles, actors and studios alone; what was taken out of the history still counts. */
+    void forgetSavedRemovals() { if (gone.keySet().removeIf(k -> !k.startsWith("h:"))) save(); }
+
+    /** Empties the Library on this device only. Nothing is noted as removed, so no account loses it. */
+    void startOver() { titles.clear(); people.clear(); companies.clear(); watched.clear(); gone.clear(); save(); }
+
+    boolean isEmpty() { return watched.isEmpty() && titles.isEmpty() && people.isEmpty() && companies.isEmpty(); }
 
     boolean noHistory() { return watched.isEmpty(); }
 

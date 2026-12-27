@@ -23,10 +23,11 @@ import java.util.Locale;
  * An optional Phone TV account, so a person's settings and history follow them from one
  * device to the next. Nothing here is needed to use the app.
  *
- * What is kept on the server is one copy per person: watch history and where things were
- * stopped, the add-ons they use, and their Live TV playlists and guide. Nothing else goes:
- * not wich add-ons are switched off here, not the home screen, look, pictures, saved list
- * or plug-ins, and not the sign-ins to other services. Those belong to the device.
+ * What is kept on the server is one copy per person: their Library (saved titles, actors
+ * and studios, watch history), where things were stopped, the add-ons they use, and their
+ * Live TV playlists and guide. Nothing else goes: not wich add-ons are switched off here,
+ * not the home screen, look, pictures or plug-ins, and not the sign-ins to other services.
+ * Those belong to the device.
  *
  * There are two ways in. A username and password, typed here: no email address is asked
  * for, so a forgotten password can't be recovered. Or any sign-in done on a phone, handed
@@ -129,11 +130,11 @@ final class Account {
     }
 
     /** What was removed, without anything that was only ever on this device. */
-    private static JSONObject travels(JSONObject gone, String kind) throws JSONException {
+    private static JSONObject travels(JSONObject gone) throws JSONException {
         JSONObject out = new JSONObject();
         for (java.util.Iterator<String> it = gone.keys(); it.hasNext(); ) {
             String k = it.next();
-            if (k.startsWith(kind) && !k.contains("plex:") && !k.contains("live:") && !k.contains("file:") && !k.contains("local:")) out.put(k, gone.getLong(k));
+            if (!k.contains("plex:") && !k.contains("live:") && !k.contains("file:") && !k.contains("local:")) out.put(k, gone.getLong(k));
         }
         return out;
     }
@@ -144,14 +145,14 @@ final class Account {
             JSONObject o = new JSONObject(in.getJSONObject(i).toString());
             if (local(o.optString("id")) || local(o.optString("t")) || "plex".equals(o.optString("source"))) continue;
             for (String k : new String[]{"poster", "backdrop", "logo", "photo"}) if (o.has(k)) o.put(k, picture(o.optString(k)));
-            if (o.has("gone")) { out.put(new JSONObject().put("id", "").put("gone", travels(o.getJSONObject("gone"), ""))); continue; }
+            if (o.has("gone")) { out.put(new JSONObject().put("id", "").put("gone", travels(o.getJSONObject("gone")))); continue; }
             if (positions) o.put("url", "").put("headers", new JSONObject()); // where a stream came from can carry a login
             out.put(o);
         }
         return out;
     }
 
-    /** Live TV as a device keeps it. The computer app has none, and passes on what it was given. */
+    /** Live TV as a device keeps it. A device with none passes on what it was given. */
     interface Playlists {
         JSONArray all();
         void add(JSONObject playlist);
@@ -161,18 +162,24 @@ final class Account {
     interface Screen { void run(Work w) throws Exception; }
     interface Work { void run() throws JSONException; }
 
-    /** History and positions, with no address or key in them. */
+    private static final String[] SHELVES = {"titles", "people", "companies", "watched"};
+
+    /** The Library and positions, with no address or key in them. */
     static JSONObject history(JSONObject library, JSONArray progress, String version) throws JSONException {
-        JSONObject lib = new JSONObject().put("watched", clean(library.optJSONArray("watched"), false));
-        if (library.optJSONObject("gone") != null) lib.put("gone", travels(library.getJSONObject("gone"), "h:"));
+        JSONObject lib = new JSONObject();
+        for (String shelf : SHELVES) lib.put(shelf, clean(library.optJSONArray(shelf), false));
+        if (library.optJSONObject("gone") != null) lib.put("gone", travels(library.getJSONObject("gone")));
         return new JSONObject().put("phoneTvSetup", 1).put("version", version).put("library", lib).put("progress", clean(progress, true));
     }
 
-    /** Takes in history and positions from the account's copy. Whatever else an older version put there is left alone. */
+    /** Takes in the Library and positions from the account's copy. A version that didn't send saved titles leaves the ones here alone. */
     static void takeHistory(Context c, JSONObject theirs) throws JSONException {
         JSONObject lib = theirs.optJSONObject("library");
-        if (lib != null) Library.of(c).mergeAccount(new JSONObject().put("watched", lib.optJSONArray("watched"))
-                .put("gone", lib.optJSONObject("gone") == null ? new JSONObject() : travels(lib.getJSONObject("gone"), "h:")).toString());
+        if (lib != null) {
+            JSONObject in = new JSONObject().put("gone", lib.optJSONObject("gone") == null ? new JSONObject() : travels(lib.getJSONObject("gone")));
+            for (String shelf : SHELVES) in.put(shelf, lib.optJSONArray(shelf));
+            Library.of(c).mergeAccount(in.toString());
+        }
         if (theirs.optJSONArray("progress") != null) Progress.of(c).mergeAccount(theirs.getJSONArray("progress").toString());
     }
 
@@ -229,6 +236,8 @@ final class Account {
         }
         final JSONObject[] mine = new JSONObject[1];
         screen.run(() -> {
+            // For a while saved titles stayed on each device. What was taken off this one's list back then was meant for this device only.
+            if (!sp.getBoolean("shelf", false)) { Library.of(c).forgetSavedRemovals(); sp.edit().putBoolean("shelf", true).apply(); }
             if (news) takeHistory(c, theirs);
             mine[0] = history(new JSONObject(Library.of(c).export()), new JSONArray(Progress.of(c).export()), version);
         });

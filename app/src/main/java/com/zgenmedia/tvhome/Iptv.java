@@ -207,6 +207,7 @@ final class Iptv {
             if (had.url.equals(s.url) && had.user.equals(s.user)) { s.id = had.id; sources.remove(had); break; }
         }
         if (s.id.isEmpty()) s.id = Long.toString(System.currentTimeMillis(), 36);
+        while (source(s.id) != null) s.id += "x"; // two added in the same moment, or on two devices, are still two
         if (s.name.isEmpty()) s.name = s.where();
         sources.add(s);
         saveSources();
@@ -268,6 +269,17 @@ final class Iptv {
         return all;
     }
 
+    /** With several playlists: the one to show by itself, or "" for all of them together. This device's own choice. */
+    synchronized String only() {
+        String id = sp.getString("iptvOnly", "");
+        return sources.size() > 1 && source(id) != null ? id : "";
+    }
+
+    void setOnly(String id) { sp.edit().putString("iptvOnly", id == null ? "" : id).apply(); }
+
+    /** The channels groups and search are made from. Favorites and recents always come from every playlist. */
+    private List<Channel> shown() { return only().isEmpty() ? channels() : channels(only()); }
+
     synchronized List<Channel> channels(String sourceId) {
         List<Channel> had = bySource.get(sourceId);
         if (had != null) return had;
@@ -304,7 +316,7 @@ final class Iptv {
     synchronized List<Group> groups(boolean withHidden) {
         Map<String, Group> out = new LinkedHashMap<>();
         Set<String> hiddenGroups = new HashSet<>(list("iptvHiddenGroups")), hiddenChannels = new HashSet<>(list("iptvHidden"));
-        for (Channel c : channels()) {
+        for (Channel c : shown()) {
             String name = c.group.isEmpty() ? context.getString(R.string.live_ungrouped) : c.group;
             Group g = out.get(name);
             if (g == null) {
@@ -385,7 +397,8 @@ final class Iptv {
 
     /** Hides every group but these: the quick way to keep just the few that matter out of thousands. */
     synchronized void keepOnly(Set<String> wanted) {
-        List<String> h = new ArrayList<>();
+        List<String> h = list("iptvHiddenGroups");
+        h.removeAll(groupNames()); // what isn't on this list (another playlist's) stays as it was
         for (Group g : groups(true)) if (!wanted.contains(g.name)) h.add(g.name);
         putList("iptvHiddenGroups", h);
     }
@@ -432,7 +445,7 @@ final class Iptv {
         if (q.isEmpty()) return out;
         Set<String> hiddenChannels = new HashSet<>(list("iptvHidden"));
         List<int[]> scored = new ArrayList<>();
-        List<Channel> all = channels();
+        List<Channel> all = shown();
         for (int i = 0; i < all.size(); i++) {
             Channel c = all.get(i);
             if (hiddenChannels.contains(c.key) || locked(c.group)) continue;
@@ -509,7 +522,7 @@ final class Iptv {
                 throw new Problem(context.getString(counts[1] > 0 ? R.string.live_only_on_demand : R.string.live_empty, s.where()));
             }
             File f = new File(dir, s.id + ".tsv");
-            if (!temp.renameTo(f)) throw new IOException("couldn't keep the channels");
+            if (!temp.renameTo(f) && !(f.delete() && temp.renameTo(f))) throw new IOException("couldn't keep the channels");
             synchronized (this) {
                 bySource.remove(s.id);
                 s.channels = counts[0];

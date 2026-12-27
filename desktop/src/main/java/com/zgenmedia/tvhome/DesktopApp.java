@@ -66,17 +66,19 @@ public class DesktopApp extends Application {
     DesktopImages images;
     final ExecutorService io = Executors.newFixedThreadPool(6, r -> { Thread t = new Thread(r, "phonetv-io"); t.setDaemon(true); return t; });
 
-    private Stage stage;
+    Stage stage;
     StackPane root;
+    private final StackPane toasts = new StackPane();
     private BorderPane shell;
     private HBox bar;
     private final List<Button> tabs = new ArrayList<>();
     private final Deque<Node> pages = new ArrayDeque<>();
     private TextField search;
-    private final DesktopPlayer player = new DesktopPlayer();
+    final DesktopPlayer player = new DesktopPlayer();
     private Node playerPage;
     private DesktopPeople people;
     private DesktopAccount account;
+    DesktopLive live;
 
     static File dataDir() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT), home = System.getProperty("user.home");
@@ -99,6 +101,8 @@ public class DesktopApp extends Application {
         catalog = new CatalogRepository(ctx, io);
         images = new DesktopImages(ctx.getCacheDir());
         people = new DesktopPeople(this);
+        live = new DesktopLive(this);
+        android.widget.Toast.shown = this::say;
 
         bar = new HBox();
         bar.getStyleClass().add("bar");
@@ -109,6 +113,7 @@ public class DesktopApp extends Application {
         tab("For you", this::home);
         tab("Movies", () -> browse("movie"));
         tab("Shows", () -> browse("series"));
+        tab("Live TV", () -> live.page());
         tab("Library", this::myList);
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
@@ -124,7 +129,10 @@ public class DesktopApp extends Application {
         shell = new BorderPane();
         shell.setTop(bar);
         root = new StackPane(shell);
-        Scene scene = new Scene(root, 1280, 760);
+        // Over everything, and not a page: Back never has to close it.
+        toasts.setMouseTransparent(true);
+        toasts.setPickOnBounds(false);
+        Scene scene = new Scene(new StackPane(root, toasts), 1280, 760);
         scene.getStylesheets().add(DesktopApp.class.getResource("/desktop/app.css").toExternalForm());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::keys);
         scene.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, e -> { if (e.getButton() == MouseButton.BACK) { back(); e.consume(); } });
@@ -137,12 +145,13 @@ public class DesktopApp extends Application {
         stage.setOnCloseRequest(e -> { player.close(); Platform.exit(); System.exit(0); });
         stage.show();
         account = new DesktopAccount(this);
-        tabs.get(0).fire();
+        go("For you");
         if (System.getProperty("phonetv.selftest") != null) { selfTest(new File(System.getProperty("phonetv.selftest"))); return; }
         String open = System.getProperty("phonetv.open", "");
-        if (open.equals("addons")) tabs.get(4).fire();
-        else if (open.equals("settings")) tabs.get(5).fire();
-        else if (open.equals("library")) tabs.get(3).fire();
+        if (open.equals("addons")) go("Add-ons");
+        else if (open.equals("settings")) go("Settings");
+        else if (open.startsWith("live")) go("Live TV");
+        else if (open.equals("library")) go("Library");
         else if (open.startsWith("Q")) { Library.Person p = new Library.Person(); p.id = open; p.name = System.getProperty("phonetv.name", ""); people.open(p); }
         else if (open.startsWith("play:")) sources(MediaItem.catalog(open.substring(5), "movie", System.getProperty("phonetv.name", ""), ""), null, 0, 0);
         else if (open.startsWith("tt")) push(details(MediaItem.catalog(open, open.contains(":") ? "series" : System.getProperty("phonetv.type", "movie"), "", "")));
@@ -159,7 +168,7 @@ public class DesktopApp extends Application {
         if (!addons.all().isEmpty() || Library.of(ctx).titleCount() > 0) return;
         notice("Welcome to Phone TV", "Have an account? Sign in and most of the set-up is done for you. Or look around with the demo, or set it up yourself. The demo is a ready-made look and a sample list. "
                 + "Nothing is signed in and nothing plays until you add your own add-ons. You can do the other one later.",
-                "Sign in or register", (Runnable) () -> tabs.get(5).fire(), "Try the demo", (Runnable) this::demo, "Set it up myself", (Runnable) () -> tabs.get(4).fire());
+                "Sign in or register", (Runnable) () -> go("Settings"), "Try the demo", (Runnable) this::demo, "Set it up myself", (Runnable) () -> go("Add-ons"));
     }
 
     private void demo() {
@@ -175,7 +184,7 @@ public class DesktopApp extends Application {
             final boolean ok = said != null;
             Platform.runLater(() -> {
                 if (!ok) { notice("The demo didn't load", "Nothing was changed. You can still set Phone TV up under Add-ons and Settings."); return; }
-                tabs.get(0).fire();
+                go("For you");
                 notice("This is the demo", "The look and the sample list are in, so have a look around. Phone TV comes with no films or shows of its own, so nothing plays yet. "
                         + "Add your own under Add-ons and Settings when you are ready. Everything in the demo can be changed or removed.");
             });
@@ -201,6 +210,9 @@ public class DesktopApp extends Application {
         tabs.add(b);
         bar.getChildren().add(b);
     }
+
+    /** Opens a tab by its name. */
+    void go(String name) { for (Button t : tabs) if (t.getText().equals(name)) t.fire(); }
 
     private void select(Button on) { for (Button t : tabs) { t.getStyleClass().remove("on"); if (t == on) t.getStyleClass().add("on"); } }
 
@@ -798,7 +810,7 @@ public class DesktopApp extends Application {
     private void sources(MediaItem m, String episodeId, int season, int episode) {
         if (addons.streamers().isEmpty()) {
             notice("No sources yet", "Phone TV comes with no sources of its own. Add a Stremio add-on that offers streams, and titles will play from it.",
-                    "Open Add-ons", (Runnable) () -> tabs.get(4).fire());
+                    "Open Add-ons", (Runnable) () -> go("Add-ons"));
             return;
         }
         Button where = pill(castTo == null ? "Playing on: this computer" : "Playing on: " + castTo.name, null);
@@ -1071,6 +1083,7 @@ public class DesktopApp extends Application {
     private void wake() { hideAt = System.currentTimeMillis() + 3500; if (controls != null) controls.setVisible(true); }
 
     private void playerKeys(KeyEvent e) {
+        if (live.on()) { live.keys(e); return; }
         wake();
         switch (e.getCode()) {
             case SPACE: case K: player.toggle(); break;
@@ -1084,7 +1097,7 @@ public class DesktopApp extends Application {
         e.consume();
     }
 
-    private void tracks(Button from, List<TrackDescription> list, int current, java.util.function.IntConsumer choose) {
+    void tracks(Button from, List<TrackDescription> list, int current, java.util.function.IntConsumer choose) {
         ContextMenu menu = new ContextMenu();
         for (TrackDescription t : list) {
             MenuItem item = new MenuItem((t.id() == current ? "\u2713  " : "     ") + t.description());
@@ -1096,14 +1109,33 @@ public class DesktopApp extends Application {
         menu.show(from, b.getMinX(), b.getMinY() - 30 * menu.getItems().size() - 12);
     }
 
-    private void closePlayer() {
+    /** The live player draws its own page; it opens and closes where the film player does. */
+    void openPlayer(Node page) { playerPage = page; root.getChildren().add(page); }
+
+    void closePlayer() {
+        boolean channel = live.on();
+        live.stopped();
         if (hider != null) hider.stop();
         player.close();
         if (playerPage != null) root.getChildren().remove(playerPage);
         playerPage = null;
         if (stage.isFullScreen()) stage.setFullScreen(false);
         Node page = pages.peek();
-        if (page != null) Platform.runLater(() -> focusFirst(page));
+        if (channel) live.focus();
+        else if (page != null) Platform.runLater(() -> focusFirst(page));
+    }
+
+    /** A line at the foot of the window that goes away by itself. */
+    void say(String words) {
+        Label l = text(words, "say");
+        l.setMaxWidth(620);
+        l.setMouseTransparent(true);
+        StackPane.setAlignment(l, Pos.BOTTOM_CENTER);
+        StackPane.setMargin(l, new Insets(0, 0, 34, 0));
+        toasts.getChildren().setAll(l);
+        javafx.animation.PauseTransition t = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(5));
+        t.setOnFinished(e -> toasts.getChildren().remove(l));
+        t.play();
     }
 
     private static String time(long ms) {
@@ -1178,11 +1210,12 @@ public class DesktopApp extends Application {
             Button chip = watchFocus(new Button(names[i]));
             chip.getStyleClass().add("chip");
             if (posterWidth() == POSTER_SIZES[i]) chip.getStyleClass().add("on");
-            chip.setOnAction(e -> { ctx.getSharedPreferences("desktop", 0).edit().putInt("posterSize", at).apply(); tabs.get(5).fire(); });
+            chip.setOnAction(e -> { ctx.getSharedPreferences("desktop", 0).edit().putInt("posterSize", at).apply(); go("Settings"); });
             sizes.getChildren().add(chip);
         }
-        account.section(column, () -> tabs.get(5).fire());
+        account.section(column, () -> go("Settings"));
         column.getChildren().addAll(text("Look", "h2"), sizes);
+        live.settings(column, () -> go("Settings"));
         column.getChildren().addAll(text("Download services", "h2"), text("With one of these signed in, torrent sources play as ordinary links. Paste the key from your account page.", "dim"));
         for (String service : Debrid.SERVICES) {
             TextField key = new TextField(prefs.debridKey(service));
@@ -1306,7 +1339,7 @@ public class DesktopApp extends Application {
                         String[] kept = drive.keep();
                         String said = DesktopSetup.apply(ctx, prefs, text);
                         drive.putBack(kept);
-                        Platform.runLater(() -> { tabs.get(0).fire(); notice("Your setup is here", said); });
+                        Platform.runLater(() -> { go("For you"); notice("Your setup is here", said); });
                     } catch (Exception e) {
                         final String why = CatalogRepository.describe(e);
                         Platform.runLater(() -> status.setText("Couldn't load: " + why));
@@ -1337,7 +1370,7 @@ public class DesktopApp extends Application {
             final String out = said;
             Platform.runLater(() -> {
                 if (out == null) { notice("That isn't a Phone TV setup", "Choose the file Phone TV saved from Settings, Save setup to a file."); return; }
-                tabs.get(0).fire();
+                go("For you");
                 notice("Your setup is here", out + " Services that need a fresh sign-in on each device (Plex, Trakt) stay signed in where they were.");
             });
         });

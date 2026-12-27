@@ -1444,7 +1444,7 @@ public class HomeActivity extends Activity {
         if (!account.signedIn() || accountBusy) return;
         final Iptv tv = Iptv.of(this);
         if (account.listIsSomeoneElses()) {
-            if (library.noHistory() && Progress.of(this).isEmpty() && Addons.of(this).all().isEmpty() && !tv.any()) account.listIsOurs();
+            if (library.isEmpty() && Progress.of(this).isEmpty() && Addons.of(this).all().isEmpty() && !tv.any()) account.listIsOurs();
             else { if (said) whoseList(account); return; } // never in the background: it is a question
         }
         if (account.firstTime()) { library.forgetRemovals(); Progress.of(this).forgetRemovals(); }
@@ -1488,7 +1488,7 @@ public class HomeActivity extends Activity {
         showNotice(getString(R.string.account_whose), getString(R.string.account_whose_about, account.name()),
                 new String[]{getString(R.string.account_whose_mine), getString(R.string.account_whose_both)},
                 new Runnable[]{() -> {
-                    library.startHistoryOver();
+                    library.startOver();
                     Progress.of(this).startOver();
                     for (Addons.Addon one : new ArrayList<>(Addons.of(this).all())) Addons.of(this).remove(one);
                     for (Iptv.Source one : Iptv.of(this).sources()) Iptv.of(this).remove(one.id);

@@ -1,6 +1,6 @@
 // Phone TV on the web. The setup (your add-ons and list) is kept in this browser's storage and
 // add-ons are asked straight from here. Nothing goes to a server of ours unless you sign in to
-// a Phone TV account, and then your history and add-ons do.
+// a Phone TV account, and then your Library, history and add-ons do.
 (function () {
   'use strict';
   var CINEMETA = 'https://v3-cinemeta.strem.io';
@@ -103,7 +103,7 @@
     if (!account) return Promise.reject(new Error('Signed out'));
     if (Date.now() < account.expires - 60000) return Promise.resolve(account.access);
     return api('POST', '/auth/v1/token?grant_type=refresh_token', null, { refresh_token: account.refresh }).then(function (o) {
-      var next = sessionOf(o, account.name); next.rev = account.rev; next.logins = account.logins; next.seen = account.seen; next.synced = account.synced; next.id = next.id || account.id; account = next; accountKeep();
+      var next = sessionOf(o, account.name); next.rev = account.rev; next.logins = account.logins; next.seen = account.seen; next.lists = account.lists; next.shelf = account.shelf; next.synced = account.synced; next.id = next.id || account.id; account = next; accountKeep();
       return account.access;
     }, function (err) {
       if (err.status === 400 || err.status === 401 || err.status === 403) { account = null; accountKeep(); } // ended somewhere else
@@ -143,21 +143,27 @@
     return mine.filter(function (x) { return theirs.indexOf(x) >= 0 || before.indexOf(x) < 0; })
       .concat(theirs.filter(function (x) { return mine.indexOf(x) < 0 && before.indexOf(x) < 0; }));
   }
-  // What an account holds: history, where things were stopped, the add-ons, and Live TV (see live.js).
-  // On or off, looks and the saved list stay put.
+  // What an account holds: the Library, where things were stopped, the add-ons, and Live TV (see live.js).
+  // On or off, and looks, stay put.
+  var SHELVES = { titles: 't:', people: 'p:', companies: 'c:' };
   function shareable() { return setup.addons.map(baseOf).filter(function (b) { return !/^https?:\/\/(localhost|127\.)/.test(b); }); } // one on this computer is no use to another
   function accountCopy(theirs, tv) {
-    var gone = travels(setup.library.gone), h = {}; Object.keys(gone).forEach(function (k) { if (/^h:/.test(k)) h[k] = gone[k]; });
+    var lib = { watched: cleanList(setup.library.watched, false), gone: travels(setup.library.gone) };
+    Object.keys(SHELVES).forEach(function (k) { lib[k] = cleanList(setup.library[k], false); });
     var places = cleanList(setup.progress, true); if (Object.keys(setup.progressGone).length) places.push({ id: '', gone: travels(setup.progressGone) });
-    var out = { phoneTvSetup: 1, version: 'web', library: { watched: cleanList(setup.library.watched, false), gone: h }, progress: places };
+    var out = { phoneTvSetup: 1, version: 'web', library: lib, progress: places };
     if (account.logins) out.addons = shareable().map(function (b) { return b + '/manifest.json'; });
     else if (theirs && theirs.addons) out.addons = theirs.addons;
     if (tv) out.iptv = tv;
     return out;
   }
   function accountTake(theirs) { // what was added on either side is on both after this, and so is what was removed
-    var lib = theirs.library || {}, h = {}; Object.keys(lib.gone || {}).forEach(function (k) { if (/^h:/.test(k)) h[k] = lib.gone[k]; });
-    var gone = newer(setup.library.gone, h);
+    var lib = theirs.library || {}, gone = newer(setup.library.gone, travels(lib.gone));
+    Object.keys(SHELVES).forEach(function (k) { // a version that didn't send these leaves the ones here alone
+      var here = setup.library[k], have = {}; here.forEach(function (x) { have[x.id] = 1; });
+      (lib[k] || []).forEach(function (x) { if (x && x.id && !have[x.id]) { have[x.id] = 1; here.push(x); } });
+      for (var i = here.length - 1; i >= 0; i--) if (gone[SHELVES[k] + here[i].id] >= (here[i].savedAt || 0)) here.splice(i, 1); // in place: a Save button on screen holds on to this list
+    });
     (lib.watched || []).forEach(function (w) {
       var mine = setup.library.watched.filter(function (x) { return x.id === w.id && (x.episode || '') === (w.episode || ''); })[0];
       if (!mine) setup.library.watched.push(w);
@@ -175,7 +181,7 @@
   }
   // Whose list this browser holds. It outlives signing out, so the next person to sign in isn't handed it.
   function listOf() { return localStorage.getItem('phonetv.account.listOf') || ''; }
-  function holdsList() { return !!setup && (setup.addons.length + setup.library.watched.length + setup.progress.length) > 0 || live.any(); }
+  function holdsList() { return !!setup && (setup.addons.length + setup.library.watched.length + setup.library.titles.length + setup.library.people.length + setup.library.companies.length + setup.progress.length) > 0 || live.any(); }
   function someoneElses() { return !!account && !!listOf() && listOf() !== account.id && holdsList(); }
   function accountSync() {
     if (!account || accountBusy || someoneElses()) return Promise.resolve(false);
@@ -185,6 +191,8 @@
         var row = rows && rows[0], changed = false, tv = row && row.data && row.data.iptv;
         if (!setup) setup = tidy({});
         if (!account.rev) { setup.library.gone = {}; setup.progressGone = {}; } // removals from before this sign-in aren't this account's
+        // For a while saved titles stayed in each browser. What was taken off the list back then was meant for this one only.
+        if (!account.shelf) { Object.keys(setup.library.gone).forEach(function (k) { if (!/^h:/.test(k)) delete setup.library.gone[k]; }); account.shelf = true; }
         if (row && row.data && row.data.phoneTvSetup === 1) {
           changed = row.updated_at !== account.rev;
           accountTake(row.data);
@@ -213,10 +221,10 @@
     if (!someoneElses()) return accountSync();
     return new Promise(function (ok, fail) {
       function on(keepIt) {
-        if (!keepIt) { setup.library.watched = []; setup.library.gone = {}; setup.progress = []; setup.progressGone = {}; setup.addons = []; live.forget(); }
+        if (!keepIt) { setup.library.titles = []; setup.library.people = []; setup.library.companies = []; setup.library.watched = []; setup.library.gone = {}; setup.progress = []; setup.progressGone = {}; setup.addons = []; live.forget(); }
         localStorage.setItem('phonetv.account.listOf', account.id); accountSync().then(ok, fail);
       }
-      notice('Whose setup is this?', 'This browser has history, add-ons or playlists from another account. They haven\u2019t been added to ' + account.name + '. Using only yours takes them out of this browser.',
+      notice('Whose setup is this?', 'This browser has a Library, add-ons or playlists from another account. They haven\u2019t been added to ' + account.name + '. Using only yours takes them out of this browser.',
         [['Use only mine', function () { on(false); }], ['Put them together', function () { on(true); }]], function () { ok(false); });
     });
   }
@@ -290,10 +298,10 @@
   function accountSection(box) {
     box.appendChild(el('h2', null, 'Account'));
     if (!account) {
-      box.appendChild(el('div', 'dim', 'Optional. Sign in and your watch history, where you stopped, your add-ons and your Live TV playlists (with their logins) follow you to your other devices. Which add-ons are on or off, how each device looks, and your saved list stay where they are.'));
+      box.appendChild(el('div', 'dim', 'Optional. Sign in and your Library (saved titles, actors and studios), watch history, where you stopped, your add-ons and your Live TV playlists (with their logins) follow you to your other devices. Which add-ons are on or off, and how each device looks, stay where they are.'));
       box.appendChild(signInForm(function (o, typed) { return signedIn(o, typed).then(render); }));
     } else {
-      var note = el('div', 'dim', 'Signed in as ' + account.name + '. Your history, where you stopped and your add-ons are kept in step with your other devices.');
+      var note = el('div', 'dim', 'Signed in as ' + account.name + '. Your Library, history, where you stopped, add-ons and Live TV are kept in step with your other devices.');
       box.appendChild(note);
       var acts = el('div', 'actions');
       acts.appendChild(button('pill primary', 'Sync now', function () {
@@ -303,7 +311,7 @@
       }));
       acts.appendChild(button('pill', 'Sign out', function () { accountOut(); render(); }));
       acts.appendChild(button('pill', 'Delete my account', function () {
-        notice('Delete your account?', 'This removes your account and the history, add-on links and playlists kept with it, for good. What is in this browser stays as it is.', [['Delete it', function () {
+        notice('Delete your account?', 'This removes your account and the Library, history, add-on links and playlists kept with it, for good. What is in this browser stays as it is.', [['Delete it', function () {
           accountToken().then(function (t) { return api('POST', '/rest/v1/rpc/delete_account', t, {}); }).then(function () { account = null; accountKeep(); render(); },
             function (err) { notice('That didn\u2019t work', err.message); });
         }]]);
@@ -743,6 +751,8 @@
     if (toTrakt !== false) traktSend('/sync/history', [w]).catch(function () { });
     return w;
   }
+  /** Notes that something was taken off a list, and when, so it goes from the person's other devices too. */
+  function removed(kind, id) { var o = {}; o[kind + ':' + id] = Date.now(); newer(setup.library.gone, o); }
   function saveTitle(t) {
     setup.library.titles.push(t); keep();
     traktSend('/sync/watchlist', [t]).then(function () { if (trakt) traktData.watchlist.push(t); }, function () { });
@@ -1401,7 +1411,7 @@
     box.appendChild(acts);
     accountSection(box);
     box.appendChild(el('h2', null, 'What the web version does'));
-    box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and opens a title in Netflix, Prime Video, Disney+ and the other services you have. Add-ons you bring yourself work too: it plays sources that are direct links in formats a browser handles (MP4, WebM, HLS). For other files it hands the link to a player on your device. Live TV plays your own playlists, as far as a browser can. Torrents, Plex and service sign-ins are in the apps: Android, Windows and Mac.'));
+    box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and opens a title in Netflix, Prime Video, Disney+ and the other services you have. Add-ons you bring yourself work too: it plays sources that are direct links in formats a browser handles (MP4, WebM, HLS). For other files it hands the link to a player on your device. Live TV plays your own playlists, as far as a browser can. Torrents and service sign-ins are in the apps for Android, Windows and Mac, and Plex is in the Android app.'));
     var get = el('a', 'pill', 'Get the apps'); get.href = '../'; get.style.justifySelf = 'start'; box.appendChild(get);
     page.appendChild(box);
   }

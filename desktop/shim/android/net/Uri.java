@@ -49,6 +49,24 @@ public final class Uri {
         }
         return null;
     }
+    public Builder buildUpon() { return new Builder(this); }
+
+    /** Puts an address together again, piece by piece. */
+    public static final class Builder {
+        private final String front;
+        private String path, query;
+
+        private Builder(Uri from) {
+            front = from.getScheme() + "://" + (from.parsed == null ? "" : from.parsed.getRawAuthority());
+            path = from.getPath() == null ? "" : from.getPath();
+            query = from.parsed == null ? null : from.parsed.getRawQuery();
+        }
+        public Builder path(String p) { path = p; return this; }
+        public Builder clearQuery() { query = null; return this; }
+        public Builder appendQueryParameter(String k, String v) { query = (query == null || query.isEmpty() ? "" : query + "&") + encode(k) + "=" + encode(v); return this; }
+        public Uri build() { return parse(front + encode(path).replace("%2F", "/") + (query == null ? "" : "?" + query)); }
+    }
+
     @Override public String toString() { return text; }
     @Override public boolean equals(Object o) { return o instanceof Uri && ((Uri) o).text.equals(text); }
     @Override public int hashCode() { return text.hashCode(); }

@@ -376,7 +376,7 @@ final class LiveGuide {
                 for (Show s : e.getValue()) w.write(e.getKey() + "\t" + s.line() + "\n");
             }
         }
-        if (!part.renameTo(into)) { //noinspection ResultOfMethodCallIgnored
+        if (!part.renameTo(into) && !(into.delete() && part.renameTo(into))) { //noinspection ResultOfMethodCallIgnored
             part.delete();
             throw new IOException("couldn't keep the guide");
         }

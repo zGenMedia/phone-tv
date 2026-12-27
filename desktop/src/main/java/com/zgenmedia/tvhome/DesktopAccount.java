@@ -36,17 +36,18 @@ final class DesktopAccount {
         sync(null);
     }
 
-    private String here() { return Integer.toHexString(app.addons.exportList().toString().hashCode()) + Integer.toHexString(app.library.export().hashCode()) + Integer.toHexString(Progress.of(app.ctx).export().hashCode()); }
+    private String here() { return Integer.toHexString(app.addons.exportList().toString().hashCode()) + Integer.toHexString(app.library.export().hashCode()) + Integer.toHexString(Progress.of(app.ctx).export().hashCode()) + app.live.mark(); }
 
     /** @param say where to put how it went, or null to stay quiet */
     void sync(Label say) {
         if (!account.signedIn() || busy) return;
         Progress progress = Progress.of(app.ctx);
+        final Iptv tv = Iptv.of(app.ctx);
         if (account.listIsSomeoneElses()) {
-            if (app.library.noHistory() && progress.isEmpty() && app.addons.all().isEmpty()) account.listIsOurs();
+            if (app.library.isEmpty() && progress.isEmpty() && app.addons.all().isEmpty() && !tv.any()) account.listIsOurs();
             else {
-                if (say != null) app.notice("Whose setup is this?", "This computer has history or add-ons from another account. They haven't been added to " + account.name() + ". Using only yours takes them off this computer.",
-                        "Use only mine", (Runnable) () -> { app.library.startHistoryOver(); progress.startOver(); for (Addons.Addon one : new java.util.ArrayList<>(app.addons.all())) app.addons.remove(one); account.listIsOurs(); sync(say); },
+                if (say != null) app.notice("Whose setup is this?", "This computer has a Library, add-ons or playlists from another account. They haven't been added to " + account.name() + ". Using only yours takes them off this computer.",
+                        "Use only mine", (Runnable) () -> { app.library.startOver(); progress.startOver(); for (Addons.Addon one : new java.util.ArrayList<>(app.addons.all())) app.addons.remove(one); for (Iptv.Source list : tv.sources()) tv.remove(list.id); account.listIsOurs(); sync(say); },
                         "Put them together", (Runnable) () -> { app.library.forgetRemovals(); progress.forgetRemovals(); account.listIsOurs(); sync(say); });
                 return;
             }
@@ -59,8 +60,13 @@ final class DesktopAccount {
         app.io.execute(() -> {
             String problem = null;
             try {
-                account.sync(app.ctx, app.prefs, null, BuildConfig.VERSION_NAME, DesktopAccount::onScreen);
-                onScreen(() -> sent = here());
+                String before = app.live.mark();
+                account.sync(app.ctx, app.prefs, new Account.Playlists() {
+                    @Override public org.json.JSONArray all() { return tv.exportKept(); }
+                    @Override public void add(org.json.JSONObject o) { tv.add(Iptv.Source.of(o)); }
+                    @Override public void remove(org.json.JSONObject o) { tv.remove(o.optString("id")); }
+                }, BuildConfig.VERSION_NAME, DesktopAccount::onScreen);
+                onScreen(() -> { sent = here(); if (!before.equals(app.live.mark())) app.live.changed(); });
             } catch (Account.Refused e) {
                 problem = e.status == 400 || e.status == 401 || e.status == 403 ? "This computer was signed out of the account. Sign in again to carry on." : "The account couldn't be reached: " + e.getMessage();
             } catch (Exception e) { problem = "The account couldn't be reached: " + e.getMessage(); }
@@ -83,10 +89,10 @@ final class DesktopAccount {
     void section(VBox into, Runnable again) {
         into.getChildren().add(DesktopApp.text("Account", "h2"));
         if (account.signedIn()) {
-            Label say = DesktopApp.text("Signed in as " + account.name() + ". Your history, Continue watching and add-ons are kept in step with your other devices.", "dim");
+            Label say = DesktopApp.text("Signed in as " + account.name() + ". Your Library, history, Continue watching, add-ons and Live TV playlists are kept in step with your other devices.", "dim");
             into.getChildren().addAll(say, new HBox(10, app.primary("Sync now", () -> sync(say)),
                     app.pill("Sign out", () -> app.io.execute(() -> { account.signOut(); Platform.runLater(again); })),
-                    app.pill("Delete my account", () -> app.notice("Delete your account?", "This removes your account and the history, add-on links and playlists kept with it, for good. What is on this computer stays as it is.",
+                    app.pill("Delete my account", () -> app.notice("Delete your account?", "This removes your account and the Library, history, add-on links and playlists kept with it, for good. What is on this computer stays as it is.",
                             "Delete it", (Runnable) () -> app.io.execute(() -> {
                                 String problem = null;
                                 try { account.delete(); } catch (Exception e) { problem = e.getMessage(); }
@@ -95,7 +101,7 @@ final class DesktopAccount {
                             })))));
             return;
         }
-        into.getChildren().addAll(DesktopApp.text("Optional. Sign in and your watch history, Continue watching, add-ons and Live TV playlists (with their logins) follow you to your other devices. Which add-ons are on or off, how each device looks, and your saved list stay where they are.", "dim"),
+        into.getChildren().addAll(DesktopApp.text("Optional. Sign in and your Library (saved titles, actors and studios), watch history, Continue watching, add-ons and Live TV playlists (with their logins) follow you to your other devices. Which add-ons are on or off, and how each device looks, stay where they are.", "dim"),
                 new HBox(10, app.primary("Sign in with Google", () -> byBrowser(again)), app.pill("Sign in with a username", () -> form(false, "", again)), app.pill("Create an account", () -> form(true, "", again))));
     }
 
