@@ -107,7 +107,10 @@ final class DesktopApps {
             File f = new File(a.icon);
             if (!a.icon.isEmpty() && f.isFile()) app.io.execute(() -> {
                 Image img = new Image(f.toURI().toString(), 128, 128, true, true);
-                if (img.isError()) return;
+                if (img.isError() || img.getWidth() < 2) { // a picture this can't read: its first letter, as for one with none
+                    Platform.runLater(() -> { face.setStyle("-fx-background-color: " + tint(a.name) + ";"); face.getChildren().add(text(a.name.substring(0, 1).toUpperCase(), "h1")); });
+                    return;
+                }
                 final boolean small = new Image(f.toURI().toString()).getWidth() <= 64; // drawn at its own size, not blown up
                 String tint = tint(img);
                 Platform.runLater(() -> { if (small) { iv.setFitWidth(46); iv.setFitHeight(46); } iv.setImage(img); face.setStyle("-fx-background-color: " + tint + ";"); });
