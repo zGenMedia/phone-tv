@@ -1,24 +1,24 @@
 {
-  "version": "0.63.0",
+  "version": "0.64.0",
   "page": "https://zgenmedia.github.io/phone-tv/download.html",
-  "notes": "A new computer is offered Sign in or register, the demo, or setting it up yourself.",
+  "notes": "The More part of For you can be moved anywhere: press Move beside it.",
   "files": {
-    "PhoneTV-0.63.0-mac-arm64.dmg": {
-      "sha256": "78a5ed704b3eff6bf18feea2f9c1964a110a1b70f235c18437156ba04286394f",
-      "size": 102340579
+    "PhoneTV-0.64.0-mac-arm64.dmg": {
+      "sha256": "1c8d1e58d6abb370c8aac761a3f63f33d283b729298798cc2e655e79f6fe7c51",
+      "size": 102341909
     },
-    "PhoneTV-0.63.0-mac-intel.dmg": {
-      "sha256": "07373d0d9d243bfd85d9400b4627b94168b031177c68ec86f62bdd475b94fe27",
-      "size": 111516421
+    "PhoneTV-0.64.0-mac-intel.dmg": {
+      "sha256": "18bedf1233d7c24882ee4548385336538c67891e685ddc02d67343de6096e24e",
+      "size": 111547120
     },
-    "PhoneTV-0.63.0-windows-portable.zip": {
-      "sha256": "79ae2e7ad845f1c5031ebc5ece9740da1fe3401e29f3d729266823a1e6a85e10",
-      "size": 117389869
+    "PhoneTV-0.64.0-windows-portable.zip": {
+      "sha256": "19d680c17a524b73e4601b1e464ae99e8b021f0a87bffddf1e564319961573d2",
+      "size": 117391058
     },
-    "PhoneTV-0.63.0-windows.msi": {
-      "sha256": "8f05bffc5d7ccb40ae3de1c04ee388c61544abc1c7c3f7c923878ff4a96d078b",
+    "PhoneTV-0.64.0-windows.msi": {
+      "sha256": "818c2ea72242dd37ffe213db1289edfb15915560e82db75f4fc60fc2403facee",
       "size": 121052563
     }
   },
-  "previous": "0.62.0"
+  "previous": "0.63.0"
 }
