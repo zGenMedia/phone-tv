@@ -332,3 +332,16 @@ body.picking #foot { display:none; }
 @media (max-width:700px) { .live-banner { padding:60px 16px calc(18px + env(safe-area-inset-bottom)); } .live-info { flex-basis:100%; } .live-info .ch-logo { width:72px; height:50px; } .live-banner .pill { padding:9px 13px; font-size:14px; } }
 .live-lists .line { flex-wrap:wrap; } .live-lists .line > :first-child { flex:1 1 260px; }
 @media (max-width:460px) { #tabs .tab { font-size:11px; padding-left:0; padding-right:0; letter-spacing:-.01em; } }
+
+/* With a mouse there is nothing to swipe: every line wider than the page gets an arrow at each end.
+   "mouse" is set on the page by app.js, by what the device says it has or by the first move of a mouse. */
+.strip-at { position:relative; }
+.strip-go { display:none; }
+.mouse .strip-go { position:absolute; z-index:4; width:46px; height:46px; padding:0; border:0; border-radius:50%; background:#f2f3f7; color:#10131a; box-shadow:0 4px 18px rgba(0,0,0,.55); cursor:pointer; place-items:center; transform:translateY(-50%); }
+.mouse .strip-go.on { display:grid; } .mouse .strip-go:hover { background:#fff; transform:translateY(-50%) scale(1.08); } .strip-go svg { width:22px; height:22px; }
+.strip-go.back { left:10px; } .strip-go.next { right:10px; } .mouse .strip-go.small { width:34px; height:34px; } .strip-go.small svg { width:16px; height:16px; }
+/* An upright monitor has room below a title: more of the same kind fills it instead of one line. */
+@media (min-width:701px) and (max-aspect-ratio:1/1) {
+  .mouse .more-kind .row { display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--card) - 10px), 1fr)); overflow:visible; padding-bottom:28px; }
+  .mouse .more-kind .row .card { width:100%; }
+}

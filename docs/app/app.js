@@ -375,6 +375,38 @@
     b.appendChild(img); b.appendChild(el('span', 'name one', m.title));
     return b;
   }
+  // Arrows for a mouse on every line that runs past the edge. A finger swipes, so touch screens don't show them (app.css).
+  function mouse() { document.documentElement.classList.add('mouse'); }
+  if (window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) mouse();
+  else window.addEventListener('pointermove', function seen(e) { if (e.pointerType === 'mouse') { mouse(); window.removeEventListener('pointermove', seen); } });
+  var LINES = '.row, .live-side, .pick .chips, .pick .shops';
+  function arrows(line) {
+    if (line.hasArrows || !line.parentElement) return;
+    line.hasArrows = true;
+    var at = line.parentElement, ends = [-1, 1].map(function (way) {
+      var b = el('button', 'strip-go ' + (way < 0 ? 'back' : 'next')); b.type = 'button'; b.tabIndex = -1;
+      b.setAttribute('aria-label', way < 0 ? 'Back' : 'More');
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="' + (way < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7') + '"/></svg>';
+      b.onclick = function (e) { e.stopPropagation(); line.scrollBy({ left: way * Math.max(160, line.clientWidth * .85), behavior: 'smooth' }); };
+      at.appendChild(b); return b;
+    });
+    at.classList.add('strip-at');
+    function place() {
+      var far = line.scrollWidth - line.clientWidth, art = line.querySelector('.art, .poster, img'), tall = line.clientHeight;
+      var mid = line.offsetTop + (art && art.offsetHeight > 60 && tall > 120 ? art.getBoundingClientRect().top - line.getBoundingClientRect().top + art.offsetHeight / 2 : tall / 2);
+      var runs = far > 6 && getComputedStyle(line).overflowX !== 'visible' && getComputedStyle(line).flexDirection !== 'column';
+      ends.forEach(function (b, i) {
+        b.classList.toggle('on', runs && (i ? line.scrollLeft < far - 4 : line.scrollLeft > 4)); b.classList.toggle('small', tall < 90);
+        b.style.top = mid + 'px';
+      });
+    }
+    line.addEventListener('scroll', place, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(place).observe(line); else window.addEventListener('resize', place);
+    new MutationObserver(function () { setTimeout(place, 0); }).observe(line, { childList: true });
+    line.addEventListener('load', place, true); place();
+  }
+  if (window.MutationObserver) new MutationObserver(function () { document.querySelectorAll(LINES).forEach(arrows); }).observe(document.body, { childList: true, subtree: true });
+
   function row(into, title, load) {
     var box = el('section'), line = el('div', 'row');
     box.appendChild(el('h2', 'rowtitle', title)); box.appendChild(line); into.appendChild(box);
@@ -791,7 +823,7 @@
   function title(type, id) {
     var known = seen[id] || { id: id, type: type, title: '', backdrop: '', summary: '' };
     var wrap = el('div', 'backdrop'), art = el('img'), inner = el('div', 'inner'), facts = el('div', 'facts');
-    var cover = el('img', 'cover'), below = el('div', 'pad under'), more = el('div');
+    var cover = el('img', 'cover'), below = el('div', 'pad under'), more = el('div', 'more-kind');
     cover.alt = ''; cover.hidden = true; cover.onload = function () { cover.hidden = false; }; cover.onerror = function () { cover.hidden = true; };
     if (known.poster) cover.src = known.poster;
     art.alt = ''; if (known.backdrop) art.src = known.backdrop;

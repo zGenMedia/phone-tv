@@ -353,7 +353,7 @@ public class DesktopApp extends Application {
             line.getChildren().add(b);
         }
         if (line.getChildren().isEmpty()) return;
-        ScrollPane across = across(line);
+        Region across = across(line);
         across.setMinHeight(posterWidth() * 1.5 + 110);
         Label name = text("Continue watching", "h2");
         name.setPadding(new Insets(14, 28, 0, 28));
@@ -367,7 +367,7 @@ public class DesktopApp extends Application {
     private void row(VBox column, String title, Callable<List<MediaItem>> load) {
         HBox line = new HBox(10);
         line.setPadding(new Insets(6, 28, 10, 28));
-        ScrollPane across = across(line);
+        Region across = across(line);
         across.setMinHeight(posterWidth() * 1.5 + 75);
         Label name = text(title, "h2");
         name.setPadding(new Insets(14, 28, 0, 28));
@@ -404,7 +404,7 @@ public class DesktopApp extends Application {
     }
 
     /** A line of things wider than the page. The wheel moves the page, not the line; Shift and the wheel (or a trackpad sideways) moves the line. */
-    ScrollPane across(HBox line) {
+    Region across(HBox line) {
         ScrollPane across = new ScrollPane(line);
         across.setFocusTraversable(false);
         across.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -420,7 +420,34 @@ public class DesktopApp extends Application {
             }
             e.consume();
         });
-        return across;
+        // A mouse without a sideways wheel needs something to press, at whichever end there is more.
+        Button back = pill("\u2039", null), next = pill("\u203A", null);
+        StackPane strip = new StackPane(across, back, next);
+        StackPane.setAlignment(back, Pos.CENTER_LEFT);
+        StackPane.setAlignment(next, Pos.CENTER_RIGHT);
+        StackPane.setMargin(back, new Insets(0, 0, 0, 8));
+        StackPane.setMargin(next, new Insets(0, 8, 0, 0));
+        for (Button b : new Button[]{back, next}) {
+            b.getStyleClass().add("arrow");
+            b.setFocusTraversable(false);
+            b.setOnAction(e -> {
+                double over = line.getWidth() - across.getViewportBounds().getWidth();
+                if (over <= 0) return;
+                double to = across.getHvalue() + (b == back ? -1 : 1) * across.getViewportBounds().getWidth() * 0.85 / over;
+                new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(260),
+                        new javafx.animation.KeyValue(across.hvalueProperty(), Math.max(0, Math.min(1, to)), javafx.animation.Interpolator.EASE_BOTH))).play();
+            });
+        }
+        Runnable ends = () -> {
+            boolean more = line.getWidth() > across.getViewportBounds().getWidth() + 6;
+            back.setVisible(more && across.getHvalue() > 0.005);
+            next.setVisible(more && across.getHvalue() < 0.995);
+        };
+        across.hvalueProperty().addListener((o, was, is) -> ends.run());
+        across.viewportBoundsProperty().addListener((o, was, is) -> ends.run());
+        line.widthProperty().addListener((o, was, is) -> ends.run());
+        ends.run();
+        return strip;
     }
 
     /** A note over the page with one or two answers. */

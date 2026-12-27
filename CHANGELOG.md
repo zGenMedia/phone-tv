@@ -3,6 +3,16 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.64.1 (2026-12-27)
+
+### Fixed
+- With a mouse there was no way to see the rest of a row in the web version,
+  and only Shift with the wheel in the computer app. Rows now have arrows.
+- On an upright monitor, the web version's title pages left most of the screen
+  empty. Similar titles fill it now.
+- On a TV, the top menu could stay on top of the banner's words part of the way
+  down the page.
+
 ## 0.64.0 (2026-12-27)
 
 ### Added

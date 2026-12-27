@@ -8,8 +8,8 @@ options:
     tvOS: "17.0"
 settings:
   base:
-    MARKETING_VERSION: "0.64.0"
-    CURRENT_PROJECT_VERSION: "127"
+    MARKETING_VERSION: "0.64.1"
+    CURRENT_PROJECT_VERSION: "128"
     SWIFT_VERSION: "5.0"
 packages:
   # The second engine (VLC, LGPL-2.1), prebuilt for Apple devices.
