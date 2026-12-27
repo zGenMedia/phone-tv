@@ -2807,7 +2807,8 @@ public class HomeActivity extends Activity {
         scroll.addView(column, new ViewGroup.LayoutParams(-1, -2));
         home.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         scroll.setOnScrollChangeListener((v, x, y, oldX, oldY) -> {
-            if (y > oldY + 6 && y > ui.dp(48)) setTopBarVisible(false);
+            // A remote's scroll slows to a pixel or two a frame before it stops, so for it any step down counts.
+            if (y > oldY + (usingRemote() ? 0 : 6) && y > ui.dp(48)) setTopBarVisible(false);
             // With a remote the menu comes back at the top of the page (or when the remote goes up to it), not on
             // every step up: part-way down it would sit on top of the banner's words.
             else if (y < ui.dp(16) || (!usingRemote() && y < oldY - 6)) setTopBarVisible(true);
