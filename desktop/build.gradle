@@ -68,6 +68,7 @@ dependencies {
     implementation 'com.twelvemonkeys.imageio:imageio-webp:3.12.0' // some posters only come as WebP, which JavaFX can't read
     implementation 'uk.co.caprica:vlcj:4.8.3'
     implementation 'uk.co.caprica:vlcj-javafx:1.2.0'
+    implementation 'com.badlogicgames.jamepad:jamepad:2.30.0.0' // game controllers, on Windows and Mac alike
 }
 
 application { mainClass = 'com.zgenmedia.tvhome.DesktopMain' }

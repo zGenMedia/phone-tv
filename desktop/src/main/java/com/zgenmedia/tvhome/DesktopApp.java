@@ -79,6 +79,7 @@ public class DesktopApp extends Application {
     private DesktopPeople people;
     private DesktopAccount account;
     DesktopLive live;
+    DesktopApps launcher;
 
     static File dataDir() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT), home = System.getProperty("user.home");
@@ -102,25 +103,29 @@ public class DesktopApp extends Application {
         images = new DesktopImages(ctx.getCacheDir());
         people = new DesktopPeople(this);
         live = new DesktopLive(this);
+        launcher = new DesktopApps(this);
         android.widget.Toast.shown = this::say;
 
         bar = new HBox();
         bar.getStyleClass().add("bar");
         Label brand = new Label("Phone TV");
         brand.getStyleClass().add("brand");
-        brand.setPadding(new Insets(0, 18, 0, 0));
+        brand.setPadding(new Insets(0, 12, 0, 0));
+        brand.setMinWidth(Region.USE_PREF_SIZE);
         bar.getChildren().add(brand);
         tab("For you", this::home);
         tab("Movies", () -> browse("movie"));
         tab("Shows", () -> browse("series"));
         tab("Live TV", () -> live.page());
+        tab("Apps", () -> launcher.page());
         tab("Library", this::myList);
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
         search = new TextField();
         search.setPromptText("Search movies and shows");
         search.getStyleClass().add("field");
-        search.setPrefWidth(280);
+        search.setPrefWidth(250);
+        search.setMinWidth(130);
         search.setOnAction(e -> { String q = search.getText().trim(); if (!q.isEmpty()) { select(null); show(results(q)); } });
         bar.getChildren().addAll(gap, search);
         tab("Add-ons", this::addonsPage);
@@ -132,7 +137,7 @@ public class DesktopApp extends Application {
         // Over everything, and not a page: Back never has to close it.
         toasts.setMouseTransparent(true);
         toasts.setPickOnBounds(false);
-        Scene scene = new Scene(new StackPane(root, toasts), 1280, 760);
+        Scene scene = new Scene(new Frame(new StackPane(root, toasts)), 1280, 760);
         scene.getStylesheets().add(DesktopApp.class.getResource("/desktop/app.css").toExternalForm());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::keys);
         scene.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, e -> { if (e.getButton() == MouseButton.BACK) { back(); e.consume(); } });
@@ -143,6 +148,7 @@ public class DesktopApp extends Application {
         stage.setScene(scene);
         stage.setFullScreenExitHint("");
         stage.setOnCloseRequest(e -> { player.close(); Platform.exit(); System.exit(0); });
+        if (launcher.fullAtStart()) stage.setFullScreen(true);
         stage.show();
         account = new DesktopAccount(this);
         go("For you");
@@ -151,12 +157,42 @@ public class DesktopApp extends Application {
         if (open.equals("addons")) go("Add-ons");
         else if (open.equals("settings")) go("Settings");
         else if (open.startsWith("live")) go("Live TV");
+        else if (open.equals("apps")) go("Apps");
         else if (open.equals("library")) go("Library");
         else if (open.startsWith("Q")) { Library.Person p = new Library.Person(); p.id = open; p.name = System.getProperty("phonetv.name", ""); people.open(p); }
         else if (open.startsWith("play:")) sources(MediaItem.catalog(open.substring(5), "movie", System.getProperty("phonetv.name", ""), ""), null, 0, 0);
         else if (open.startsWith("tt")) push(details(MediaItem.catalog(open, open.contains(":") ? "series" : System.getProperty("phonetv.type", "movie"), "", "")));
         checkForUpdate(false);
         welcome();
+        launcher.begin();
+    }
+
+    /** Full screen is looked at from the couch, so everything on it is drawn larger, as a TV does. */
+    private final class Frame extends Region {
+        private final Region all;
+        private final javafx.scene.transform.Scale size = new javafx.scene.transform.Scale(1, 1, 0, 0);
+        Frame(Region all) {
+            this.all = all;
+            all.getTransforms().add(size);
+            getChildren().add(all);
+            stage.fullScreenProperty().addListener((o, was, is) -> requestLayout());
+        }
+        @Override protected void layoutChildren() {
+            double k = stage.isFullScreen() ? Math.max(1, Math.min(getHeight() / 720, getWidth() / 1240)) : 1;
+            size.setX(k);
+            size.setY(k);
+            all.resizeRelocate(0, 0, getWidth() / k, getHeight() / k);
+        }
+    }
+
+    /** The tab beside this one, for a controller's shoulder buttons. */
+    void nextTab(int by) {
+        if (playerPage != null) return;
+        int at = 0;
+        for (int i = 0; i < tabs.size(); i++) if (tabs.get(i).getStyleClass().contains("on")) at = i;
+        Button to = tabs.get(Math.floorMod(at + by, tabs.size()));
+        to.requestFocus();
+        to.fire();
     }
 
     /** A computer that has never run Phone TV is asked once: look around with the demo, or set it up. */
@@ -196,6 +232,7 @@ public class DesktopApp extends Application {
             StringBuilder out = new StringBuilder("ui ok\n");
             out.append("vlc folder: ").append(DesktopPlayer.bundled()).append('\n');
             out.append(DesktopPlayer.selfTest()).append('\n');
+            if (PcApps.WINDOWS || PcApps.MAC) out.append(launcher.selfTest(report.getAbsoluteFile().getParentFile()));
             try { java.nio.file.Files.write(report.toPath(), out.toString().getBytes(StandardCharsets.UTF_8)); } catch (Exception ignored) { }
             System.exit(out.indexOf("played ok") >= 0 ? 0 : 3);
         });
@@ -206,6 +243,7 @@ public class DesktopApp extends Application {
     private void tab(String name, Callable<Node> page) {
         Button b = new Button(name);
         b.getStyleClass().add("tab");
+        b.setMinWidth(Region.USE_PREF_SIZE);
         b.setOnAction(e -> { select(b); try { show(page.call()); } catch (Exception x) { notice("Phone TV", String.valueOf(x.getMessage())); } });
         tabs.add(b);
         bar.getChildren().add(b);
@@ -234,7 +272,67 @@ public class DesktopApp extends Application {
         if (e.getCode() == KeyCode.F11) { stage.setFullScreen(!stage.isFullScreen()); e.consume(); return; }
         if (e.getCode() == KeyCode.ESCAPE || (e.getCode() == KeyCode.BACK_SPACE && !typing)) { back(); e.consume(); return; }
         if (playerPage != null && !typing) { playerKeys(e); return; }
+        if (e.getCode().isArrowKey() && !e.isShortcutDown() && !e.isAltDown() && !e.isShiftDown() && arrow(e)) { e.consume(); return; }
+        if (e.getCode() == KeyCode.ENTER && e.getTarget() instanceof Button) { ((Button) e.getTarget()).fire(); e.consume(); return; }
         if (e.isShortcutDown() && e.getCode() == KeyCode.F) { search.requestFocus(); e.consume(); }
+    }
+
+    /** Arrow keys and a remote's cross: to the nearest thing that way, a row at a time. False leaves the key to whatever has it now. */
+    private boolean arrow(KeyEvent e) {
+        KeyCode way = e.getCode();
+        boolean upright = way == KeyCode.UP || way == KeyCode.DOWN;
+        Node at = stage.getScene().getFocusOwner();
+        if (at instanceof javafx.scene.control.ListView) {
+            javafx.scene.control.ListView<?> list = (javafx.scene.control.ListView<?>) at;
+            int i = list.getSelectionModel().getSelectedIndex();
+            if (upright && !(way == KeyCode.UP && i <= 0)) return false;
+        } else if (at instanceof Slider || at instanceof javafx.scene.control.ComboBox || (at instanceof TextField && !upright)) return false;
+        Node over = root.getChildren().get(root.getChildren().size() - 1);
+        List<Node> all = new ArrayList<>();
+        stops(over, all);
+        if (all.isEmpty()) return false;
+        if (at == null || !all.contains(at)) { all.get(0).requestFocus(); return true; }
+        Bounds f = at.localToScene(at.getBoundsInLocal());
+        double width = stage.getScene().getWidth(), near = Double.MAX_VALUE, best = Double.MAX_VALUE;
+        Node to = null;
+        for (Node n : all) { // how far the nearest row that way is
+            Bounds b = n.localToScene(n.getBoundsInLocal());
+            if (n == at || !upright || !past(way, f, b) || b.getCenterX() < 0 || b.getCenterX() > width) continue;
+            near = Math.min(near, way == KeyCode.DOWN ? b.getMinY() - f.getMaxY() : f.getMinY() - b.getMaxY());
+        }
+        for (Node n : all) {
+            Bounds b = n.localToScene(n.getBoundsInLocal());
+            if (n == at || !past(way, f, b)) continue;
+            double away;
+            if (upright) {
+                if (b.getCenterX() < 0 || b.getCenterX() > width || (way == KeyCode.DOWN ? b.getMinY() - f.getMaxY() : f.getMinY() - b.getMaxY()) > near + 24) continue;
+                away = f.getMinX() < b.getMaxX() && b.getMinX() < f.getMaxX() ? Math.abs(b.getMinX() - f.getMinX()) * 0.01 : Math.abs(b.getCenterX() - f.getCenterX());
+            } else {
+                if (b.getMaxY() < f.getMinY() + 4 || b.getMinY() > f.getMaxY() - 4) continue; // only along the same row
+                away = Math.abs(b.getCenterX() - f.getCenterX()) + Math.abs(b.getCenterY() - f.getCenterY()) * 0.2;
+            }
+            if (away < best) { best = away; to = n; }
+        }
+        if (to != null) to.requestFocus();
+        else if (way == KeyCode.UP) for (Node p = at.getParent(); p != null; p = p.getParent()) if (p instanceof ScrollPane) ((ScrollPane) p).setVvalue(0);
+        return true;
+    }
+
+    private static boolean past(KeyCode way, Bounds f, Bounds b) {
+        switch (way) {
+            case UP: return b.getCenterY() < f.getMinY() + 2;
+            case DOWN: return b.getCenterY() > f.getMaxY() - 2;
+            case LEFT: return b.getCenterX() < f.getCenterX() - 4;
+            default: return b.getCenterX() > f.getCenterX() + 4;
+        }
+    }
+
+    /** Everything under here that can be stood on. */
+    private static void stops(Node n, List<Node> out) {
+        if (!n.isVisible() || n.isDisabled()) return;
+        if (n.isFocusTraversable() && !(n instanceof ScrollPane)) { out.add(n); return; }
+        if (n instanceof ScrollPane) { Node in = ((ScrollPane) n).getContent(); if (in != null) stops(in, out); return; }
+        if (n instanceof javafx.scene.Parent) for (Node c : ((javafx.scene.Parent) n).getChildrenUnmodifiable()) stops(c, out);
     }
 
     private static void focusFirst(Node page) {
@@ -402,6 +500,15 @@ public class DesktopApp extends Application {
         return g;
     }
 
+    /** When this closes, the keys go back to where they were before it opened. */
+    private void returnFrom(Node shade) {
+        final Node was = stage.getScene().getFocusOwner();
+        shade.parentProperty().addListener((o, from, to) -> { if (to == null) Platform.runLater(() -> {
+            Node now = stage.getScene().getFocusOwner();
+            if (was != null && was.getScene() != null && root.getChildren().size() == 1 && (now == null || now.getScene() == null || now instanceof ScrollPane)) was.requestFocus();
+        }); });
+    }
+
     /** A panel over the page with these in it, and a way to close it. */
     StackPane sheet(Node... inside) {
         VBox panel = new VBox(14, inside);
@@ -411,6 +518,7 @@ public class DesktopApp extends Application {
         StackPane shade = new StackPane(panel);
         shade.getStyleClass().add("shade");
         panel.getChildren().add(pill("Close", () -> root.getChildren().remove(shade)));
+        returnFrom(shade);
         root.getChildren().add(shade);
         return shade;
     }
@@ -478,6 +586,7 @@ public class DesktopApp extends Application {
         Button close = primary(buttons.length == 0 ? "OK" : "Close", () -> root.getChildren().remove(shade));
         answers.getChildren().add(close);
         panel.getChildren().add(answers);
+        returnFrom(shade);
         root.getChildren().add(shade);
         close.requestFocus();
     }
@@ -485,11 +594,11 @@ public class DesktopApp extends Application {
     // ------------------------------------------------------------------ pages
 
     /** What is on For you, in its starting order. The keys are the ones the TV app uses. */
-    private static final String[] ROWS = {"continue", "popularMovies", "popularShows", "savedPeople", "more"};
+    private static final String[] ROWS = {"apps", "continue", "popularMovies", "popularShows", "savedPeople", "more"};
 
     /** Where the More part sits on For you: right under the row that is picked. */
     private void placeMore() {
-        String[] names = {"Under Continue watching", "Under Popular movies", "Under Popular shows", "Under Saved actors and studios"};
+        String[] names = {"Under Your apps", "Under Continue watching", "Under Popular movies", "Under Popular shows", "Under Saved actors and studios"};
         VBox choices = new VBox(8);
         VBox panel = new VBox(14, text("Move More", "h2"), text("Pick where it goes on For you.", "dim"), choices);
         panel.getStyleClass().add("panel");
@@ -528,6 +637,7 @@ public class DesktopApp extends Application {
             } catch (Exception ignored) { /* the rows say enough */ }
         });
         for (String key : prefs.rowOrder(ROWS)) switch (key) {
+            case "apps": launcher.row(column); break;
             case "continue": continueRow(column); break;
             case "popularMovies": row(column, "Popular movies", () -> CatalogRepository.browse("movie", "top", null, 0)); break;
             case "popularShows": row(column, "Popular shows", () -> CatalogRepository.browse("series", "top", null, 0)); break;
@@ -1213,6 +1323,7 @@ public class DesktopApp extends Application {
             chip.setOnAction(e -> { ctx.getSharedPreferences("desktop", 0).edit().putInt("posterSize", at).apply(); go("Settings"); });
             sizes.getChildren().add(chip);
         }
+        launcher.settings(column, () -> go("Settings"));
         account.section(column, () -> go("Settings"));
         column.getChildren().addAll(text("Look", "h2"), sizes);
         live.settings(column, () -> go("Settings"));

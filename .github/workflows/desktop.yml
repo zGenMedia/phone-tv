@@ -91,6 +91,7 @@ jobs:
           "out/Phone TV/Phone TV.exe" --selftest "$(cygpath -w "$PWD/selftest.txt")" || true
           sleep 2; cat selftest.txt || true
           grep -q "played ok" selftest.txt || { echo "::error::The packaged app didn't pass its own check"; exit 1; }
+          grep -q "launcher ok" selftest.txt || { echo "::error::Opening an app and coming back didn't work"; exit 1; }
           jpackage --type msi --dest dist --app-image "out/Phone TV" --name "Phone TV" --app-version "$VERSION" --vendor "zGenMedia" \
             --win-per-user-install --win-menu --win-menu-group "Phone TV" --win-shortcut \
             --win-upgrade-uuid 6a1f8f0e-5d0b-4c57-9b65-0c9f3d1a7e21
@@ -111,9 +112,17 @@ jobs:
           "out/Phone TV.app/Contents/MacOS/Phone TV" --selftest "$PWD/selftest.txt" || true
           cat selftest.txt || true
           grep -q "played ok" selftest.txt || { echo "::error::The packaged app didn't pass its own check"; exit 1; }
+          grep -q "launcher ok" selftest.txt || { echo "::error::Opening an app and coming back didn't work"; exit 1; }
           jpackage --type dmg --dest dist --app-image "out/Phone TV.app" --name "Phone TV" --app-version "$macv"
           mv dist/*.dmg "dist/PhoneTV-$VERSION-${{ matrix.kind }}.dmg"
           ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: check-${{ matrix.kind }}
+          path: selftest*
+          retention-days: 7
 
       - uses: actions/upload-artifact@v4
         with:
@@ -132,6 +141,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: got
+          pattern: phone-tv-*
           merge-multiple: true
       - name: Publish
         env:

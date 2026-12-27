@@ -4,9 +4,9 @@
 .brand { -fx-font-size: 20px; -fx-font-weight: bold; }
 .h1 { -fx-font-size: 40px; -fx-font-weight: bold; }
 .h2 { -fx-font-size: 19px; -fx-font-weight: bold; }
-.bar { -fx-background-color: linear-gradient(to bottom, rgba(11,13,18,0.96), rgba(11,13,18,0.75)); -fx-padding: 14 28 14 28; -fx-spacing: 8; -fx-alignment: center-left; }
+.bar { -fx-background-color: linear-gradient(to bottom, rgba(11,13,18,0.96), rgba(11,13,18,0.75)); -fx-padding: 14 28 14 28; -fx-spacing: 5; -fx-alignment: center-left; }
 .tab, .pill, .chip { -fx-background-color: rgba(255,255,255,0.10); -fx-text-fill: #f2f3f7; -fx-background-radius: 999; -fx-padding: 8 18 8 18; -fx-cursor: hand; -fx-border-color: transparent; -fx-border-width: 2; -fx-border-radius: 999; }
-.tab { -fx-background-color: transparent; -fx-font-weight: bold; }
+.tab { -fx-background-color: transparent; -fx-font-weight: bold; -fx-padding: 8 14 8 14; }
 .tab.on, .chip.on { -fx-background-color: #f2f3f7; -fx-text-fill: #10131a; }
 .tab:focused, .pill:focused, .chip:focused { -fx-border-color: #3d8bff; }
 .tab:hover, .pill:hover, .chip:hover { -fx-background-color: rgba(255,255,255,0.22); }
@@ -87,3 +87,7 @@
 .shelves .list-cell:filled:selected .check-box { -fx-text-fill: #10131a; }
 .progress-bar .track { -fx-background-color: rgba(255,255,255,0.25); -fx-background-radius: 4; }
 .progress-bar .bar { -fx-background-color: #3d8bff; -fx-background-insets: 0; -fx-background-radius: 4; -fx-padding: 2; }
+
+.apptile { -fx-background-color: #262c3d; }
+.addtile { -fx-background-color: rgba(255,255,255,0.05); -fx-background-radius: 12; -fx-border-color: rgba(255,255,255,0.20); -fx-border-radius: 12; -fx-border-width: 1.5; -fx-border-style: segments(7, 6); }
+.appname { -fx-font-weight: bold; -fx-text-alignment: center; -fx-alignment: center; }
