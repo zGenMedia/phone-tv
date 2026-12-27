@@ -201,6 +201,11 @@ final class PlayerCards {
         if (end != null && endPrimary != null && host.usingRemote()) focus(endPrimary);
     }
 
+    /** Something of this is over the picture, or on its way in or out. */
+    boolean showing() {
+        return skip.getVisibility() == View.VISIBLE || end != null || opening != null && opening.getParent() != null;
+    }
+
     /** The remote is on one of the cards: its keys are the card's, not the player's. */
     boolean hasFocus() { return (end != null && end.hasFocus()) || (stripOpen() && strip.hasFocus()); }
 

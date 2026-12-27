@@ -184,7 +184,19 @@ public final class PlayerActivity extends Activity {
     // ===================================================================== views
 
     private void buildViews() {
-        root = new FrameLayout(this);
+        root = new FrameLayout(this) {
+            /**
+             * Android shows only the film wherever it believes nothing lies over it, and works that
+             * out once, from where things stand at that moment. A card that was still sliding in or
+             * growing lost its edge for good, so while one is up nothing is left out.
+             */
+            @Override
+            public boolean gatherTransparentRegion(android.graphics.Region region) {
+                boolean covered = super.gatherTransparentRegion(region);
+                if (region != null && cards != null && cards.showing()) region.setEmpty();
+                return covered;
+            }
+        };
         root.setBackgroundColor(Color.BLACK);
         root.setKeepScreenOn(true);
         root.setOnClickListener(v -> {

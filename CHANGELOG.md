@@ -3,6 +3,13 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.63.2 (2026-12-27)
+
+### Fixed
+- The left side of the "Up next" card could be missing over the picture. The
+  "Skip intro" button and the suggestions after a film could lose an edge the
+  same way.
+
 ## 0.63.1 (2026-12-26)
 
 ### Added
