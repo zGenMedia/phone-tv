@@ -11,15 +11,23 @@ public static class ShellPicture {
   [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)] static extern void SHCreateItemFromParsingName(string path, IntPtr bind, [In] ref Guid id, [MarshalAs(UnmanagedType.Interface)] out IFactory item);
   [DllImport("gdi32.dll")] static extern int GetObject(IntPtr h, int size, out DIB d);
   [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
-  public static bool Save(string path, string file) {
+  // An old program has only a small picture; Windows sets it in the middle of a large empty frame.
+  static bool Mostly(Bitmap b) {
+    for (int y = 12; y < b.Height - 12; y += 6) for (int x = 12; x < b.Width - 12; x += 6)
+      if ((Math.Abs(x - b.Width / 2) > 40 || Math.Abs(y - b.Height / 2) > 40) && b.GetPixel(x, y).A > 12) return false;
+    return b.Width > 100;
+  }
+  public static bool Save(string path, string file) { return Save(path, file, 256); }
+  static bool Save(string path, string file, int size) {
     Guid id = typeof(IFactory).GUID; IFactory f; SHCreateItemFromParsingName(path, IntPtr.Zero, ref id, out f);
-    SIZE s; s.w = 256; s.h = 256; IntPtr h;
+    SIZE s; s.w = size; s.h = size; IntPtr h;
     if (f.GetImage(s, 4, out h) != 0) return false;
     try {
       DIB d; GetObject(h, Marshal.SizeOf(typeof(DIB)), out d);
       if (d.bits != 32 || d.data == IntPtr.Zero) { using (Bitmap plain = Image.FromHbitmap(h)) plain.Save(file, ImageFormat.Png); return true; }
       using (Bitmap b = new Bitmap(d.w, Math.Abs(d.h), d.stride, PixelFormat.Format32bppPArgb, d.data)) using (Bitmap copy = new Bitmap(b)) {
         if (d.hh > 0) copy.RotateFlip(RotateFlipType.RotateNoneFlipY);
+        if (size > 48 && Mostly(copy)) return Save(path, file, 48);
         copy.Save(file, ImageFormat.Png);
       }
       return true;
@@ -35,7 +43,7 @@ foreach ($dir in @("$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$e
 $md5 = [Security.Cryptography.MD5]::Create()
 $found = @()
 foreach ($a in Get-StartApps) {
-  if ($a.AppID -match '^https?:' -or $a.Name -match '(?i)uninstall|read ?me|release notes|website|documentation') { continue }
+  if ($a.AppID -match '^https?:' -or $a.Name -match '(?i)uninstall|read ?me|release notes|website|documentation|\bhelp\b|\bmanuals?\b' -or [string]$links[$a.Name] -match '(?i)\.(chm|txt|html?|pdf|url|md|rtf)$') { continue }
   $png = Join-Path $out (([BitConverter]::ToString($md5.ComputeHash([Text.Encoding]::UTF8.GetBytes($a.AppID))) -replace '-', '').Substring(0, 16) + '.png')
   if (-not (Test-Path $png)) { try { [void][ShellPicture]::Save("shell:AppsFolder\" + $a.AppID, $png) } catch { } }
   $found += [pscustomobject]@{ id = $a.AppID; name = $a.Name; target = [string]$links[$a.Name]; icon = $(if (Test-Path $png) { $png } else { '' }) }

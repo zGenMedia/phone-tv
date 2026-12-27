@@ -3,6 +3,13 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.66.0 (2026-12-27)
+
+- **Phone TV is a launcher on Windows and Mac now.** Your programs and games, Steam and Epic ones included, are on the home screen and under Apps. Open one, close it, and you are back on Phone TV. Right-click a tile, press M, or X on a controller, to add, move or hide it. Programs and websites can be added by hand.
+- **Full screen looks and moves like a TV.** Everything is drawn larger, and the arrow keys, a remote or a game controller take you everywhere. In Settings it can open full screen and start with the computer.
+- **Back from anywhere on Windows:** Ctrl+Alt+Home, or both small middle buttons held on a controller.
+- **Tidier updates on Android.** One box says what is happening from the press to the end. On Android 12 and newer, once Phone TV has updated itself, later updates can go in without Android asking again.
+
 ## 0.65.0 (2026-12-27)
 
 - **Live TV on Windows and Mac.** Add an M3U link or an Xtream login and get your groups, favorites, search and a TV guide, with channel up and down, a channel list over the picture and a PIN for locked groups. What you watch goes in your History, as on the TV.

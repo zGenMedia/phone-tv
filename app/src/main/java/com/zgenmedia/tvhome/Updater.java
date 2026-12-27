@@ -255,6 +255,8 @@ final class Updater {
         PackageInstaller installer = ctx.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(ctx.getPackageName());
+        // Where Android allows it the update just goes in. Where it doesn't, the system asks as it always has.
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         // An install that was started and never confirmed still holds its copy of the file.
         for (PackageInstaller.SessionInfo stale : installer.getMySessions()) {
             try { installer.abandonSession(stale.getSessionId()); } catch (RuntimeException gone) { /* already finished */ }

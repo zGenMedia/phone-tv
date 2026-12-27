@@ -232,6 +232,9 @@
     <string name="update_damaged_storage">The update was saved but read back damaged. The storage may be full or failing.</string>
     <string name="update_failed_title">The update didn\'t install</string>
     <string name="update_current">You\'re up to date (%1$s)</string>
+    <string name="update_working">Updating to Phone TV %1$s</string>
+    <string name="update_working_about">Leave it for a moment. If Android asks, choose Update or Install. When it\'s done, open Phone TV again if it isn\'t back by itself. Everything you set up stays.</string>
+    <string name="update_done">Phone TV was updated to %1$s</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="settings_check_update">Check for updates</string>
 

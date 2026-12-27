@@ -57,6 +57,11 @@ final class DesktopApps {
     /** Once the window is up: what is installed, the home key and the controllers. */
     void begin() {
         look();
+        String was = own.getString("version", "");
+        if (!was.equals(BuildConfig.VERSION_NAME)) {
+            own.edit().putString("version", BuildConfig.VERSION_NAME).apply();
+            if (!was.isEmpty()) app.say("Phone TV was updated to " + BuildConfig.VERSION_NAME + ".");
+        }
         if (PcApps.WINDOWS) PcWindows.homeKey(() -> Platform.runLater(this::comeBack));
         controllers();
     }
@@ -103,8 +108,9 @@ final class DesktopApps {
             if (!a.icon.isEmpty() && f.isFile()) app.io.execute(() -> {
                 Image img = new Image(f.toURI().toString(), 128, 128, true, true);
                 if (img.isError()) return;
+                final boolean small = new Image(f.toURI().toString()).getWidth() <= 64; // drawn at its own size, not blown up
                 String tint = tint(img);
-                Platform.runLater(() -> { iv.setImage(img); face.setStyle("-fx-background-color: " + tint + ";"); });
+                Platform.runLater(() -> { if (small) { iv.setFitWidth(46); iv.setFitHeight(46); } iv.setImage(img); face.setStyle("-fx-background-color: " + tint + ";"); });
             });
             else {
                 face.setStyle("-fx-background-color: " + tint(a.name) + ";");

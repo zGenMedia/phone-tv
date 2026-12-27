@@ -376,6 +376,7 @@ public class HomeActivity extends Activity {
         }
         refreshContent();
         checkForUpdate(false);
+        saidUpdated();
         if (!tvDevice) {
             displayManager = (android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE);
             if (displayManager != null) displayManager.registerDisplayListener(displayListener, main);
@@ -2437,6 +2438,25 @@ public class HomeActivity extends Activity {
     }
 
     private boolean refetchedOnce;
+    private AlertDialog updatingBox;
+
+    /** One plain box from the press until Phone TV is back, so nobody wonders whether it's doing anything. Null takes it away. */
+    private void updating(String version) {
+        if (updatingBox != null) { try { updatingBox.dismiss(); } catch (RuntimeException gone) { /* the screen went first */ } updatingBox = null; }
+        if (version == null || isFinishing()) return;
+        updatingBox = new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(getString(R.string.update_working, version))
+                .setMessage(R.string.update_working_about).setNegativeButton(R.string.close, null).create();
+        updatingBox.show();
+    }
+
+    /** The first start after an update says so, once. */
+    private void saidUpdated() {
+        android.content.SharedPreferences own = getSharedPreferences("updates", MODE_PRIVATE);
+        String was = own.getString("version", "");
+        if (was.equals(BuildConfig.VERSION_NAME)) return;
+        own.edit().putString("version", BuildConfig.VERSION_NAME).apply();
+        if (!was.isEmpty()) toast(getString(R.string.update_done, BuildConfig.VERSION_NAME));
+    }
 
     /** Where the one-time permission to install is on this kind of device, step by step. */
     String allowInstallsSteps() {
@@ -2478,7 +2498,7 @@ public class HomeActivity extends Activity {
         }
         final Updater.Release release = readyUpdate;
         final boolean missing = readyApk.length() == 0; // the device cleared it while it waited
-        if (missing) toast(getString(R.string.update_downloading, release.versionName));
+        updating(release.versionName);
         new Thread(() -> {
             try {
                 java.io.File apk = updater.ensure(release);
@@ -2488,8 +2508,8 @@ public class HomeActivity extends Activity {
             catch (IOException | RuntimeException e) {
                 final String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 // Said in a box, not a passing line at the foot of the screen: the reason is the useful part.
-                main.post(() -> showNotice(getString(R.string.update_failed_title), reason,
-                        new String[]{getString(R.string.close)}, new Runnable[]{() -> { }}));
+                main.post(() -> { updating(null); showNotice(getString(R.string.update_failed_title), reason,
+                        new String[]{getString(R.string.close)}, new Runnable[]{() -> { }}); });
             }
         }, "phonetv-install").start();
     }
@@ -2568,6 +2588,7 @@ public class HomeActivity extends Activity {
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) startSafely(confirm);
         } else if (status != android.content.pm.PackageInstaller.STATUS_SUCCESS) {
+            updating(null);
             String msg = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE);
             boolean plugins = changingPlugins;
             // Android couldn't read the file it was given: the saved copy was damaged. It is thrown
