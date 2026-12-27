@@ -66,3 +66,5 @@ body .open,body a.open{background:linear-gradient(135deg,#ffb62e,#ff8a3d);color:
 .device-strip .btn{flex:none}
 .on-tv .device-strip b{font-size:24px}.on-tv .device-strip span{font-size:19px}
 .on-tv a:focus-visible,.on-tv button:focus-visible{outline:4px solid #ffb62e;outline-offset:4px}
+/* Long button words wrap on a small phone instead of widening the page. */
+@media (max-width:480px){body .btn{white-space:normal;max-width:100%}}

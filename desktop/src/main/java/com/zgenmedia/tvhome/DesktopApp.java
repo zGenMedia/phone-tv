@@ -445,6 +445,35 @@ public class DesktopApp extends Application {
 
     // ------------------------------------------------------------------ pages
 
+    /** What is on For you, in its starting order. The keys are the ones the TV app uses. */
+    private static final String[] ROWS = {"continue", "popularMovies", "popularShows", "savedPeople", "more"};
+
+    /** Where the More part sits on For you: right under the row that is picked. */
+    private void placeMore() {
+        String[] names = {"Under Continue watching", "Under Popular movies", "Under Popular shows", "Under Saved actors and studios"};
+        VBox choices = new VBox(8);
+        VBox panel = new VBox(14, text("Move More", "h2"), text("Pick where it goes on For you.", "dim"), choices);
+        panel.getStyleClass().add("panel");
+        panel.setMaxWidth(420);
+        panel.setMaxHeight(Region.USE_PREF_SIZE);
+        StackPane shade = new StackPane(panel);
+        shade.getStyleClass().add("shade");
+        for (int i = -1; i < names.length; i++) {
+            final int at = i;
+            choices.getChildren().add(pill(i < 0 ? "At the top" : names[i], () -> {
+                List<String> order = prefs.rowOrder(ROWS);
+                order.remove("more");
+                order.add(at < 0 ? 0 : order.indexOf(ROWS[at]) + 1, "more");
+                prefs.setRowOrder(order);
+                root.getChildren().remove(shade);
+                show(home());
+            }));
+        }
+        choices.getChildren().add(pill("Cancel", () -> root.getChildren().remove(shade)));
+        root.getChildren().add(shade);
+        choices.getChildren().get(0).requestFocus();
+    }
+
     private Node home() {
         VBox column = new VBox();
         StackPane hero = new StackPane();
@@ -459,11 +488,16 @@ public class DesktopApp extends Application {
                 Platform.runLater(() -> fillHero(hero, m));
             } catch (Exception ignored) { /* the rows say enough */ }
         });
-        continueRow(column);
-        row(column, "Popular movies", () -> CatalogRepository.browse("movie", "top", null, 0));
-        row(column, "Popular shows", () -> CatalogRepository.browse("series", "top", null, 0));
-        savedFaces(column);
-        more(column);
+        for (String key : prefs.rowOrder(ROWS)) switch (key) {
+            case "continue": continueRow(column); break;
+            case "popularMovies": row(column, "Popular movies", () -> CatalogRepository.browse("movie", "top", null, 0)); break;
+            case "popularShows": row(column, "Popular shows", () -> CatalogRepository.browse("series", "top", null, 0)); break;
+            case "savedPeople": savedFaces(column); break;
+            default: more(column); break;
+        }
+        Region end = new Region();
+        end.setMinHeight(30);
+        column.getChildren().add(end);
         return scroller(column);
     }
 
@@ -492,8 +526,9 @@ public class DesktopApp extends Application {
             if (open) moreRows(rows);
         };
         head.setOnAction(e -> { prefs.setMoreRowsOpen(!prefs.moreRowsOpen()); set.run(); });
-        VBox.setMargin(head, new Insets(18, 28, 0, 28));
-        column.getChildren().addAll(head, rows);
+        HBox line = new HBox(10, head, pill("Move", this::placeMore));
+        VBox.setMargin(line, new Insets(18, 28, 0, 28));
+        column.getChildren().addAll(line, rows);
         set.run();
     }
 
@@ -511,9 +546,6 @@ public class DesktopApp extends Application {
         }
         row(column, "Top rated movies", () -> CatalogRepository.browse("movie", "imdbRating", null, 0));
         row(column, "Top rated shows", () -> CatalogRepository.browse("series", "imdbRating", null, 0));
-        Region end = new Region();
-        end.setMinHeight(30);
-        column.getChildren().add(end);
     }
 
     /** What has been watched, newest first, each title once. */
@@ -1156,6 +1188,7 @@ public class DesktopApp extends Application {
                 text("Player: VLC's engine, " + (vlc != null ? "included with this install" : DesktopPlayer.ready() ? "from the VLC on this computer" : "not found (install VLC from videolan.org)"), "dim"),
                 text("Your setup is kept in " + dataDir().getPath(), "dim"),
                 new HBox(10, pill("Check for updates", () -> checkForUpdate(true)), pill("Website", () -> getHostServices().showDocument(SITE)),
+                        pill("Support on Ko-fi", () -> getHostServices().showDocument("https://ko-fi.com/zgenmedia/tiers")),
                         pill("Open the setup folder", () -> getHostServices().showDocument(dataDir().toURI().toString())),
                         pill("Report a problem", this::reportProblem)));
         column.getChildren().add(2, new HBox(10, pill("Videos on this computer", this::localVideos)));

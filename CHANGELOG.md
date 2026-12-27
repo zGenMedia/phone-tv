@@ -3,6 +3,22 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.64.0 (2026-12-27)
+
+### Added
+- The folding More part of For you can be moved anywhere: hold its heading, or
+  use Settings, Home screen. On a computer, press Move beside it.
+- "Move to the bottom" and "Put it under another row" for every row.
+- On a TV, "Support on Ko-fi" shows a QR code, in the app and on the website.
+  Phones, computers and anything that isn't surely a TV open the page. The
+  computer app and the web version have the link too.
+
+### Fixed
+- Moving a row up or down skips rows that aren't on the page, so every press
+  can be seen.
+- The download page was wider than a phone's screen. The front, Windows, Mac
+  and About pages ran slightly over on small phones.
+
 ## 0.63.2 (2026-12-27)
 
 ### Fixed

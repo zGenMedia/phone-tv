@@ -38,7 +38,7 @@
   "applicationSubCategory": "Launcher",
   "operatingSystem": "Android 7.1+; Android TV; Google TV; Fire OS 6+; Windows 10 and 11; macOS; any modern web browser",
   "screenshot": ["https://zgenmedia.github.io/phone-tv/assets/screens/pc-bluestacks-landscape.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/phone-portrait.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/details-page.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/settings-page.jpg"],
-  "softwareVersion": "0.63.2",
+  "softwareVersion": "0.64.0",
   "fileSize": "7MB",
   "downloadUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
   "url": "https://zgenmedia.github.io/phone-tv/",
@@ -282,6 +282,7 @@ table.spec th{color:var(--mute);font-weight:600;width:38%}
 table.vs{width:100%;border-collapse:collapse;font-size:15.5px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:20px;overflow:hidden}
 table.vs th,table.vs td{text-align:left;padding:14px 18px;border-top:1px solid var(--line)}
 table.vs thead th{border-top:0;background:rgba(255,255,255,.05)}
+@media (max-width:480px){table.vs{font-size:13.5px;table-layout:fixed}table.vs th,table.vs td{padding:11px 9px;overflow-wrap:break-word}}
 table.vs tbody th{color:var(--dim);font-weight:600}
 table.vs td.yes{color:#6ff0b3;font-weight:800}
 .tree{margin:0;padding:20px;border-radius:16px;border:1px solid var(--line2);background:#05071a;overflow-x:auto;line-height:1.55;color:#dfe4ff}
@@ -394,7 +395,7 @@ footer .legal{margin-top:22px;color:var(--mute);font-size:13.5px;max-width:110ch
   <div class="hero">
     <div class="wrap">
       <div>
-        <span class="badge"><i></i>Free and open source, version 0.63.2</span>
+        <span class="badge"><i></i>Free and open source, version 0.64.0</span>
         <h1>One TV home screen. Every screen you own.</h1>
         <p class="lead">Phone TV is a lean-back launcher and media suite for the devices already in your house: an old Android phone, a Shield or Fire TV, a Windows PC, a Mac, or a browser tab. Your apps, your add-ons, Plex, Live TV and one library that follows you.</p>
         <div class="row">
@@ -816,6 +817,12 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
       </div>
       <div class="box">
       <div class="log">
+<h3>v0.64.0 <span>December 2026</span></h3>
+<ul>
+  <li><b>More goes where you want it.</b> Hold the More heading on For you to move it up, down, to the top, or right under any other row. On a computer, press Move beside it.</li>
+  <li><b>Any row can be put right under another one</b>, in Settings, Home screen.</li>
+  <li><b>Supporting Phone TV from a TV</b> shows a code for your phone. Phones and computers go to the page.</li>
+</ul>
 <h3>v0.63.2 <span>December 2026</span></h3>
 <ul>
   <li><b>The Up next card is never cut off.</b> On some episodes its left side was missing. The Skip intro button had the same fault and is fixed too.</li>

@@ -111,13 +111,14 @@ public class HomeActivity extends Activity {
     static final String ROW_PLEX_CONTINUE = "plexContinue", ROW_PLEX_RECENT = "plexRecent",
             ROW_LIBRARY = "library", ROW_CONTINUE = "continue", ROW_TOP_PICKS = "topPicks", ROW_SHOWS = "popularShows", ROW_MOVIES = "popularMovies", ROW_TOP_RATED = "topRated",
             ROW_TRAKT = "trakt", ROW_TV_CHANNELS = "tvChannels", ROW_TV_FILMS = "tvFilms", ROW_UPCOMING = "upcoming",
-            ROW_SAVED_PEOPLE = "savedPeople", ROW_SERVICES = "myServices";
+            ROW_SAVED_PEOPLE = "savedPeople", ROW_SERVICES = "myServices", ROW_MORE = "more";
     /** The For you rows in their starting order; Settings › Home screen can rearrange and hide them. */
-    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_UPCOMING, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_SAVED_PEOPLE, ROW_TOP_PICKS, ROW_SERVICES, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED};
+    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_UPCOMING, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_SAVED_PEOPLE, ROW_TOP_PICKS, ROW_SERVICES, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED, ROW_MORE};
 
     /**
      * More rows, one for each part of Phone TV that had no place on For you. They sit
-     * together under a heading that folds away, so the page doesn't grow long, and each
+     * together under a heading that folds away, so the page doesn't grow long, and that part
+     * (ROW_MORE) has a place in the order like any row, so it can go anywhere. Each
      * has its own switch in Settings. Only History starts switched on.
      */
     static final String MORE_HISTORY = "history", MORE_TRENDING_MOVIES = "trendingMovies", MORE_TRENDING_SHOWS = "trendingShows",
@@ -126,6 +127,7 @@ public class HomeActivity extends Activity {
 
     static int rowLabel(String key) {
         switch (key) {
+            case ROW_MORE: return R.string.row_more;
             case MORE_HISTORY: return R.string.row_history;
             case MORE_TRENDING_MOVIES: return R.string.row_trending_movies;
             case MORE_TRENDING_SHOWS: return R.string.row_trending_shows;
@@ -150,21 +152,54 @@ public class HomeActivity extends Activity {
         }
     }
 
-    /** Show or hide a For you row, or move it up or down the page. */
+    /** Rows that can't be on the page at the moment aren't counted when one is moved, or a step past them would look like nothing. */
+    private boolean rowPossible(String key) {
+        if (key.equals(ROW_PLEX_CONTINUE) || key.equals(ROW_PLEX_RECENT)) return plex.isLinked();
+        if (key.equals(ROW_TV_CHANNELS) || key.equals(ROW_TV_FILMS)) return guide.configured();
+        return true;
+    }
+
+    /** Show or hide a For you row, or move it to anywhere on the page. */
     void arrangeRow(String key, Runnable changed) {
-        List<String> order = prefs.rowOrder(ROW_ORDER);
-        int at = order.indexOf(key);
+        final List<String> seen = new ArrayList<>();
+        for (String k : prefs.rowOrder(ROW_ORDER)) if (k.equals(key) || rowPossible(k) && prefs.rowShown(k)) seen.add(k);
+        final int at = seen.indexOf(key);
         boolean shown = prefs.rowShown(key);
         List<String> labels = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
         labels.add(getString(shown ? R.string.row_hide : R.string.row_show));
         acts.add(() -> { prefs.setRowShown(key, !shown); changed.run(); });
-        if (at > 0) { labels.add(getString(R.string.row_move_up)); acts.add(() -> { java.util.Collections.swap(order, at, at - 1); prefs.setRowOrder(order); changed.run(); }); }
-        if (at >= 0 && at < order.size() - 1) { labels.add(getString(R.string.row_move_down)); acts.add(() -> { java.util.Collections.swap(order, at, at + 1); prefs.setRowOrder(order); changed.run(); }); }
-        if (at > 0) { labels.add(getString(R.string.row_move_top)); acts.add(() -> { order.remove(at); order.add(0, key); prefs.setRowOrder(order); changed.run(); }); }
+        if (at > 0) {
+            labels.add(getString(R.string.row_move_up)); acts.add(() -> { placeRow(key, seen.get(at - 1), true); changed.run(); });
+            labels.add(getString(R.string.row_move_top)); acts.add(() -> { placeRow(key, seen.get(0), true); changed.run(); });
+        }
+        if (at < seen.size() - 1) {
+            labels.add(getString(R.string.row_move_down)); acts.add(() -> { placeRow(key, seen.get(at + 1), false); changed.run(); });
+            labels.add(getString(R.string.row_move_bottom)); acts.add(() -> { placeRow(key, seen.get(seen.size() - 1), false); changed.run(); });
+        }
+        if (seen.size() > 3) { labels.add(getString(R.string.row_move_under)); acts.add(() -> pickRowPlace(key, seen, changed)); }
         labels.add(getString(R.string.cancel));
         acts.add(null);
-        showNotice(getString(rowLabel(key)), getString(R.string.row_arrange_body, at + 1, order.size()), labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
+        showNotice(getString(rowLabel(key)), getString(R.string.row_arrange_body, at + 1, seen.size()), labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
+    }
+
+    /** The other rows as a list: the one chosen gets this row right under it. */
+    private void pickRowPlace(String key, List<String> seen, Runnable changed) {
+        final List<String> others = new ArrayList<>(seen);
+        others.remove(key);
+        String[] names = new String[others.size()];
+        for (int i = 0; i < names.length; i++) names[i] = getString(rowLabel(others.get(i)));
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(getString(R.string.row_under_title, getString(rowLabel(key))))
+                .setItems(names, (d, which) -> { placeRow(key, others.get(which), false); changed.run(); })
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    /** Puts a row right above or right under another one. */
+    void placeRow(String key, String beside, boolean above) {
+        List<String> order = prefs.rowOrder(ROW_ORDER);
+        order.remove(key);
+        order.add(order.indexOf(beside) + (above ? 0 : 1), key);
+        prefs.setRowOrder(order);
     }
 
     final Handler main = new Handler(Looper.getMainLooper());
@@ -2866,10 +2901,10 @@ public class HomeActivity extends Activity {
                     case ROW_SHOWS: if (!catalog.isEmpty()) posterRow(column, getString(R.string.row_popular_shows), slice(shows, 4, 40)); break;
                     case ROW_MOVIES: if (!catalog.isEmpty()) posterRow(column, getString(R.string.row_popular_movies), slice(movies, 20, 48)); break;
                     case ROW_TOP_RATED: if (!catalog.isEmpty()) posterRow(column, getString(R.string.row_top_rated), rated); break;
+                    case ROW_MORE: moreRows(column, movies, shows); break;
                     default: break;
                 }
             }
-            moreRows(column, movies, shows);
             if (plex.isLinked()) {
                 if (plexError != null) column.addView(noticeCard(getString(R.string.plex_status_title),
                         getString(R.string.plex_status_body, plexError), this::refreshPlex));
@@ -2959,6 +2994,7 @@ public class HomeActivity extends Activity {
         head.setContentDescription(getString(R.string.row_more) + ", " + count.getText());
         focusKey(head, "more:head");
         head.setOnClickListener(v -> { prefs.setMoreRowsOpen(!open); renderPreservingScroll(); });
+        head.setOnLongClickListener(v -> { arrangeRow(ROW_MORE, this::renderPreservingScroll); return true; });
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-2, -2);
         hlp.setMargins(gutter() - ui.dp(14), ui.dp(18), ui.dp(20), ui.dp(2));
         column.addView(head, hlp);
@@ -5055,7 +5091,7 @@ public class HomeActivity extends Activity {
         TextView donate = ui.label(getString(R.string.footer_donate), 12, 0xFFFF8A80, Ui.MEDIUM);
         donate.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         donate.setBackground(ui.ripple(null));
-        donate.setOnClickListener(v -> openUrl(KOFI_URL, null));
+        donate.setOnClickListener(v -> donate());
         if (!BuildConfig.STORE) f.addView(donate); // payment links are for the website edition
 
         return f;
@@ -5471,6 +5507,28 @@ public class HomeActivity extends Activity {
         new Pad.Builder(this, R.style.PhoneTvDialog)
                 .setTitle(getString(R.string.share_title, subject))
                 .setView(dialogForm(dialogText(getString(R.string.share_qr_help)), qrRow, address))
+                .setPositiveButton(R.string.close, null)
+                .show();
+    }
+
+    /**
+     * The support page. A TV has no comfortable way to pay on it, so there it's a code for a phone.
+     * Everything else, and anything that can't be told for sure, gets the page itself.
+     */
+    void donate() {
+        if (!isTvDevice() && openUrl(KOFI_URL, null)) return;
+        android.graphics.Bitmap code = QrCode.of(KOFI_URL, ui.dp(200));
+        ImageView qr = new ImageView(this);
+        qr.setImageBitmap(code);
+        qr.setContentDescription(getString(R.string.donate_qr_label));
+        LinearLayout qrRow = new LinearLayout(this);
+        qrRow.setGravity(Gravity.CENTER);
+        qrRow.addView(qr, new LinearLayout.LayoutParams(ui.dp(200), ui.dp(200)));
+        TextView address = dialogText(KOFI_URL.replace("https://", ""));
+        address.setTextIsSelectable(false);
+        new Pad.Builder(this, R.style.PhoneTvDialog)
+                .setTitle(R.string.settings_donate)
+                .setView(dialogForm(dialogText(getString(R.string.donate_qr_help)), qrRow, address))
                 .setPositiveButton(R.string.close, null)
                 .show();
     }

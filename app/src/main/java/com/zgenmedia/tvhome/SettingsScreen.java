@@ -1187,7 +1187,7 @@ final class SettingsScreen implements Overlay {
                 () -> a.openUrl(SITE_URL, null));
         // Support links are for the website edition; stores have their own rules for payments.
         if (!BuildConfig.STORE) action(about, "kofi", a.getString(R.string.settings_donate), a.getString(R.string.set_donate_hint), null,
-                () -> a.openUrl(HomeActivity.KOFI_URL, null));
+                a::donate);
         action(about, "report", a.getString(R.string.set_report), a.getString(R.string.set_report_hint), "GitHub", a::reportProblem);
         action(about, "source", a.getString(R.string.set_source), a.getString(R.string.set_source_hint), "GitHub",
                 () -> a.openUrl(SOURCE_URL, null));

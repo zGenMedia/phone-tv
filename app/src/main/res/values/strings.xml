@@ -54,12 +54,12 @@
     <string name="account_deleted">Your account is gone</string>
     <string name="row_more">More</string>
     <plurals name="row_more_open">
-        <item quantity="one">%1$d row. Press to fold it away</item>
-        <item quantity="other">%1$d rows. Press to fold them away</item>
+        <item quantity="one">%1$d row. Press to fold it away, hold to move it</item>
+        <item quantity="other">%1$d rows. Press to fold them away, hold to move them</item>
     </plurals>
     <plurals name="row_more_folded">
-        <item quantity="one">%1$d row folded away. Press to show it</item>
-        <item quantity="other">%1$d rows folded away. Press to show them</item>
+        <item quantity="one">%1$d row folded away. Press to show it, hold to move it</item>
+        <item quantity="other">%1$d rows folded away. Press to show them, hold to move them</item>
     </plurals>
     <string name="row_history">History</string>
     <string name="row_live_recent">Live TV you watched lately</string>
@@ -1495,6 +1495,9 @@
     <string name="row_move_up">Move up</string>
     <string name="row_move_down">Move down</string>
     <string name="row_move_top">Move to the top</string>
+    <string name="row_move_bottom">Move to the bottom</string>
+    <string name="row_move_under">Put it under another row…</string>
+    <string name="row_under_title">Put \"%1$s\" under</string>
     <string name="row_arrange_body">Row %1$d of %2$d on For you.</string>
     <string name="row_state_on">On · move</string>
     <string name="row_state_off">Hidden</string>
@@ -1785,4 +1788,6 @@
     <string name="keys_done">Done</string>
     <string name="set_wide_margins">Wide side margins</string>
     <string name="set_wide_margins_hint">More space at the left and right of every page. For a TV that cuts off the edges of the picture.</string>
+    <string name="donate_qr_help">Point your phone\'s camera at this code. The page opens there.</string>
+    <string name="donate_qr_label">QR code for the support page</string>
 </resources>

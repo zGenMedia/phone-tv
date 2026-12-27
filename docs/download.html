@@ -66,7 +66,7 @@ h3{font-size:19px;margin:0}
 
 section{padding:34px 0}
 .sub{color:var(--dim);margin:0 0 22px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px;display:flex;flex-direction:column}
 .card.mine{border-color:var(--amber);box-shadow:0 0 0 1px rgba(255,181,71,.25) inset}
 .card .top{display:flex;align-items:center;gap:14px;margin-bottom:12px}
@@ -103,7 +103,11 @@ footer a:hover{color:var(--text)}
 @media (max-width:860px){
   .web{grid-template-columns:1fr}
   .web .shot{border-left:0;border-top:1px solid var(--line);min-height:210px}
-  .grid{grid-template-columns:1fr}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .card .top{flex-wrap:wrap}
+  .card h3{min-width:0;flex:1}
+  .card.mine .here{display:block;margin:3px 0 0}
+  .web{grid-template-columns:minmax(0,1fr)}
   .nav nav a.wide{display:none}
   .hero{padding-top:40px}
   .web .words{padding:26px 22px}
@@ -172,7 +176,7 @@ footer a:hover{color:var(--text)}
           <div class="top">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg></div>
             <h3>Android phone or tablet<span class="here">This device</span></h3>
-            <span class="ver" data-v="android">v0.63.2</span>
+            <span class="ver" data-v="android">v0.64.0</span>
           </div>
           <p>The full app, built to run cool on older phones. Plug the phone into a TV and it is your streaming box.</p>
           <ul class="meta"><li><b>Needs</b> Android 7.1 or newer</li><li><b>Size</b> about 54 MB complete, or a base app under 4 MB with parts you add only if you use them</li></ul>
@@ -187,7 +191,7 @@ footer a:hover{color:var(--text)}
           <div class="top">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2"/><path d="M8 20.5h8"/></svg></div>
             <h3>TV box or smart TV<span class="here">This device</span></h3>
-            <span class="ver" data-v="android">v0.62.1</span>
+            <span class="ver" data-v="android">v0.64.0</span>
           </div>
           <p>NVIDIA Shield, Google TV, Chromecast with Google TV, Fire TV and other Android TV boxes use the same app.</p>
           <ul class="meta"><li><b>Needs</b> Android TV 7.1 or newer, or Fire OS 6 or newer</li><li><b>How</b> type this address into the Downloader app on the TV</li></ul>

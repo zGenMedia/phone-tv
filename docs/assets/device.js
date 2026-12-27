@@ -14,6 +14,8 @@
   var kind = fire ? 'fire' : closed ? 'smarttv' : ios ? 'ios' : tv ? 'tv' : android ? 'android' : /Windows/i.test(ua) ? 'windows' : /Macintosh|Mac OS X/i.test(ua) ? 'mac' : /CrOS|Linux/i.test(ua) ? 'other' : '';
   // "row" is the kind the download cards and the device list know: a Fire TV is a TV there.
   window.PhoneTVDevice = { kind: kind, row: kind === 'fire' ? 'tv' : kind === 'smarttv' || kind === 'other' ? '' : kind, tv: fire || tv || closed, tablet: tablet };
+  // Certain it's a TV, not a guess: the device or its system says so by name.
+  var sureTv = closed || /\bAFT[A-Z0-9]+\b|Android TV|Google ?TV|BRAVIA|SHIELD|Chromecast|MiTV|MIBOX|AQUOS/i.test(ua);
 
   var say = {
     fire: ['You\u2019re on a Fire TV', 'First let this browser install it: Settings, My Fire TV, Developer options, Install unknown apps, and turn on this browser. No Developer options? In My Fire TV choose About and press the middle button on the device\u2019s name seven times. Then download and open the file.', 'Download for this Fire TV', apk],
@@ -36,5 +38,23 @@
     at.className = 'device-strip'; at.hidden = false;
     if (window.PhoneTVDevice.tv) document.documentElement.classList.add('on-tv');
   }
+  // Paying on a TV means typing with a remote, so a TV shows a code for a phone. Everything else follows the link.
+  if (sureTv) document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href*="ko-fi.com"]'); if (!a || a.hasAttribute('data-go')) return;
+    e.preventDefault();
+    var back = document.createElement('div'), box = document.createElement('div'), img = new Image(), t = document.createElement('b'), p = document.createElement('p'), row = document.createElement('div'), shut = document.createElement('button'), go = document.createElement('a');
+    back.style.cssText = 'position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:rgba(4,5,14,.86)';
+    box.style.cssText = 'text-align:center;color:#fff;font:18px/1.5 Manrope,system-ui,sans-serif;padding:20px';
+    img.src = home + 'assets/support-qr.svg'; img.alt = 'QR code for ko-fi.com/zgenmedia'; img.style.cssText = 'width:min(300px,48vh);height:auto;border-radius:16px;display:block;margin:0 auto 16px';
+    t.textContent = 'Support Phone TV'; t.style.fontSize = '24px';
+    p.textContent = 'Point your phone\u2019s camera at the code. The page opens there.'; p.style.margin = '4px 0 18px';
+    row.style.cssText = 'display:flex;gap:12px;justify-content:center;flex-wrap:wrap';
+    shut.type = 'button'; shut.textContent = 'Close'; go.textContent = 'Open it here'; go.href = a.href; go.setAttribute('data-go', '');
+    [shut, go].forEach(function (x) { x.style.cssText = 'font:600 16px Manrope,system-ui,sans-serif;padding:12px 26px;border-radius:999px;border:0;background:' + (x === shut ? '#fff;color:#12131c' : 'rgba(255,255,255,.14);color:#fff') + ';text-decoration:none;cursor:pointer'; row.appendChild(x); });
+    function close() { back.remove(); document.removeEventListener('keydown', key); a.focus(); }
+    function key(k) { if (k.key === 'Escape' || k.key === 'Backspace' || k.key === 'GoBack') { k.preventDefault(); close(); } }
+    shut.onclick = close; document.addEventListener('keydown', key);
+    [img, t, p, row].forEach(function (x) { box.appendChild(x); }); back.appendChild(box); document.body.appendChild(back); shut.focus();
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', strip); else strip();
 })();
