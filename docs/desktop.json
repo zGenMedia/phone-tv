@@ -1,24 +1,24 @@
 {
-  "version": "0.65.0",
+  "version": "0.66.0",
   "page": "https://zgenmedia.github.io/phone-tv/download.html",
-  "notes": "Live TV from your own playlists, and your Library follows your account.",
+  "notes": "Phone TV is a launcher now: your programs and games on a full-screen home, and back again when you close one.",
   "files": {
-    "PhoneTV-0.65.0-mac-arm64.dmg": {
-      "sha256": "12ca51a0efa74c4c39af8f3e500cecfb746ac04ece93138bdbec5114d4efbb73",
-      "size": 102738857
+    "PhoneTV-0.66.0-mac-arm64.dmg": {
+      "sha256": "77533aa6c4379673c820796a69cc64ae70f03a4cc10d8f78302bd2129dfeed0c",
+      "size": 106075604
     },
-    "PhoneTV-0.65.0-mac-intel.dmg": {
-      "sha256": "beadf280e094f81d3666f641d1dcd9cc81e6cd8be4417f5b31d01f2b52765c3e",
-      "size": 111935713
+    "PhoneTV-0.66.0-mac-intel.dmg": {
+      "sha256": "7f723e053039fee069fadaa8529af1e7ec6f06f6d63d31c72ef73317e58a16ba",
+      "size": 115318978
     },
-    "PhoneTV-0.65.0-windows-portable.zip": {
-      "sha256": "b250acb6e5a383c83afe73fd09b38751dee160c3f53d63aeb2a97c8e3d934c7c",
-      "size": 117802243
+    "PhoneTV-0.66.0-windows-portable.zip": {
+      "sha256": "f938eb0ca99a4c6fa785e7506015ba393d38e5483ffad29a72f0e78769d1ebcd",
+      "size": 121134719
     },
-    "PhoneTV-0.65.0-windows.msi": {
-      "sha256": "6b5dcdd3ec84291f02abb09d4f38b1b92a360b68bc58e20a79e8adf9819df930",
-      "size": 121466911
+    "PhoneTV-0.66.0-windows.msi": {
+      "sha256": "013b6cc19261ef5bc4c68a16f687bcc07eadeecaf746e6ad23bda50da2448656",
+      "size": 124801494
     }
   },
-  "previous": "0.64.1"
+  "previous": "0.65.0"
 }
