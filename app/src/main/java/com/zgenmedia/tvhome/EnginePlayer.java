@@ -191,7 +191,11 @@ public class EnginePlayer extends Activity implements MPVLib.Listener {
             duration = (Double) value;
         } else if (value instanceof Boolean && "pause".equals(name)) {
             paused = (Boolean) value;
-            main.post(() -> playButton.setText(paused ? R.string.engine_play : R.string.engine_pause));
+            main.post(() -> {
+                playButton.setText(paused ? R.string.engine_play : R.string.engine_pause);
+                // Paused: the picture is left clear a little sooner than usual.
+                if (paused && bar.getVisibility() == View.VISIBLE) { main.removeCallbacks(hide); main.postDelayed(hide, PlayerActivity.PAUSED_HIDE_MS); }
+            });
         } else if (value instanceof Boolean && "paused-for-cache".equals(name)) {
             final boolean waiting = (Boolean) value;
             main.post(() -> buffering.setVisibility(waiting ? View.VISIBLE : View.GONE));

@@ -1328,6 +1328,17 @@
     var other = button('pill', 'Another player', elsewhere); other.style.marginLeft = 'auto'; top.appendChild(other);
     box.appendChild(video); box.appendChild(top); box.appendChild(note); document.body.appendChild(box);
     document.addEventListener('keydown', keys, true);
+    // Paused, everything over the picture goes after three seconds; a key, a touch or the mouse brings it back.
+    var clearing = 0;
+    function back() { clearTimeout(clearing); if (box.classList.contains('clear')) { box.classList.remove('clear'); video.controls = true; } if (video.paused && video.currentTime > 0 && !video.ended) clearing = setTimeout(clear, 3000); }
+    function clear() { if (closed || !video.paused || layer.firstChild || video.seeking) { if (!closed && video.paused) back(); return; } box.classList.add('clear'); video.controls = false; if (box.contains(document.activeElement)) video.focus(); }
+    video.addEventListener('pause', back); video.addEventListener('play', back);
+    video.tabIndex = -1;
+    ['pointermove', 'pointerdown', 'touchstart'].forEach(function (k) { box.addEventListener(k, function (e) { if (k !== 'pointermove' || e.movementX || e.movementY) back(); }, { passive: true }); });
+    // With the browser's own controls away, their keys are too: these are the ones that count.
+    box.addEventListener('keydown', function (e) {
+      if (box.classList.contains('clear') && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); back(); video.play().catch(function () { }); } else back();
+    }, true);
     var failed = false;
     function say(words, ms) { note.textContent = words; note.hidden = !words; if (ms) setTimeout(function () { if (note.textContent === words) note.hidden = true; }, ms); }
     function fail(why) { if (failed || closed) return; failed = true; close(); elsewhere(why); }

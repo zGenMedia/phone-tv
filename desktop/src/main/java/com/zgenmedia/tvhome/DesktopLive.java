@@ -1049,6 +1049,7 @@ final class DesktopLive {
         app.player.toggle();
         pause.setText(was ? "Play" : "Pause");
         wake();
+        if (was) hideAt = now() + 3000;
     }
 
     private void wake() { hideAt = now() + 4000; if (controls != null) controls.setVisible(true); }

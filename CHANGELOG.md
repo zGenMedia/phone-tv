@@ -3,6 +3,10 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.68.1 (2026-12-28)
+
+- **Pause shows the whole picture.** Three seconds after you pause a film, a show or a channel, everything over the picture goes. Press any key, move the mouse or tap to bring the controls back. On a paused channel, OK brings the playback buttons with play ready to press.
+
 ## 0.68.0 (2026-12-28)
 
 - **Reminders for Live TV.** In the TV guide, pick a show that hasn't started and choose Remind me. When it is about to begin, a box offers to take you to the channel, whether you are on the home screen, in a film or on another channel. A bell marks the show in the guide.

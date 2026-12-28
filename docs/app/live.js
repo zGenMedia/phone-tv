@@ -753,6 +753,7 @@ window.PhoneTVLive = function (kit) {
     var live = button('pill', 'Go to live', function () { to(c); }); acts.appendChild(live);
     if (box.requestFullscreen || video.webkitEnterFullscreen) acts.appendChild(button('pill', 'Full screen', full));
     acts.appendChild(button('pill', 'Another player', function () { notice(c.name, 'Open this channel in a player on this device.', kit.handOver(c.url, c.name)); }));
+    video.addEventListener('pause', function () { if (watching && video.readyState > 2) awake(true); }); // the picture is left clear, paused or not
     video.addEventListener('volumechange', function () { quiet.textContent = video.muted ? 'Sound on' : 'Mute'; });
 
     function full() { if (document.fullscreenElement) document.exitFullscreen(); else if (box.requestFullscreen) box.requestFullscreen().catch(function () { }); else video.webkitEnterFullscreen(); }
@@ -782,7 +783,7 @@ window.PhoneTVLive = function (kit) {
       if (next) w.appendChild(el('div', 'dim one', 'Next, ' + clock(next.s) + ': ' + next.t));
       info.appendChild(w); star.textContent = store.favs.indexOf(c.key) >= 0 ? '\u2605 Favorite' : '\u2606 Favorite';
     }
-    function awake() { box.classList.remove('idle'); clearTimeout(hide); hide = setTimeout(function () { if (!mid.textContent && !video.paused && !kit.noticeOpen()) { box.classList.add('idle'); if (banner.contains(document.activeElement) || document.activeElement === shutIt) document.activeElement.blur(); if (peek) { peek = null; tell(); } } }, 5000); }
+    function awake(soon) { box.classList.remove('idle'); clearTimeout(hide); hide = setTimeout(function () { if (!mid.firstChild && !kit.noticeOpen()) { box.classList.add('idle'); if (banner.contains(document.activeElement) || document.activeElement === shutIt) document.activeElement.blur(); if (peek) { peek = null; tell(); } } }, soon ? 3000 : 5000); }
     function stop() {
       turn++; clearTimeout(timer);
       if (engine) { try { engine.destroy(); } catch (e) { /* already gone */ } engine = null; }

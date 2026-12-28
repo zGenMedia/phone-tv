@@ -722,9 +722,14 @@ final class LiveControls {
     /** Something was pressed: the banner and row stay a while longer. */
     void stillThere() {
         main.removeCallbacks(hide);
+        // Just paused: out of the way soon, so the picture can be seen whole.
+        if (state != HIDDEN && state != GUIDE && host.paused() && android.os.SystemClock.uptimeMillis() - pausedAt < 500) { main.postDelayed(hide, PlayerActivity.PAUSED_HIDE_MS); return; }
         if (state == BANNER) main.postDelayed(hide, set.num("panelSecs") * 1000L);
-        else if ((state == ROW || state == TRANSPORT || state == MENU || state == SIDE) && !host.paused()) main.postDelayed(hide, ROW_MS);
+        else if ((state == ROW || state == TRANSPORT || state == MENU || state == SIDE)) main.postDelayed(hide, ROW_MS);
     }
+
+    private boolean wasPaused;
+    private long pausedAt = -1000;
 
     /** A new channel is playing: say what it is, briefly. */
     void tuned() {
@@ -750,6 +755,9 @@ final class LiveControls {
 
     /** The player started or stopped: the pause tile and the timeline say which. */
     void playingChanged() {
+        boolean now = host.paused();
+        if (now && !wasPaused) pausedAt = android.os.SystemClock.uptimeMillis();
+        wasPaused = now;
         if (state == BANNER || state == ROW || state == TRANSPORT || state == MENU) { fill(); stillThere(); }
     }
 
@@ -792,6 +800,8 @@ final class LiveControls {
         if (typedKey(code, ok, back, e.getRepeatCount())) return USED;
         // A remote with a guide button opens the guide from anywhere.
         if (code == KeyEvent.KEYCODE_GUIDE) { show(state == GUIDE ? HIDDEN : GUIDE); return USED; }
+        // Paused with a clear picture: OK brings the playback buttons, with play under the remote.
+        if (state == HIDDEN && ok && host.paused()) { if (e.getRepeatCount() == 0) show(TRANSPORT); return USED; }
         if (state == SIDE) return sideKey(code, ok, back, e.getRepeatCount());
         if (set.box()) {
             int did = boxKey(e, code, ok, back);

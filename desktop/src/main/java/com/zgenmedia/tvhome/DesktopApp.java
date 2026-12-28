@@ -1103,6 +1103,7 @@ public class DesktopApp extends Application {
     private Slider line;
     private VBox controls;
     private long hideAt, lastLength;
+    private boolean wasPlaying, hasPlayed;
     private boolean dragging, logged;
     private javafx.animation.Timeline hider;
 
@@ -1151,9 +1152,16 @@ public class DesktopApp extends Application {
         root.getChildren().add(page);
         logged = false;
         lastLength = 0;
+        wasPlaying = hasPlayed = false;
         wake();
-        hider = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(500), e -> {
-            boolean show = System.currentTimeMillis() < hideAt || !player.isPlaying();
+        hider = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(250), e -> {
+            // Paused, they stay three seconds and then leave the picture clear. While it is still opening they stay.
+            boolean plays = player.isPlaying();
+            if (wasPlaying && !plays) hideAt = System.currentTimeMillis() + 2600; // the engine takes a moment to say it has stopped
+            wasPlaying = plays;
+            hasPlayed |= plays;
+            if (hasPlayed) pause.setText(plays ? "Pause" : "Play");
+            boolean show = System.currentTimeMillis() < hideAt || !hasPlayed || dragging;
             controls.setVisible(show);
             page.setCursor(show ? Cursor.DEFAULT : Cursor.NONE);
         }));

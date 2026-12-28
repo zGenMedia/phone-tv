@@ -1341,7 +1341,7 @@
     <string name="set_group_player_screen">Player screen</string>
     <string name="set_player_clock">Clock with the controls</string>
     <string name="set_pause_details">Details when paused</string>
-    <string name="set_pause_details_hint">Shows the title and episode over a paused film</string>
+    <string name="set_pause_details_hint">Shows the title and episode for a moment when a film is paused</string>
     <string name="set_group_next">Next episode</string>
     <string name="set_end_card_when">When the next episode card shows</string>
     <string name="set_end_card_when_hint">At the credits, or a set time before the end</string>

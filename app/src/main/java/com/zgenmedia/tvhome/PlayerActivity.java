@@ -88,6 +88,10 @@ public final class PlayerActivity extends Activity {
     private static final long SEEK_MS = 10_000, BAR_HIDE_MS = 4_000, SAVE_EVERY_MS = 10_000;
     /** How long "More like this" stays up with nobody touching the remote. */
     private static final long STRIP_HIDE_MS = 12_000;
+    /** Paused, the controls leave the picture clear this soon. */
+    static final long PAUSED_HIDE_MS = 3_000;
+    /** When it was last paused; the controls brought up later than that stay as long as they always do. */
+    private long pausedAt = -PAUSED_HIDE_MS;
 
     private ExoPlayer player;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -1033,7 +1037,8 @@ public final class PlayerActivity extends Activity {
             }
             @Override public void onIsPlayingChanged(boolean playing) {
                 playButton.setText(playing ? "❚❚" : "▶");
-                pauseCard(!playing && player != null && !player.getPlayWhenReady() && player.getPlaybackState() == Player.STATE_READY);
+                if (heldStill()) pausedAt = android.os.SystemClock.uptimeMillis();
+                pauseCard(heldStill());
                 if (playing) {
                     Lights.of(PlayerActivity.this).playing(lightsArt);
                     HomeAssistant.of(PlayerActivity.this).playing(nowPlaying());
@@ -2202,20 +2207,28 @@ public final class PlayerActivity extends Activity {
             // The time bar takes the remote first, so left and right go back and forward as soon as
             // the bar is up; Down reaches the buttons. A channel has no time to move along.
             if (liveKey == null && seek.isEnabled()) seek.requestFocus(); else playButton.requestFocus();
+            if (heldStill()) pauseCard(true);
         }
         keepBar();
     }
 
     private void keepBar() {
         main.removeCallbacks(hideBar);
-        // The controls go away by themselves unless the film is paused. That includes the moments
-        // it stops to load: a key pressed just then used to cancel the timer for good.
-        // Looking along "More like this" gets longer than a glance at the time, but it ends too.
-        if (player != null && player.getPlayWhenReady()) main.postDelayed(hideBar, cards != null && cards.stripOpen() ? STRIP_HIDE_MS : BAR_HIDE_MS);
+        // The controls go away by themselves, paused or playing, so a paused picture can be looked at
+        // whole. That includes the moments it stops to load: a key pressed just then used to cancel
+        // the timer for good. Looking along "More like this" gets longer than a glance at the time.
+        if (player == null) return;
+        boolean justPaused = heldStill() && android.os.SystemClock.uptimeMillis() - pausedAt < 500;
+        main.postDelayed(hideBar, cards != null && cards.stripOpen() ? STRIP_HIDE_MS : justPaused ? PAUSED_HIDE_MS : BAR_HIDE_MS);
     }
+
+    /** Paused by the viewer, with a picture to look at. */
+    private boolean heldStill() { return player != null && !player.getPlayWhenReady() && player.getPlaybackState() == Player.STATE_READY; }
 
     private void hideBar() {
         main.removeCallbacks(hideBar);
+        if (seeking) { keepBar(); return; } // a finger is on the time bar
+        pauseCard(false);
         if (cards != null) cards.closeStrip();
         bar.animate().alpha(0f).setDuration(Motion.FAST).withEndAction(() -> bar.setVisibility(View.GONE)).start();
         root.requestFocus();
@@ -2403,7 +2416,7 @@ public final class PlayerActivity extends Activity {
             pauseInfo = box;
             root.addView(box, root.indexOfChild(bar), new FrameLayout.LayoutParams((int) (root.getWidth() * 0.6f), -1, Gravity.START));
             box.setAlpha(0f);
-            box.animate().alpha(1f).setStartDelay(1_500).setDuration(Motion.MEDIUM).start();
+            box.animate().alpha(1f).setDuration(Motion.MEDIUM).start();
         } else if (!show && pauseInfo != null) {
             root.removeView(pauseInfo);
             pauseInfo = null;
@@ -2455,6 +2468,8 @@ public final class PlayerActivity extends Activity {
         super.onResume();
         liveCountedAt = 0;
         if (liveKey != null) main.post(liveCount);
+        // Back from another app, it is paused: the controls say so for a moment.
+        else if (hasPlayed && heldStill()) showBar();
         if (panorama != null) panorama.onResume();
     }
 
