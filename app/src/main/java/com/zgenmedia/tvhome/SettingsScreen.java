@@ -35,9 +35,9 @@ import java.util.function.IntConsumer;
  * page refreshes itself when one of them closes.
  */
 final class SettingsScreen implements Overlay {
-    static final int LOOK = 0, HOME = 1, PLAYBACK = 2, ADDONS = 3, SOURCES = 4, SYSTEM = 5;
-    private static final int[] SECTION_NAMES = {R.string.set_look, R.string.set_home, R.string.set_playback, R.string.set_addons, R.string.set_sources, R.string.set_system};
-    private static final int[] SECTION_HINTS = {R.string.set_look_hint, R.string.set_home_hint, R.string.set_playback_hint, R.string.set_addons_hint, R.string.set_sources_hint, R.string.set_system_hint};
+    static final int LOOK = 0, HOME = 1, PLAYBACK = 2, ADDONS = 3, SOURCES = 4, LIVE = 5, SYSTEM = 6;
+    private static final int[] SECTION_NAMES = {R.string.set_look, R.string.set_home, R.string.set_playback, R.string.set_addons, R.string.set_sources, R.string.set_live, R.string.set_system};
+    private static final int[] SECTION_HINTS = {R.string.set_look_hint, R.string.set_home_hint, R.string.set_playback_hint, R.string.set_addons_hint, R.string.set_sources_hint, R.string.set_live_page_hint, R.string.set_system_hint};
 
     /** How much has to be redrawn after a change. */
     private static final int PANE = 0, HOME_SCREEN = 1, EVERYTHING = 2;
@@ -295,6 +295,7 @@ final class SettingsScreen implements Overlay {
             case PLAYBACK: playback(); break;
             case ADDONS: addons(); break;
             case SOURCES: sources(); break;
+            case LIVE: live(); break;
             default: system();
         }
         redrawing = false;
@@ -881,20 +882,6 @@ final class SettingsScreen implements Overlay {
 
         // The viewer's own TV guide: it feeds the "what's on" rows and puts real schedules on Channels.
         LinearLayout tv = group(R.string.set_group_tv_guide);
-        toggle(tv, "liveHistory", R.string.set_live_history, R.string.set_live_history_hint, prefs.liveHistory(), () -> { prefs.setLiveHistory(!prefs.liveHistory()); apply(PANE); });
-        if (prefs.liveHistory()) {
-            String[] marks = new String[LiveWatch.MARKS.length];
-            int at = 1;
-            for (int i = 0; i < marks.length; i++) {
-                marks[i] = a.getString(R.string.set_live_after_minutes, LiveWatch.MARKS[i]);
-                if (LiveWatch.MARKS[i] == prefs.liveWatchedAfter()) at = i;
-            }
-            choice(tv, "liveAfter", R.string.set_live_after, R.string.set_live_after_hint, marks, at, i -> { prefs.setLiveWatchedAfter(LiveWatch.MARKS[i]); apply(PANE); });
-            toggle(tv, "liveNotices", R.string.set_live_notices, R.string.set_live_notices_hint, prefs.liveNotices(), () -> { prefs.setLiveNotices(!prefs.liveNotices()); apply(PANE); });
-            if (a.trakt.signedIn()) toggle(tv, "liveTrakt", R.string.set_live_trakt, R.string.set_live_trakt_hint, prefs.liveToTrakt(), () -> { prefs.setLiveToTrakt(!prefs.liveToTrakt()); apply(PANE); });
-        }
-        choice(tv, "liveLayout", R.string.set_live_layout, R.string.set_live_layout_hint, names(R.string.live_layout_guide, R.string.live_layout_cards),
-                prefs.liveLayout(), i -> { prefs.setLiveLayout(i); apply(HOME_SCREEN); });
         action(tv, "guideAddress", a.getString(R.string.set_tv_guide_address), a.getString(R.string.set_tv_guide_address_hint),
                 a.guide.status(), () -> a.guide.editAddress(() -> apply(HOME_SCREEN)));
         if (a.guide.ready()) {
@@ -1020,6 +1007,7 @@ final class SettingsScreen implements Overlay {
             {R.string.guide_debrid, R.string.guide_debrid_how, SOURCES},
             {R.string.guide_plex, R.string.guide_plex_how, SOURCES},
             {R.string.guide_tv, R.string.guide_tv_how, SOURCES},
+            {R.string.guide_live, R.string.guide_live_how, LIVE},
             {R.string.guide_lists, R.string.guide_lists_how, SOURCES},
             {R.string.guide_house, R.string.guide_house_how, SYSTEM},
             {R.string.guide_player, R.string.guide_player_how, PLAYBACK},
@@ -1041,6 +1029,180 @@ final class SettingsScreen implements Overlay {
                             elsewhere ? new Runnable[]{() -> select(topic[2]), this::showGuide} : new Runnable[]{this::showGuide});
                 }).show();
     }
+    // ================================================================ Live TV
+
+    /** Names for the buttons and what they can do, in the order {@link LiveSet} lists them. */
+    private static final int[] KEY_NAMES = {R.string.key_ok, R.string.key_ok_held, R.string.key_up, R.string.key_down, R.string.key_left, R.string.key_left_held,
+            R.string.key_right, R.string.key_right_held, R.string.key_back, R.string.key_back_held, R.string.key_rewind, R.string.key_forward, R.string.key_menu,
+            R.string.key_menu_held, R.string.key_ch_up, R.string.key_ch_down, R.string.key_info, R.string.key_play, R.string.key_red, R.string.key_green,
+            R.string.key_yellow, R.string.key_blue};
+    private static final int[] DOES = {R.string.does_next, R.string.does_prev, R.string.does_list, R.string.does_guide, R.string.does_groups, R.string.does_last,
+            R.string.does_recent, R.string.does_info, R.string.does_buttons, R.string.does_menu, R.string.does_options, R.string.does_fav, R.string.does_pause,
+            R.string.does_subs, R.string.does_sound, R.string.does_picture, R.string.does_search, R.string.does_back, R.string.does_on, R.string.does_peek_up,
+            R.string.does_peek_down, R.string.does_leave, R.string.does_none};
+
+    /** One of Live TV's on and off choices. */
+    private void flip(LinearLayout in, String key, int title, int hint) {
+        LiveSet set = new LiveSet(a);
+        toggle(in, "live." + key, title, hint, set.on(key), () -> { set.set(key, set.on(key) ? 0 : 1); apply(PANE); });
+    }
+
+    /** One of Live TV's choices between a few numbers. */
+    private void pick(LinearLayout in, String key, int title, int hint, int[] values, String[] names) {
+        LiveSet set = new LiveSet(a);
+        int at = 0;
+        for (int i = 0; i < values.length; i++) if (values[i] == set.num(key)) at = i;
+        choice(in, "live." + key, title, hint, names, at, i -> { set.set(key, values[i]); apply(PANE); });
+    }
+
+    /** "5 s", "12 h": numbers in one unit; nought says what it means instead. */
+    private String[] counted(int unit, int zero, int... values) {
+        String[] out = new String[values.length];
+        for (int i = 0; i < out.length; i++) out[i] = values[i] == 0 && zero != 0 ? a.getString(zero) : a.getString(unit, values[i]);
+        return out;
+    }
+
+    /** Live TV: the remote's buttons, the guide, the lists and the panel, and how often it all is fetched. */
+    private void live() {
+        if (partOff(Features.LIVE)) return;
+        final LiveSet set = new LiveSet(a);
+
+        LinearLayout remote = group(R.string.set_group_live_remote);
+        choice(remote, "live.style", R.string.set_live_buttons, R.string.set_live_buttons_hint, names(R.string.live_buttons_box, R.string.live_buttons_earlier),
+                set.num("style"), i -> { set.set("style", i); apply(PANE); });
+        if (set.box()) {
+            action(remote, "live.keys", a.getString(R.string.set_live_keys), a.getString(R.string.set_live_keys_hint), a.getString(set.ownKeys() ? R.string.live_keys_own : R.string.live_keys_usual), this::chooseKey);
+            if (set.ownKeys()) action(remote, "live.keysBack", a.getString(R.string.set_live_keys_reset), null, null, () -> { set.resetKeys(); apply(PANE); });
+        }
+        int[] skips = {5, 10, 15, 30, 60};
+        pick(remote, "skip", R.string.set_live_skip, R.string.set_live_skip_hint, skips, counted(R.string.short_seconds, 0, skips));
+        if (set.box()) flip(remote, "twice", R.string.set_live_twice, R.string.set_live_twice_hint);
+
+        LinearLayout begin = group(R.string.set_group_live_start);
+        flip(begin, "last", R.string.set_live_last, R.string.set_live_last_hint);
+        flip(begin, "listsAtStart", R.string.set_live_lists_start, 0);
+        int[] hours = {6, 12, 24, 72};
+        pick(begin, "listsEvery", R.string.set_live_lists_every, 0, hours, counted(R.string.short_hours, 0, hours));
+
+        LinearLayout guide = group(R.string.set_group_live_guide);
+        choice(guide, "liveLayout", R.string.set_live_layout, R.string.set_live_layout_hint, names(R.string.live_layout_guide, R.string.live_layout_cards),
+                prefs.liveLayout(), i -> { prefs.setLiveLayout(i); apply(HOME_SCREEN); });
+        flip(guide, "preview", R.string.set_live_preview, R.string.set_live_preview_hint);
+        flip(guide, "stay", R.string.set_live_stay, R.string.set_live_stay_hint);
+        flip(guide, "previewPlay", R.string.set_live_preview_play, R.string.set_live_preview_play_hint);
+        if (set.box()) flip(guide, "backNow", R.string.set_live_back_now, 0);
+        flip(guide, "twoLines", R.string.set_live_two_lines, 0);
+        flip(guide, "bigLogos", R.string.set_live_big_logos, 0);
+        flip(guide, "tags", R.string.set_live_tags, 0);
+        flip(guide, "catchIcon", R.string.set_live_catch_icon, R.string.set_live_catch_icon_hint);
+        flip(guide, "timeLine", R.string.set_live_time_line, 0);
+        int[] days = {0, 1, 2, 3, 7};
+        pick(guide, "past", R.string.set_live_past, R.string.set_live_past_hint, days, counted(R.string.short_days, R.string.live_none, days));
+        int[] every = {3, 6, 12, 24};
+        pick(guide, "guideEvery", R.string.set_live_guide_every, 0, every, counted(R.string.short_hours, 0, every));
+        flip(guide, "guideAtStart", R.string.set_live_guide_start, 0);
+        if (Iptv.of(a).any()) {
+            long at = LiveGuide.of(a).fetchedAt();
+            String when = LiveGuide.of(a).busy() ? a.getString(R.string.live_guide_loading) : at == 0 ? a.getString(R.string.live_never)
+                    : android.text.format.DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString();
+            action(guide, "live.again", a.getString(R.string.set_live_again), null, when, () -> {
+                LiveGuide.of(a).again(() -> { a.toast(a.getString(LiveGuide.of(a).any() ? R.string.live_guide_updated : R.string.live_guide_none)); if (root.isAttachedToWindow()) fillPane(); });
+                apply(PANE);
+            });
+            action(guide, "live.clear", a.getString(R.string.set_live_clear), null, null, () -> { LiveGuide.of(a).clear(); apply(PANE); });
+        }
+
+        LinearLayout lists = group(R.string.set_group_live_channels);
+        choice(lists, "live.sort", R.string.set_live_sort, 0, names(R.string.live_sort_listed, R.string.live_sort_name, R.string.live_sort_number, R.string.live_sort_watched),
+                set.num("sort"), i -> { set.set("sort", i); apply(PANE); });
+        choice(lists, "live.groupSort", R.string.set_live_group_sort, 0, names(R.string.live_sort_listed, R.string.live_sort_name), set.num("groupSort"), i -> { set.set("groupSort", i); apply(PANE); });
+        flip(lists, "showFav", R.string.set_live_show_fav, 0);
+        flip(lists, "showRecent", R.string.set_live_show_recent, 0);
+        flip(lists, "showAll", R.string.set_live_show_all, 0);
+        flip(lists, "numbers", R.string.set_live_numbers, 0);
+        action(lists, "live.trims", a.getString(R.string.set_live_trims), a.getString(R.string.set_live_trims_hint), set.trims().isEmpty() ? a.getString(R.string.live_none) : set.trims(), this::askTrims);
+        flip(lists, "listShows", R.string.set_live_list_shows, 0);
+        flip(lists, "listAbout", R.string.set_live_list_about, 0);
+        flip(lists, "listStay", R.string.set_live_list_stay, 0);
+        flip(lists, "listPlay", R.string.set_live_list_play, 0);
+        int[] many = {5, 10, 15, 20};
+        pick(lists, "recentCount", R.string.set_live_recent_count, 0, many, new String[]{"5", "10", "15", "20"});
+        int[] wait = {0, 10, 30, 60};
+        pick(lists, "recentAfter", R.string.set_live_recent_after, 0, wait, counted(R.string.short_seconds, R.string.live_at_once, wait));
+
+        LinearLayout panel = group(R.string.set_group_live_panel);
+        choice(panel, "live.panelTop", R.string.set_live_panel_at, 0, names(R.string.live_at_bottom, R.string.live_at_top), set.num("panelTop"), i -> { set.set("panelTop", i); apply(PANE); });
+        int[] secs = {3, 6, 10, 20};
+        pick(panel, "panelSecs", R.string.set_live_panel_secs, 0, secs, counted(R.string.short_seconds, 0, secs));
+        flip(panel, "panelClock", R.string.set_live_panel_clock, 0);
+        flip(panel, "panelAbout", R.string.set_live_panel_about, 0);
+        flip(panel, "panelFacts", R.string.set_live_panel_facts, 0);
+        flip(panel, "panelGroup", R.string.set_live_panel_group, 0);
+        choice(panel, "live.clock", R.string.set_live_clock, 0, names(R.string.off, R.string.live_clock_right, R.string.live_clock_left), set.num("clock"), i -> { set.set("clock", i); apply(PANE); });
+        action(panel, "live.menu", a.getString(R.string.set_live_menu), null, null, this::chooseMenu);
+
+        LinearLayout keep = group(R.string.set_group_live_history);
+        toggle(keep, "liveHistory", R.string.set_live_history, R.string.set_live_history_hint, prefs.liveHistory(), () -> { prefs.setLiveHistory(!prefs.liveHistory()); apply(PANE); });
+        if (prefs.liveHistory()) {
+            String[] marks = new String[LiveWatch.MARKS.length];
+            int at = 1;
+            for (int i = 0; i < marks.length; i++) {
+                marks[i] = a.getString(R.string.set_live_after_minutes, LiveWatch.MARKS[i]);
+                if (LiveWatch.MARKS[i] == prefs.liveWatchedAfter()) at = i;
+            }
+            choice(keep, "liveAfter", R.string.set_live_after, R.string.set_live_after_hint, marks, at, i -> { prefs.setLiveWatchedAfter(LiveWatch.MARKS[i]); apply(PANE); });
+            toggle(keep, "liveNotices", R.string.set_live_notices, R.string.set_live_notices_hint, prefs.liveNotices(), () -> { prefs.setLiveNotices(!prefs.liveNotices()); apply(PANE); });
+            if (a.trakt.signedIn()) toggle(keep, "liveTrakt", R.string.set_live_trakt, R.string.set_live_trakt_hint, prefs.liveToTrakt(), () -> { prefs.setLiveToTrakt(!prefs.liveToTrakt()); apply(PANE); });
+        }
+    }
+
+    /** Every button and what it does; picking one asks what it should do instead. */
+    private void chooseKey() {
+        final LiveSet set = new LiveSet(a);
+        final String[] keys = LiveSet.keys();
+        String[] lines = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) lines[i] = a.getString(KEY_NAMES[i]) + ":  " + a.getString(DOES[java.util.Arrays.asList(LiveSet.ACTIONS).indexOf(set.does(keys[i]))]);
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.set_live_keys)
+                .setItems(lines, (d, which) -> chooseDoes(set, keys[which], KEY_NAMES[which]))
+                .setNegativeButton(R.string.close, null).show();
+    }
+
+    private void chooseDoes(final LiveSet set, final String key, int name) {
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(name)
+                .setSingleChoiceItems(names(DOES), java.util.Arrays.asList(LiveSet.ACTIONS).indexOf(set.does(key)), (d, which) -> {
+                    set.setKey(key, LiveSet.ACTIONS[which]);
+                    d.dismiss();
+                    apply(PANE);
+                    chooseKey();
+                })
+                .setNegativeButton(R.string.cancel, (d, w) -> chooseKey()).show();
+    }
+
+    private void chooseMenu() {
+        final LiveSet set = new LiveSet(a);
+        final boolean[] on = new boolean[LiveSet.MENU_ITEMS.length];
+        for (int i = 0; i < on.length; i++) on[i] = set.on(LiveSet.MENU_ITEMS[i]);
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.set_live_menu)
+                .setMultiChoiceItems(names(R.string.live_search, R.string.live_tv_guide, R.string.live_channel_list, R.string.live_history, R.string.player_subtitles, R.string.live_sound, R.string.live_picture, R.string.live_add_favorite),
+                        on, (d, which, checked) -> on[which] = checked)
+                .setPositiveButton(android.R.string.ok, (d, w) -> { for (int i = 0; i < on.length; i++) set.set(LiveSet.MENU_ITEMS[i], on[i] ? 1 : 0); })
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void askTrims() {
+        final LiveSet set = new LiveSet(a);
+        final android.widget.EditText box = new android.widget.EditText(a);
+        box.setSingleLine(true);
+        box.setText(set.trims());
+        box.setHint(R.string.set_live_trims_example);
+        FrameLayout frame = new FrameLayout(a);
+        frame.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0);
+        frame.addView(box);
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.set_live_trims).setView(frame)
+                .setPositiveButton(android.R.string.ok, (d, w) -> { set.setTrims(box.getText().toString().trim()); apply(HOME_SCREEN); })
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
 
     /** A section that belongs to a part that is switched off says so, with the way to switch it on. */
     private boolean partOff(String part) {

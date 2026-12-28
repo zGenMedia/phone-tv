@@ -38,7 +38,7 @@
   "applicationSubCategory": "Launcher",
   "operatingSystem": "Android 7.1+; Android TV; Google TV; Fire OS 6+; Windows 10 and 11; macOS; any modern web browser",
   "screenshot": ["https://zgenmedia.github.io/phone-tv/assets/screens/pc-bluestacks-landscape.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/phone-portrait.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/details-page.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/settings-page.jpg"],
-  "softwareVersion": "0.66.0",
+  "softwareVersion": "0.67.0",
   "fileSize": "7MB",
   "downloadUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
   "url": "https://zgenmedia.github.io/phone-tv/",
@@ -396,7 +396,7 @@ footer .legal{margin-top:22px;color:var(--mute);font-size:13.5px;max-width:110ch
   <div class="hero">
     <div class="wrap">
       <div>
-        <span class="badge"><i></i>Free and open source, version 0.66.0</span>
+        <span class="badge"><i></i>Free and open source, version 0.67.0</span>
         <h1>One TV home screen. Every screen you own.</h1>
         <p class="lead">Phone TV is a lean-back launcher and media suite for the devices already in your house: an old Android phone, a Shield or Fire TV, a Windows PC, a Mac, or a browser tab. Your apps, your add-ons, Plex, Live TV and one library that follows you.</p>
         <div class="row">
@@ -598,12 +598,12 @@ footer .legal{margin-top:22px;color:var(--mute);font-size:13.5px;max-width:110ch
           <span class="kicker">Live TV</span>
           <h2>A real TV guide, from your own playlist.</h2>
           <p class="lead" style="margin-top:18px">Add an M3U link or an Xtream login and Phone TV builds the guide: every group down the left, the channel still playing in the corner, and what's on against the clock. It works with a remote on the TV and with a finger on a phone.</p>
-          <ul class="chips"><li>Groups and favorites</li><li>Search that forgives typos</li><li>Swipe or press to change channel</li><li>History, and Trakt if you use it</li></ul>
+          <ul class="chips"><li>Groups and favorites</li><li>Search that forgives typos</li><li>Swipe or press to change channel</li><li>Catch-up, where your provider has it</li><li>Every button is yours to set</li><li>History, and Trakt if you use it</li></ul>
         </div>
       </div>
       <div class="trio">
         <figure><div class="tvset"><img src="assets/screens/live-channel.jpg" width="1600" height="900" loading="lazy" alt="A channel playing full screen with its banner: programme name, time left and what is on next"></div><h3>On a channel</h3><p>The banner says what is on, how long is left and what follows. Up and down change the channel.</p></figure>
-        <figure><div class="tvset"><img src="assets/screens/live-controls.jpg" width="1600" height="900" loading="lazy" alt="The row on a channel: Pause, TV guide, History and Options, then the other channels in the group"></div><h3>One press for the row</h3><p>Pause, the guide, history and options, with the group's other channels beside them. Up from there for playback buttons, down for the fuller menu.</p></figure>
+        <figure><div class="tvset"><img src="assets/screens/live-controls.jpg" width="1600" height="900" loading="lazy" alt="The row on a channel: Pause, TV guide, History and Options, then the other channels in the group"></div><h3>One press for the last channels</h3><p>OK brings the channels you just watched, with pause and the guide beside them. Left is the channel list, Right goes back to the last channel, and Back opens the guide.</p></figure>
       </div>
       <p class="cap" style="margin-top:26px">Pictures of the Live TV screens with made-up channels. Phone TV comes with no channels of its own.</p>
     </div>
@@ -840,6 +840,15 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
       </div>
       <div class="box">
       <div class="log">
+<h3>v0.67.0 <span>December 2026</span></h3><ul>
+  <li><b>Live TV works like a TV box's remote.</b> Up is the next channel and Down the one before. OK shows the last channels, Left opens the channel list, Right goes back to the last channel, and Back opens the guide. Rewind and Fast forward look at another channel without leaving the one you are on.</li>
+  <li><b>Every button can be changed.</b> A new Live TV page in Settings sets what each button does, pressed or held. The earlier layout is one choice away.</li>
+  <li><b>A guide that moves faster.</b> Past the last channel is the first again, Rewind and Fast forward turn the page, and Back shows the groups.</li>
+  <li><b>Catch-up.</b> Where your provider keeps shows after they air, go back in the guide and press OK to watch one from the start.</li>
+  <li><b>Set it up your way.</b> Channel order, shorter channel names, larger logos, a clock, where the channel panel sits and for how long, how often playlists and the guide update, starting on the last channel, and more.</li>
+  <li><b>Type a channel number</b> on any remote or keyboard with number buttons.</li>
+  <li><b>The same keys on Windows, Mac and the web version.</b> Enter is OK, and Esc is Back.</li>
+</ul>
 <h3>v0.66.0 <span>December 2026</span></h3><ul>
   <li><b>Phone TV is a launcher on Windows and Mac now.</b> Your programs and games, Steam and Epic ones included, are on the home screen and under Apps. Open one, close it, and you are back on Phone TV. Right-click a tile, press M, or X on a controller, to add, move or hide it. Programs and websites can be added by hand.</li>
   <li><b>Full screen looks and moves like a TV.</b> Everything is drawn larger, and the arrow keys, a remote or a game controller take you everywhere. In Settings it can open full screen and start with the computer.</li>

@@ -31,7 +31,7 @@ import java.util.Map;
  */
 final class LiveTv {
     /** The two line-ups that aren't a provider's group. */
-    static final String FAVORITES = "★favorites", RECENT = "★recent";
+    static final String FAVORITES = "★favorites", RECENT = "★recent", ALL = "★all";
     static final int REQUEST_LIVE = 46;
 
     private final HomeActivity a;
@@ -240,7 +240,7 @@ final class LiveTv {
         cell.setClipChildren(false);
         FrameLayout card = a.card();
         card.setContentDescription(c.name);
-        TextView fallback = ui.label(c.name, 13, Ui.MUTED, Ui.MEDIUM);
+        TextView fallback = ui.label(LiveSet.trimmed(c.name, new LiveSet(a).trims()), 13, Ui.MUTED, Ui.MEDIUM);
         fallback.setGravity(Gravity.CENTER);
         fallback.setPadding(ui.dp(8), 0, ui.dp(8), 0);
         fallback.setMaxLines(3);
@@ -265,7 +265,7 @@ final class LiveTv {
         card.setOnClickListener(v -> play(a, c, group));
         card.setOnLongClickListener(v -> { channelOptions(c, changed); return true; });
         cell.addView(card, new LinearLayout.LayoutParams(w, w * 9 / 16));
-        cell.addView(a.caption((c.number > 0 ? c.number + "  " : "") + c.name, 12, Ui.TEXT, 8));
+        cell.addView(a.caption((c.number > 0 ? c.number + "  " : "") + LiveSet.trimmed(c.name, new LiveSet(a).trims()), 12, Ui.TEXT, 8));
         return cell;
     }
 
@@ -545,6 +545,24 @@ final class LiveTv {
 
     // ------------------------------------------------------------ playing
 
+    /** What Live TV does when Phone TV starts, for those who asked for it in Settings › Live TV. */
+    static void starting(final HomeActivity a, final boolean mayPlay) {
+        final LiveSet set = new LiveSet(a);
+        final Iptv tv = Iptv.of(a);
+        if (!tv.any()) return;
+        if (set.on("listsAtStart")) { for (Iptv.Source s : tv.sources()) a.liveTv().load(s); }
+        if (set.on("guideAtStart")) LiveGuide.of(a).again(null);
+        if (!mayPlay || !set.on("last")) return;
+        // A big playlist takes a moment to read: off the screen's own thread.
+        Thread t = new Thread(() -> {
+            List<Iptv.Channel> lately = tv.recent();
+            if (lately.isEmpty() || tv.locked(lately.get(0).group)) return; // a locked channel waits for its PIN
+            a.main.post(() -> { if (!a.isFinishing()) play(a, lately.get(0), lately.get(0).group); });
+        }, "phonetv-last-channel");
+        t.setDaemon(true);
+        t.start();
+    }
+
     /** Plays a channel in Phone TV's player; up and down there step through {@code group}. */
     static void play(HomeActivity a, Iptv.Channel c, String group) { play(a, c, group, false); }
 
@@ -565,7 +583,7 @@ final class LiveTv {
                 .putExtra(PlayerActivity.X_TITLE, c.name).putExtra(PlayerActivity.X_TYPE, "live")
                 .putExtra(PlayerActivity.X_LABEL, c.group).putExtra(PlayerActivity.X_LOGO, c.logo)
                 .putExtra(PlayerActivity.X_LIVE, c.key).putExtra(PlayerActivity.X_LIVE_GROUP, group == null ? c.group : group)
-                .putExtra(PlayerActivity.X_LIVE_GUIDE, guide)
+                .putExtra(PlayerActivity.X_LIVE_GUIDE, guide).putExtra(PlayerActivity.X_REMOTE, a.usingRemote())
                 .putParcelableArrayListExtra(PlayerActivity.X_SPARES, others);
         try { a.startActivityForResult(i, REQUEST_LIVE); }
         catch (RuntimeException e) { a.toast(a.getString(R.string.player_failed)); }
@@ -603,6 +621,7 @@ final class LiveTv {
     static String groupName(Context c, String group) {
         if (FAVORITES.equals(group)) return c.getString(R.string.live_favorites);
         if (RECENT.equals(group)) return c.getString(R.string.live_recent);
+        if (ALL.equals(group)) return c.getString(R.string.live_all_channels);
         return TextUtils.isEmpty(group) ? c.getString(R.string.live_ungrouped) : group;
     }
 }

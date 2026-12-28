@@ -123,13 +123,15 @@ window.PhoneTVLive = function (kit) {
 
   /** Reads M3U text a piece at a time. Channel keys come out the same as the app's, so favorites travel. */
   function m3uReader(p) {
-    var left = '', first = true, c = null, seen = {}, out = [], skipped = 0;
+    var left = '', first = true, c = null, seen = {}, out = [], skipped = 0, how = '', from = '', days = 0;
     function line(l) {
       l = l.trim(); if (!l) return;
       if (first) {
         first = false;
         if (l.replace(/^\uFEFF/, '').indexOf('#EXTM3U') !== 0) throw problem('answer', hostOf(p) + ' didn\u2019t send a playlist. Check the address.');
         var g = l.match(/(?:url-tvg|x-tvg-url)="([^"]*)"/i); if (g && !p.guide) p.guide = g[1].split(',')[0].trim();
+        // What the first line says about shows already over goes for every channel that doesn't say otherwise.
+        l.replace(/([a-zA-Z0-9_-]+)="([^"]*)"/g, function (all, k, v) { k = k.toLowerCase(); if (k === 'catchup') how = v; else if (k === 'catchup-source') from = v; else if (k === 'catchup-days') days = num(v); return all; });
         return;
       }
       if (l.indexOf('#EXTINF') === 0) {
@@ -137,8 +139,15 @@ window.PhoneTVLive = function (kit) {
         l.replace(/([a-zA-Z0-9_-]+)="([^"]*)"/g, function (all, k, v) {
           k = k.toLowerCase(); v = v.trim();
           if (k === 'tvg-id') c.tvg = v; else if (k === 'tvg-logo') c.logo = v; else if (k === 'group-title') c.group = v; else if (k === 'tvg-chno') c.number = num(v);
+          else if (k === 'catchup' || k === 'catchup-type') c.how = v; else if (k === 'catchup-source') c.from = v; else if (k === 'catchup-days' || k === 'tvg-rec') c.days = num(v);
           return all;
         });
+        if (/^(disabled|0)$/i.test(c.how || '')) { delete c.how; delete c.from; delete c.days; }
+        else {
+          if (!c.how && how) c.how = how;
+          if (!c.from && from) c.from = from;
+          if (!c.days && (c.how || c.from)) c.days = days || 1;
+        }
         var quoted = false; // the name starts at the first comma outside of quotes
         for (var i = 0; i < l.length; i++) { if (l[i] === '"') quoted = !quoted; else if (l[i] === ',' && !quoted) { c.name = l.slice(i + 1).trim(); break; } }
       } else if (l.indexOf('#EXTGRP:') === 0 && c && !c.group) c.group = l.slice(8).trim();
@@ -171,6 +180,7 @@ window.PhoneTVLive = function (kit) {
     return ask('').then(function (who) {
       var u = who && who.user_info;
       if (!u || !num(u.auth)) throw problem('answer', hostOf(p) + ' didn\u2019t accept that name and password.');
+      p.zone = who.server_info && who.server_info.timezone || '';
       if (u.status && !/^active$/i.test(u.status)) throw problem('answer', 'The account at ' + hostOf(p) + ' is ' + String(u.status).toLowerCase() + '.');
       return ask('&action=get_live_categories').catch(function () { return []; }); // channels with no group are still channels
     }).then(function (cats) {
@@ -178,7 +188,7 @@ window.PhoneTVLive = function (kit) {
       return ask('&action=get_live_streams');
     }).then(function (list) {
       var out = (Array.isArray(list) ? list : []).filter(function (c) { return c && c.stream_id != null; }).map(function (c) {
-        return { key: p.id + '|' + c.stream_id, source: p.id, name: String(c.name || c.stream_id), group: groups[c.category_id] || '', logo: c.stream_icon || '', tvg: c.epg_channel_id || '', number: num(c.num),
+        return { key: p.id + '|' + c.stream_id, source: p.id, name: String(c.name || c.stream_id), group: groups[c.category_id] || '', logo: c.stream_icon || '', tvg: c.epg_channel_id || '', number: num(c.num), days: num(c.tv_archive_duration) || undefined,
           url: server(p) + '/live/' + encodeURIComponent(p.user) + '/' + encodeURIComponent(p.pass) + '/' + c.stream_id + '.' + (p.format || 'ts') };
       });
       say(out.length);
@@ -255,7 +265,8 @@ window.PhoneTVLive = function (kit) {
 
   /** Reads an XMLTV guide as it comes in, keeping only the shows around now on this playlist's channels. */
   function guideReader(p) {
-    var ids = {}, names = {}, mine = {}, found = {}, left = '', now = Date.now(), shift = (p.shift || 0) * MIN;
+    var ids = {}, names = {}, mine = {}, found = {}, left = '', now = Date.now(), shift = (p.shift || 0) * MIN, keeps = {};
+    (channels[p.id] || []).forEach(function (c) { if (c.days) keeps[c.key] = Math.min(c.days, 2) * 24 * HOUR; });
     function to(map, k, v) { if (k) (map[k] = map[k] || []).push(v); }
     (channels[p.id] || []).forEach(function (c) { to(ids, String(c.tvg).trim().toLowerCase(), c.key); to(names, plain(c.name), c.key); });
     return {
@@ -272,7 +283,8 @@ window.PhoneTVLive = function (kit) {
           }
           var on = attr(m[2], 'channel'), for_ = mine[on] || ids[on.trim().toLowerCase()]; if (!for_) continue;
           var s = stamp(attr(m[2], 'start')) + shift, e = stamp(attr(m[2], 'stop')) + shift;
-          if (s <= 0 || e <= s || e < now - BEHIND || s > now + AHEAD) continue;
+          if (s <= 0 || e <= s || s > now + AHEAD) continue;
+          if (e < now - BEHIND) { for_ = for_.filter(function (k) { return keeps[k] && s > now - keeps[k]; }); if (!for_.length) continue; }
           var d = part(m[3], 'desc'); if (d.length > 420) d = d.slice(0, 419).trim() + '\u2026';
           var show = { s: s, e: e, t: part(m[3], 'title'), d: d, p: part(m[3], 'sub-title') };
           for_.forEach(function (k) { to(found, k, { s: show.s, e: show.e, t: show.t, d: show.d, p: show.p }); });
@@ -305,6 +317,37 @@ window.PhoneTVLive = function (kit) {
   }
   function onNow(c, at) { at = at || Date.now(); var l = shows[c.key] || []; for (var i = 0; i < l.length; i++) if (l[i].s <= at && l[i].e > at) return l[i]; return null; }
   function onNext(c) { var now = Date.now(), l = shows[c.key] || []; for (var i = 0; i < l.length; i++) if (l[i].s > now) return l[i]; return null; }
+
+  // ---------------------------------------------------------------- shows that are already over
+
+  /** The address of a show from a channel whose provider keeps them, or '' when there's no knowing how to ask. */
+  function pastUrl(c, a, z) {
+    var now = Date.now(), how = String(c.how || '').toLowerCase(), S = Math.floor(a / 1000), E = Math.floor(z / 1000), N = Math.floor(now / 1000);
+    if (!c.days || a > now || a < now - c.days * 24 * HOUR) return '';
+    function dated(as, t) {
+      var d = new Date(t * 1000), two = function (n) { return (n < 10 ? '0' : '') + n; };
+      return as.replace(/[YmdHMS]/g, function (k) { return k === 'Y' ? d.getUTCFullYear() : two(k === 'm' ? d.getUTCMonth() + 1 : k === 'd' ? d.getUTCDate() : k === 'H' ? d.getUTCHours() : k === 'M' ? d.getUTCMinutes() : d.getUTCSeconds()); });
+    }
+    if (c.from) {
+      var out = c.from.replace(/\$?\{(utc|start|utcend|end|lutc|now|timestamp|duration|offset|Y|m|d|H|M|S)(?::([^}]*))?\}/g, function (all, what, as) {
+        if (what === 'duration' || what === 'offset') return Math.floor((what === 'duration' ? E - S : N - S) / (num(as) || 1));
+        var t = /^(utc|start)$/.test(what) ? S : /end$/.test(what) ? E : /^(lutc|now|timestamp)$/.test(what) ? N : 0;
+        return t ? (as ? dated(as, t) : t) : dated(what, S);
+      });
+      return /^https?:/i.test(c.from) && how !== 'append' ? out : c.url + out;
+    }
+    if (/^(shift|archive|timeshift)$/.test(how)) return c.url + (c.url.indexOf('?') < 0 ? '?' : '&') + 'utc=' + S + '&lutc=' + N;
+    if (/^(flussonic|fs)/.test(how)) {
+      var q = c.url.split('?'), base = q[0].slice(0, q[0].lastIndexOf('/') + 1), last = q[0].slice(base.length), rest = q[1] ? '?' + q[1] : '';
+      return /\.m3u8$/.test(last) ? base + last.slice(0, -5) + '-' + S + '-' + (E - S) + '.m3u8' + rest : base + 'timeshift_abs-' + S + '.ts' + rest;
+    }
+    var x = c.url.match(/^(https?:\/\/[^\/]+)\/(?:live\/)?([^\/]+)\/([^\/]+)\/(\d+)(?:\.\w+)?$/); if (!x) return '';
+    // By the clock the provider's own server keeps.
+    var p = playlist(c.source), bits = {};
+    try { new Intl.DateTimeFormat('en-GB', { timeZone: p && p.zone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(a)).forEach(function (b) { bits[b.type] = b.value; }); }
+    catch (e) { return ''; }
+    return x[1] + '/timeshift/' + x[2] + '/' + x[3] + '/' + Math.max(1, Math.ceil((E - S) / 60)) + '/' + bits.year + '-' + bits.month + '-' + bits.day + ':' + bits.hour + '-' + bits.minute + '/' + x[4] + '.ts';
+  }
 
   // ---------------------------------------------------------------- groups, favorites, the PIN
 
@@ -440,7 +483,7 @@ window.PhoneTVLive = function (kit) {
         head.textContent = '';
         var move = el('div', 'live-move'), from = start();
         var back = button('step', '\u2039', function () { view--; redraw(); }), on = button('step', '\u203A', function () { view++; redraw(); });
-        back.setAttribute('aria-label', 'Earlier'); on.setAttribute('aria-label', 'Later'); back.disabled = view <= -1; on.disabled = view >= 5;
+        back.setAttribute('aria-label', 'Earlier'); on.setAttribute('aria-label', 'Later'); back.disabled = view <= -12; on.disabled = view >= 5;
         move.appendChild(back); move.appendChild(button('pill', 'Now', function () { view = 0; redraw(); })); move.appendChild(on); head.appendChild(move);
         var times = el('div', 'live-times');
         for (var t = from; t < from + SPAN; t += 30 * MIN) { var x = el('span', null, clock(t)); x.style.left = (t - from) / SPAN * 100 + '%'; times.appendChild(x); }
@@ -471,7 +514,7 @@ window.PhoneTVLive = function (kit) {
     function fill() {
       var on = onNow(c), next = onNext(c), had = [].indexOf.call(track.children, document.activeElement);
       name.textContent = '';
-      var first = el('span', 'live-first'); if (store.favs.indexOf(c.key) >= 0) first.appendChild(el('b', null, '\u2605 ')); first.appendChild(document.createTextNode(c.name)); name.appendChild(first);
+      var first = el('span', 'live-first'); if (store.favs.indexOf(c.key) >= 0) first.appendChild(el('b', null, '\u2605 ')); first.appendChild(document.createTextNode(c.name + (c.days ? '  \u21BA' : ''))); name.appendChild(first);
       if (!wide.matches) {
         if (on) { name.appendChild(el('span', 'live-on', on.t)); name.appendChild(bar(on)); }
         if (next) name.appendChild(el('span', 'dim live-next', clock(next.s) + '  ' + next.t));
@@ -496,7 +539,7 @@ window.PhoneTVLive = function (kit) {
   function about(c, s, list) {
     var box = el('div', 'stack'); box.appendChild(el('div', 'dim', c.name + '  \u00b7  ' + clock(s.s) + ' to ' + clock(s.e)));
     if (s.p) box.appendChild(el('div', null, s.p)); if (s.d) box.appendChild(el('div', null, s.d));
-    notice(s.t || c.name, box, [['Watch this channel', function () { play(c, list); }]]);
+    notice(s.t || c.name, box, (pastUrl(c, s.s, s.e) ? [['Watch from the start', function () { play(c, list, s); }]] : []).concat([['Watch this channel', function () { play(c, list); }]]));
   }
   function channelMenu(c, list, box) {
     var body = el('div', 'stack live-day'), now = Date.now(), any = false;
@@ -553,6 +596,15 @@ window.PhoneTVLive = function (kit) {
     }
     ready().then(fill);
 
+    if (!none) {
+      var how = el('div', 'actions'), says = el('div', 'dim small'); box.appendChild(how); box.appendChild(says);
+      (function keysLine() {
+        var tv = store.keys !== 'earlier'; how.textContent = '';
+        how.appendChild(button('pill', 'Keys while watching: ' + (tv ? 'TV box' : 'Earlier'), function () { store.keys = tv ? 'earlier' : 'box'; keep(true); keysLine(); how.firstChild.focus(); }));
+        says.textContent = tv ? 'Up and Down change channel, Left opens the channel list, Right goes to the last channel, Enter shows the last channels, comma and period look at the next one without changing. Tab reaches the buttons.'
+          : 'Up and Down change channel, Left and Right move along the buttons.';
+      })();
+    }
     box.appendChild(el('h2', null, none ? 'Add a playlist' : 'Add another'));
     var kinds = el('div', 'chips flat'), form = el('form', 'stack'), kind = 'm3u', fields = {}, note = el('div', 'dim'); note.setAttribute('role', 'status');
     function ask(k, hint, type, name) { var f = el('input', 'field'); f.placeholder = hint; f.type = type || 'text'; f.autocomplete = 'off'; f.setAttribute('autocapitalize', 'off'); f.spellcheck = false; f.setAttribute('aria-label', hint); if (name) f.name = name; fields[k] = f; form.appendChild(f); }
@@ -634,30 +686,50 @@ window.PhoneTVLive = function (kit) {
   }
   var worked = {}, cannot = {}; // by server, for as long as the page is open: which way plays there, and which servers play none
 
-  function play(c, list) {
-    if (watching) { watching.to(c); return; }
+  function play(c, list, past) {
+    if (watching) { watching.to(c, past); return; }
     var box = el('div', 'live-player'), video = el('video'), banner = el('div', 'live-banner'), info = el('div', 'live-info'), acts = el('div', 'actions'), mid = el('div', 'live-mid'), top = el('div', 'top');
-    var engine = null, turn = 0, timer = 0, hide = 0, back = document.activeElement, slips = 0;
+    var engine = null, turn = 0, timer = 0, hide = 0, back = document.activeElement, slips = 0, peek = null, listing = null, box_ = store.keys !== 'earlier';
     box.id = 'player'; video.playsInline = true; video.autoplay = true;
     var shutIt = button('pill', 'Back to the guide', leave); top.appendChild(shutIt);
     box.appendChild(video); box.appendChild(mid); box.appendChild(top); banner.appendChild(info); banner.appendChild(acts); box.appendChild(banner); document.body.appendChild(box);
     var star = button('pill', '', function () { favorite(c); tell(); }), quiet = button('pill', 'Mute', function () { video.muted = !video.muted; });
     acts.appendChild(button('pill', '\u25B2 Channel', function () { step(1); })); acts.appendChild(button('pill', '\u25BC Channel', function () { step(-1); }));
+    acts.appendChild(button('pill', 'Channels', function () { if (listing) shutList(); else openList(false); }));
     acts.appendChild(star); acts.appendChild(quiet);
+    var live = button('pill', 'Go to live', function () { to(c); }); acts.appendChild(live);
     if (box.requestFullscreen || video.webkitEnterFullscreen) acts.appendChild(button('pill', 'Full screen', full));
     acts.appendChild(button('pill', 'Another player', function () { notice(c.name, 'Open this channel in a player on this device.', kit.handOver(c.url, c.name)); }));
     video.addEventListener('volumechange', function () { quiet.textContent = video.muted ? 'Sound on' : 'Mute'; });
 
     function full() { if (document.fullscreenElement) document.exitFullscreen(); else if (box.requestFullscreen) box.requestFullscreen().catch(function () { }); else video.webkitEnterFullscreen(); }
-    function step(by) { var at = list.indexOf(c); to(list[(at + by + list.length) % list.length]); }
+    function from(x, by) { var at = list.indexOf(x); return list[(at + by + list.length) % list.length]; }
+    function step(by) { to(from(c, by)); }
+    function look(by) { var x = from(peek || c, by); peek = x === c ? null : x; tell(); } // the banner moves along, the channel stays
+    function last() { var k = store.recent.filter(function (k) { return k !== c.key && byKey[k]; })[0]; if (k) to(byKey[k]); }
+    /** The channels down the side: this group's, or the ones watched last. */
+    function openList(recent) {
+      shutList(); listing = el('div', 'live-list'); box.appendChild(listing);
+      var some = recent ? byKeys(store.recent).slice(0, 11) : list, on = 0;
+      if (recent) on = some.length > 1 && some[0] === c ? 1 : 0; else on = Math.max(0, some.indexOf(c));
+      var a = Math.max(0, on - 150); some.slice(a, a + 300).forEach(function (x, i) { // around this one: a group can hold thousands
+        var b = button('live-pick' + (x === c ? ' on' : ''), null, function () { shutList(); if (x !== c || past) to(x); }), s = onNow(x);
+        b.appendChild(el('span', 'one', (x.number ? x.number + '  ' : '') + x.name)); if (s) { b.appendChild(el('span', 'dim one', s.t)); b.appendChild(bar(s)); }
+        listing.appendChild(b); if (a + i === on) setTimeout(function () { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'center' }); }, 0);
+      });
+      awake();
+    }
+    function shutList() { if (listing) { listing.remove(); listing = null; } }
     function tell() { // what the banner says
-      var on = onNow(c), next = onNext(c); info.textContent = '';
-      info.appendChild(logo(c)); var w = el('div', 'live-words'); w.appendChild(el('div', 'dim one', (c.number ? c.number + '  ' : '') + c.name)); w.appendChild(el('div', 'live-title', on ? on.t : c.name));
-      if (on) { w.appendChild(el('div', 'dim one', clock(on.s) + ' to ' + clock(on.e) + (on.p ? '  \u00b7  ' + on.p : ''))); w.appendChild(bar(on)); }
+      var x = peek || c, on = past && !peek ? past : onNow(x), next = past && !peek ? null : onNext(x); info.textContent = '';
+      info.appendChild(logo(x)); var w = el('div', 'live-words'); w.appendChild(el('div', 'dim one', (x.number ? x.number + '  ' : '') + x.name + (peek ? '  \u00b7  Enter to watch' : past ? '  \u00b7  Catch-up' : ''))); w.appendChild(el('div', 'live-title', on ? on.t : x.name));
+      live.style.display = past ? '' : 'none';
+      if (on && past && !peek) w.appendChild(el('div', 'dim one', clock(on.s) + ' to ' + clock(on.e)));
+      else if (on) { w.appendChild(el('div', 'dim one', clock(on.s) + ' to ' + clock(on.e) + (on.p ? '  \u00b7  ' + on.p : ''))); w.appendChild(bar(on)); }
       if (next) w.appendChild(el('div', 'dim one', 'Next, ' + clock(next.s) + ': ' + next.t));
       info.appendChild(w); star.textContent = store.favs.indexOf(c.key) >= 0 ? '\u2605 Favorite' : '\u2606 Favorite';
     }
-    function awake() { box.classList.remove('idle'); clearTimeout(hide); hide = setTimeout(function () { if (!mid.textContent && !video.paused && !kit.noticeOpen()) { box.classList.add('idle'); if (banner.contains(document.activeElement) || document.activeElement === shutIt) document.activeElement.blur(); } }, 5000); }
+    function awake() { box.classList.remove('idle'); clearTimeout(hide); hide = setTimeout(function () { if (!mid.textContent && !video.paused && !kit.noticeOpen()) { box.classList.add('idle'); if (banner.contains(document.activeElement) || document.activeElement === shutIt) document.activeElement.blur(); if (peek) { peek = null; tell(); } } }, 5000); }
     function stop() {
       turn++; clearTimeout(timer);
       if (engine) { try { engine.destroy(); } catch (e) { /* already gone */ } engine = null; }
@@ -665,9 +737,10 @@ window.PhoneTVLive = function (kit) {
     }
     function host(u) { try { return new URL(u).host; } catch (e) { return u; } }
 
-    function to(other) {
-      c = other; stop(); mid.textContent = ''; slips = 0; tell(); awake();
-      var h = host(c.url), all = ways(c.url), best = worked[h];
+    function to(other, show) {
+      c = other; past = show || null; peek = null; stop(); mid.textContent = ''; slips = 0; tell(); awake();
+      var at = past ? pastUrl(c, past.s, past.e) : c.url, h = host(c.url), all = ways(at), best = worked[h];
+      if (past && /\/timeshift\/.*\.ts$/.test(at)) all = all.concat(ways(at.replace(/\.ts$/, '.m3u8')));
       if (best != null) all.sort(function (a, b) { return (b[0] === best) - (a[0] === best); });
       store.recent = [c.key].concat(store.recent.filter(function (k) { return k !== c.key; })).slice(0, 30); keep(true);
       if (cannot[h] >= 3 || !all.length) { sorry(); return; } // three channels of this server failed in a row: straight to the other ways
@@ -687,6 +760,7 @@ window.PhoneTVLive = function (kit) {
         if (++slips > 4) { stop(); sorry(true); return; }
         mid.textContent = ''; mid.appendChild(el('div', 'live-spin')); timer = setTimeout(function () { attempt([w], mine); }, slips * 1500);
       }
+      if (past) video.addEventListener('ended', function () { if (mine === turn && past) to(c); }, { once: true });
       video.addEventListener('playing', good); video.addEventListener('error', bad);
       timer = setTimeout(next, w[0] === 'video' && window.Hls && window.Hls.isSupported() ? 8000 : 15000);
       function begin() { var r = video.play(); if (r) r.catch(function (e) { if (e.name === 'NotAllowedError' && !video.muted) { video.muted = true; video.play().catch(function () { }); } }); }
@@ -705,7 +779,7 @@ window.PhoneTVLive = function (kit) {
           if (!window.mpegts.isSupported()) { next(); return; }
           window.mpegts.LoggingControl.enableAll = false;
           engine = window.mpegts.createPlayer({ type: 'mpegts', isLive: true, url: w[1], cors: true }, { enableWorker: false, liveBufferLatencyChasing: false, lazyLoad: false, autoCleanupSourceBuffer: true });
-          engine.on(window.mpegts.Events.ERROR, bad); engine.on(window.mpegts.Events.LOADING_COMPLETE, function () { if (going) bad(); });
+          engine.on(window.mpegts.Events.ERROR, bad); engine.on(window.mpegts.Events.LOADING_COMPLETE, function () { if (going && !past) bad(); });
           engine.attachMediaElement(video); engine.load(); begin();
         }, next);
       } else { video.src = w[1]; begin(); }
@@ -723,9 +797,36 @@ window.PhoneTVLive = function (kit) {
       card.appendChild(a); mid.appendChild(card); a.firstChild.focus();
     }
 
+    var dialled = '', dialling = 0;
+    function dial(d) { // a channel's number, played a moment after the last digit
+      dialled += d; clearTimeout(dialling); var show = box.querySelector('.live-dial') || box.appendChild(el('div', 'live-dial')); show.textContent = dialled;
+      dialling = setTimeout(function () {
+        var want = num(dialled), hit = list.filter(function (x) { return x.number === want; })[0] || shown().filter(function (x) { return x.number === want && !shut(groupOf(x)); })[0]; dialled = '';
+        if (hit) { show.remove(); if (watching) to(hit); } else { show.textContent = 'No channel ' + want; setTimeout(function () { if (!dialled) show.remove(); }, 1500); }
+      }, 1400);
+    }
     function keys(e) {
       if (kit.noticeOpen()) return;
       var k = e.key, line = [shutIt].concat([].slice.call((mid.querySelector('.actions') || acts).children)), at = line.indexOf(document.activeElement), taken = true;
+      if (listing) {
+        var picks = [].slice.call(listing.children), n = picks.indexOf(document.activeElement);
+        function pick(i) { if (picks[i]) { picks[i].focus({ preventScroll: true }); picks[i].scrollIntoView({ block: 'nearest' }); } }
+        if (k === 'ArrowUp') pick((n - 1 + picks.length) % picks.length); else if (k === 'ArrowDown') pick((n + 1) % picks.length);
+        else if (k === 'PageUp') pick(Math.max(0, n - 8)); else if (k === 'PageDown') pick(Math.min(picks.length - 1, n + 8));
+        else if (k === 'ArrowRight' || k === 'Escape' || k === 'Backspace' || k === 'GoBack') shutList(); else if (k !== 'ArrowLeft') { awake(); return; }
+        e.preventDefault(); e.stopPropagation(); awake(); return;
+      }
+      if (k === 'Tab' && at < 0) { line[1].focus(); e.preventDefault(); awake(); return; } // on to the buttons, not to the page behind
+      if (box_ && at < 0 && !mid.querySelector('.actions')) { // nothing of the banner's in hand: a TV box's buttons
+        var mine = true;
+        if (k === 'Enter') { if (peek) to(peek); else openList(true); }
+        else if (k === 'ArrowLeft') openList(false); else if (k === 'ArrowRight') last();
+        else if (k === ',' || k === 'MediaRewind') look(1); else if (k === '.' || k === 'MediaFastForward') look(-1);
+        else if (peek && (k === 'Escape' || k === 'Backspace' || k === 'GoBack')) { peek = null; tell(); }
+        else if (/^[0-9]$/.test(k)) dial(k);
+        else mine = false;
+        if (mine) { e.preventDefault(); e.stopPropagation(); awake(); return; }
+      }
       if (k === 'ArrowUp' || k === 'PageUp' || k === 'ChannelUp') step(1);
       else if (k === 'ArrowDown' || k === 'PageDown' || k === 'ChannelDown') step(-1);
       else if (k === 'ArrowLeft' || k === 'ArrowRight') line[at < 0 ? 1 : Math.max(0, Math.min(line.length - 1, at + (k === 'ArrowLeft' ? -1 : 1)))].focus();
@@ -738,7 +839,7 @@ window.PhoneTVLive = function (kit) {
     box.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') awake(); });
     var y0 = null; box.addEventListener('touchstart', function (e) { y0 = e.touches.length === 1 && e.target === video ? e.touches[0].clientY : null; }, { passive: true });
     box.addEventListener('touchend', function (e) { if (y0 == null) return; var d = e.changedTouches[0].clientY - y0; y0 = null; if (Math.abs(d) > 60) { e.preventDefault(); step(d < 0 ? 1 : -1); } });
-    video.addEventListener('click', function () { if (box.classList.contains('idle')) awake(); else { clearTimeout(hide); box.classList.add('idle'); } });
+    video.addEventListener('click', function () { if (listing) shutList(); else if (box.classList.contains('idle')) awake(); else { clearTimeout(hide); box.classList.add('idle'); } });
 
     // The browser's own Back closes the player and lands on the guide.
     var pushed = true; history.pushState({ live: 1 }, '');
@@ -750,7 +851,7 @@ window.PhoneTVLive = function (kit) {
       if (document.fullscreenElement) document.exitFullscreen(); box.remove(); redraw(); if (back && back.isConnected) back.focus({ preventScroll: true });
     }
     watching = { to: to, end: end, tell: tell };
-    to(c); shutIt.blur();
+    to(c, past); shutIt.blur();
   }
 
   // ---------------------------------------------------------------- the account

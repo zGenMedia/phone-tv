@@ -370,9 +370,14 @@ public class HomeActivity extends Activity {
         if (state == null && Profiles.several(this) && Profiles.askOnStart(this)) showProfiles();
         if (state == null && !cameBack && SetupGuide.wanted(this)) main.post(() -> showPage(new SetupGuide(this, true)));
         if (cameBack) main.post(() -> toast(getString(R.string.keep_came_back)));
-        if (state == null && !openShared(getIntent()) && !prefs.sharedLinkChecked()) {
+        boolean shared = state == null && openShared(getIntent());
+        if (state == null && !shared && !prefs.sharedLinkChecked()) {
             prefs.setSharedLinkChecked();
             sharedLinkCheckDue = true;
+        }
+        // Nothing else asked for on the way in: Live TV can bring itself up to date, and carry on where it was left.
+        if (state == null && Features.on(this, Features.LIVE) && !SetupGuide.wanted(this)) {
+            LiveTv.starting(this, !shared && !(Profiles.several(this) && Profiles.askOnStart(this)));
         }
         refreshContent();
         checkForUpdate(false);

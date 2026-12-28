@@ -71,6 +71,8 @@ final class DesktopLive {
     private final Iptv tv;
     private final LiveGuide guide;
     private final android.content.SharedPreferences own;
+    /** The buttons, the order and the names: the same choices the phone and TV app has. */
+    private final LiveSet set;
     /** Groups opened with the PIN since Phone TV started. */
     private final Set<String> opened = new HashSet<>();
 
@@ -91,6 +93,7 @@ final class DesktopLive {
         tv = Iptv.of(app.ctx);
         guide = LiveGuide.of(app.ctx);
         own = app.ctx.getSharedPreferences("desktop", 0);
+        set = new LiveSet(app.ctx);
         shelf = own.getString("liveShelf", ALL);
         shelves.getStyleClass().add("shelves");
         shelves.setPrefWidth(240);
@@ -121,6 +124,7 @@ final class DesktopLive {
     private static long now() { return System.currentTimeMillis(); }
     private boolean showing() { return page != null && page.getScene() != null; }
     private static Label text(String s, String style) { return DesktopApp.text(s, style); }
+    private String called(Iptv.Channel c) { return LiveSet.trimmed(c.name, set.trims()); }
 
     /** Changes when the playlists or the channels picked and put away do: an account sync looks at it. */
     String mark() {
@@ -187,7 +191,7 @@ final class DesktopLive {
     /** Moves the guide: back, on, or (0) to what is on now. */
     private void jump(int way) {
         if (way == 0) from = now() / HALF * HALF;
-        else from = Math.max(now() / HALF * HALF - 6 * HALF, Math.min(now() / HALF * HALF + 24 * HALF, from + way * 3 * HALF));
+        else from = Math.max(now() / HALF * HALF - Math.max(6, set.num("past") * 48) * HALF, Math.min(now() / HALF * HALF + 24 * HALF, from + way * 3 * HALF));
         header();
         list.refresh();
     }
@@ -262,14 +266,15 @@ final class DesktopLive {
                 out = new ArrayList<>();
                 for (Iptv.Group g : groups) if (shelf.equals(ALL) ? !shut(g) : g.name.equals(shelf)) out.addAll(g.channels);
             }
+            final List<Iptv.Channel> sorted = typed.isEmpty() && !shelf.equals(RECENT) ? tv.inOrder(out) : out;
             Platform.runLater(() -> {
                 if (!typed.equals(find.getText().trim())) return; // something newer was typed
                 empty.setText(!typed.isEmpty() ? app.ctx.getString(R.string.live_search_none)
                         : loading ? app.ctx.getString(R.string.live_opening)
                         : shelf.equals(FAVORITES) ? "No favorites yet. Press the star beside a channel to keep it here." : app.ctx.getString(R.string.live_group_empty));
                 Iptv.Channel had = list.getSelectionModel().getSelectedItem();
-                list.getItems().setAll(out);
-                if (had != null) for (int i = 0; i < out.size(); i++) if (out.get(i).key.equals(had.key)) { list.getSelectionModel().select(i); break; }
+                list.getItems().setAll(sorted);
+                if (had != null) for (int i = 0; i < sorted.size(); i++) if (sorted.get(i).key.equals(had.key)) { list.getSelectionModel().select(i); break; }
                 if (list.getSelectionModel().isEmpty() && !out.isEmpty()) list.getSelectionModel().select(0);
             });
         });
@@ -396,7 +401,7 @@ final class DesktopLive {
             boolean fav = favorites.contains(c.key);
             star.setText(fav ? "\u2605" : "\u2606");
             number.setText(c.number > 0 ? "" + c.number : "");
-            name.setText(c.name);
+            name.setText(called(c) + (c.archiveDays > 0 && set.on("catchIcon") ? "  \u21BA" : ""));
             logo.setImage(null);
             app.images.load(logo, c.logo, 88, 64);
             times.getChildren().clear();
@@ -429,7 +434,8 @@ final class DesktopLive {
     private void about(Iptv.Channel c, LiveGuide.Show s) {
         String when = clock(s.start) + " to " + clock(s.end) + "  \u00B7  " + c.name;
         app.notice(s.title, when + (s.season > 0 && s.episode > 0 ? "  \u00B7  S" + s.season + " E" + s.episode : "") + (s.about.isEmpty() ? "" : "\n\n" + s.about),
-                "Watch the channel now", (Runnable) () -> play(c));
+                CatchUp.has(c, s, now()) ? new Object[]{app.ctx.getString(R.string.live_from_start), (Runnable) () -> playPast(c, s), app.ctx.getString(R.string.live_go_live), (Runnable) () -> play(c)}
+                        : new Object[]{"Watch the channel now", (Runnable) () -> play(c)});
     }
 
     private void item(ContextMenu m, String words, Runnable act) {
@@ -637,6 +643,20 @@ final class DesktopLive {
                 text(n == 0 ? "Watch the channels from your own playlist: an M3U link or an Xtream login." : n == 1 ? "One playlist is set up." : n + " playlists are set up.", "dim"),
                 new HBox(10, app.pill(n == 0 ? app.ctx.getString(R.string.live_add) : app.ctx.getString(R.string.live_playlists), () -> { if (tv.any()) playlists(); else edit(null); })),
                 history);
+        String[] orders = {app.ctx.getString(R.string.live_sort_listed), app.ctx.getString(R.string.live_sort_name), app.ctx.getString(R.string.live_sort_number), app.ctx.getString(R.string.live_sort_watched)};
+        into.getChildren().add(new HBox(10,
+                app.pill("Keys while watching: " + app.ctx.getString(set.box() ? R.string.live_buttons_box : R.string.live_buttons_earlier), () -> { set.set("style", set.box() ? LiveSet.EARLIER : LiveSet.BOX); again.run(); }),
+                app.pill(app.ctx.getString(R.string.set_live_sort) + ": " + orders[set.num("sort")], () -> { set.set("sort", (set.num("sort") + 1) % orders.length); again.run(); }),
+                app.pill(app.ctx.getString(R.string.set_live_last) + ": " + (set.on("last") ? "on" : "off"), () -> { set.set("last", set.on("last") ? 0 : 1); again.run(); })));
+        TextField trims = new TextField(set.trims());
+        trims.getStyleClass().add("field");
+        trims.setPromptText(app.ctx.getString(R.string.set_live_trims_example));
+        trims.setPrefWidth(260);
+        trims.textProperty().addListener((o, was, is) -> set.setTrims(is.trim()));
+        HBox shorter = new HBox(10, text(app.ctx.getString(R.string.set_live_trims), null), trims);
+        shorter.setAlignment(Pos.CENTER_LEFT);
+        into.getChildren().addAll(text(set.box() ? "Up and Down change channel, Left opens the channel list, Right goes to the last channel, Enter shows the last channels, comma and period look at the next one without changing, plus and minus are the volume."
+                : "Up and Down change channel, Left and Right are the volume, L opens the channel list, B goes to the last channel.", "dim"), shorter);
         if (!tv.pin().isEmpty()) history.getChildren().add(app.pill("Change the PIN", () -> askPin(() -> { tv.setPin(""); askPin(again); })));
     }
 
@@ -660,7 +680,38 @@ final class DesktopLive {
     private int tries, again;
     private boolean started;
 
+    /** A show from a channel that keeps them, and the moment it was asked for from; null while the channel is live. */
+    private LiveGuide.Show past;
+    private long pastFrom, pastMs;
+    /** The channel the panel shows without playing it, and whether the list is showing groups or the last channels. */
+    private Iptv.Channel peek;
+    private boolean sideRecent;
+
     boolean on() { return playing != null; }
+
+    private void playPast(Iptv.Channel c, LiveGuide.Show s) {
+        if (!DesktopPlayer.ready()) { play(c); return; }
+        line = new ArrayList<>(list.getItems());
+        if (!on()) build();
+        past(c, s, s.start);
+    }
+
+    private void past(Iptv.Channel c, LiveGuide.Show s, long from) {
+        if (from >= Math.min(s.end, now()) - 5_000) { tune(c); return; }
+        final LiveGuide.Show want = s;
+        tune(c, want, Math.max(s.start, from));
+    }
+
+    /** Phone TV has just opened: on to the channel watched last, for those who asked for that. */
+    void starting() {
+        if (!set.on("last") || !tv.any()) return;
+        app.io.execute(() -> {
+            final List<Iptv.Channel> recent = tv.recent();
+            if (recent.isEmpty() || tv.locked(recent.get(0).group)) return;
+            final List<Iptv.Channel> beside = tv.inOrder(tv.inGroup(recent.get(0).group));
+            Platform.runLater(() -> { if (on() || !DesktopPlayer.ready()) return; line = new ArrayList<>(beside); build(); tune(recent.get(0)); });
+        });
+    }
 
     void play(Iptv.Channel c) {
         if (!DesktopPlayer.ready()) {
@@ -716,12 +767,12 @@ final class DesktopLive {
         side.setCellFactory(v -> new ListCell<Iptv.Channel>() {
             private final Label a = new Label(), b = text("", "dim");
             private final VBox both = new VBox(2, a, b);
-            { setPrefWidth(0); b.setWrapText(false); setOnMouseClicked(e -> { if (getItem() != null) tune(getItem()); }); }
+            { setPrefWidth(0); b.setWrapText(false); setOnMouseClicked(e -> { if (getItem() != null) { tune(getItem()); if (set.box()) side.setVisible(false); } }); }
             @Override protected void updateItem(Iptv.Channel c, boolean none) {
                 super.updateItem(c, none);
                 setGraphic(none || c == null ? null : both);
                 if (none || c == null) return;
-                a.setText(c.name);
+                a.setText((c.number > 0 ? c.number + "  " : "") + called(c));
                 LiveGuide.Show s = guide.at(c.key, now());
                 b.setText(s == null ? app.ctx.getString(R.string.live_no_info) : s.title);
             }
@@ -740,6 +791,7 @@ final class DesktopLive {
         hider = new Timeline(new KeyFrame(Duration.millis(500), e -> {
             boolean show = now() < hideAt || side.isVisible();
             controls.setVisible(show);
+            if (!show && peek != null) { peek = null; describe(); }
             screen.setCursor(show || sorry.isVisible() ? Cursor.DEFAULT : Cursor.NONE);
             count();
         }));
@@ -757,18 +809,24 @@ final class DesktopLive {
         if (!started || !app.player.isPlaying()) { countedAt = 0; return; }
         if (countedAt == 0) { countedAt = t; return; }
         if (t - countedAt < 10_000) return;
-        LiveWatch.of(app.ctx).played(playing, Math.min(t - countedAt, 20_000));
+        if (past == null) LiveWatch.of(app.ctx).played(playing, Math.min(t - countedAt, 20_000));
         countedAt = t;
         describe();
     }
 
-    private void tune(Iptv.Channel c) {
+    private void tune(Iptv.Channel c) { tune(c, null, 0); }
+
+    private void tune(Iptv.Channel c, LiveGuide.Show show, long from) {
+        past = show;
+        pastFrom = from;
+        pastMs = 0;
+        peek = null;
         if (playing != null && !playing.key.equals(c.key)) before = playing;
         playing = c;
         tries = 0;
         again = 0;
         tv.watched(c);
-        title.setText((c.number > 0 ? c.number + "  " : "") + c.name);
+        title.setText((c.number > 0 ? c.number + "  " : "") + called(c));
         describe();
         drawHeart();
         for (int i = 0; i < side.getItems().size(); i++) if (side.getItems().get(i).key.equals(c.key)) side.getSelectionModel().select(i);
@@ -777,8 +835,10 @@ final class DesktopLive {
     }
 
     private void describe() {
-        long t = now();
-        LiveGuide.Show s = guide.at(playing.key, t), next = guide.after(playing.key, t);
+        Iptv.Channel c = peek != null ? peek : playing;
+        long t = past != null && peek == null ? pastFrom + pastMs : now();
+        LiveGuide.Show s = past != null && peek == null ? past : guide.at(c.key, t), next = guide.after(c.key, t);
+        title.setText((c.number > 0 ? c.number + "  " : "") + called(c) + (peek != null ? "   (Enter to watch)" : past != null ? "   (" + app.ctx.getString(R.string.live_tag_past) + ")" : ""));
         showNow.setText(s == null ? "" : s.title + "  \u00B7  " + app.ctx.getString(R.string.live_minutes_left, (int) Math.max(1, (s.end - t) / MINUTE)));
         through.setVisible(s != null);
         through.setManaged(s != null);
@@ -801,7 +861,12 @@ final class DesktopLive {
     private void attempt() {
         final int mine = ++turn;
         final Iptv.Channel c = playing;
-        final List<String> ways = ways(c);
+        final List<String> ways = past == null ? ways(c) : new ArrayList<>();
+        if (past != null) {
+            Iptv.Source src = tv.source(c.source);
+            String at = CatchUp.on(c, src, pastFrom, past.end, now());
+            if (!at.isEmpty()) { ways.add(at); ways.add(at); }
+        }
         if (tries >= ways.size()) { gaveUp(); return; }
         final String url = ways.get(tries);
         final Map<String, String> h = new HashMap<>(c.headerMap());
@@ -819,14 +884,16 @@ final class DesktopLive {
             // "Playing" comes before there is a picture; the clock moving is the proof.
             @Override public void playing() { if (mine == turn) app.player.volume((int) volume.getValue()); }
             @Override public void time(long ms, long len) {
-                if (mine != turn || started) return;
+                if (mine != turn) return;
+                pastMs = ms;
+                if (started) return;
                 started = true;
                 startedAt = now();
                 patience.stop();
                 opening.setVisible(false);
                 app.player.volume((int) volume.getValue());
             }
-            @Override public void ended() { if (mine == turn) dropped(); }
+            @Override public void ended() { if (mine != turn) return; if (past != null && started) { Platform.runLater(() -> { if (on() && mine == turn) tune(c); }); return; } dropped(); }
             @Override public void failed() { if (mine == turn) dropped(); }
         }, ":network-caching=2000");
     }
@@ -890,7 +957,22 @@ final class DesktopLive {
 
     private void sideList() {
         side.setVisible(!side.isVisible());
-        if (!side.isVisible()) return;
+        if (side.isVisible()) fillSide(false);
+    }
+
+    /** The group's channels in the list at the side, or the ones watched last. */
+    private void fillSide(boolean recent) {
+        sideRecent = recent;
+        side.setVisible(true);
+        if (recent) {
+            List<Iptv.Channel> all = tv.recent();
+            side.getItems().setAll(all.subList(0, Math.min(all.size(), set.num("recentCount") + 1)));
+            // The one before this is ready to go back to.
+            side.getSelectionModel().select(side.getItems().size() > 1 && side.getItems().get(0).key.equals(playing.key) ? 1 : 0);
+            side.scrollTo(0);
+            wake();
+            return;
+        }
         side.getItems().setAll(line);
         for (int i = 0; i < line.size(); i++) if (line.get(i).key.equals(playing.key)) { side.getSelectionModel().select(i); side.scrollTo(Math.max(0, i - 3)); }
         wake();
@@ -906,7 +988,71 @@ final class DesktopLive {
 
     private void wake() { hideAt = now() + 4000; if (controls != null) controls.setVisible(true); }
 
+    /** The panel for the next channel along or the one before, leaving what plays alone. */
+    private void peekBy(int by) {
+        if (line.isEmpty()) return;
+        String from = peek != null ? peek.key : playing.key;
+        int at = 0;
+        for (int i = 0; i < line.size(); i++) if (line.get(i).key.equals(from)) at = i;
+        Iptv.Channel to = line.get(Math.floorMod(at + by, line.size()));
+        peek = to.key.equals(playing.key) ? null : to;
+        describe();
+        wake();
+    }
+
+    private void sideMove(int by, boolean round) {
+        int n = side.getItems().size(), to = side.getSelectionModel().getSelectedIndex() + by;
+        if (n == 0) return;
+        to = round ? Math.floorMod(to, n) : Math.max(0, Math.min(n - 1, to));
+        side.getSelectionModel().select(to);
+        side.scrollTo(Math.max(0, to - 4));
+        wake();
+    }
+
+    /** Esc puts away what is over the picture first. @return false when there was nothing, and the player should close */
+    boolean back() {
+        if (!on() || !set.box()) return false;
+        if (side.isVisible()) { side.setVisible(false); return true; }
+        if (peek != null) { peek = null; describe(); return true; }
+        return false;
+    }
+
+    /** A TV box's buttons on a keyboard or a controller. @return whether the key was one of them */
+    private boolean boxKeys(KeyEvent e) {
+        if (side.isVisible()) {
+            switch (e.getCode()) {
+                case UP: sideMove(-1, true); return true;
+                case DOWN: sideMove(1, true); return true;
+                case PAGE_UP: sideMove(-8, false); return true;
+                case PAGE_DOWN: sideMove(8, false); return true;
+                case LEFT: if (sideRecent) fillSide(false); return true;
+                case RIGHT: side.setVisible(false); return true;
+                case ENTER: {
+                    Iptv.Channel c = side.getSelectionModel().getSelectedItem();
+                    if (c == null) return true;
+                    if (!set.on("listStay")) side.setVisible(false);
+                    if (past != null || !c.key.equals(playing.key)) tune(c);
+                    return true;
+                }
+                default: return false;
+            }
+        }
+        if (sorry.isVisible() && e.getCode() == KeyCode.ENTER) { tune(playing); return true; }
+        switch (e.getCode()) {
+            case ENTER: if (peek != null) tune(peek); else fillSide(true); return true;
+            case UP: case PAGE_UP: step(1); return true;
+            case DOWN: case PAGE_DOWN: step(-1); return true;
+            case LEFT: if (past != null && e.isShiftDown()) { past(playing, past, pastFrom + pastMs - 1000L * set.num("skip")); return true; } fillSide(false); return true;
+            case RIGHT: if (past != null && e.isShiftDown()) { past(playing, past, pastFrom + pastMs + 1000L * set.num("skip")); return true; }
+                if (before != null) tune(before); else app.say(app.ctx.getString(R.string.live_no_last)); return true;
+            case COMMA: peekBy(1); return true;
+            case PERIOD: peekBy(-1); return true;
+            default: return false;
+        }
+    }
+
     void keys(KeyEvent e) {
+        if (set.box() && boxKeys(e)) { e.consume(); return; }
         switch (e.getCode()) {
             case UP: case PAGE_UP: step(-1); break;
             case DOWN: case PAGE_DOWN: step(1); break;

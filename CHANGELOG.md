@@ -3,6 +3,16 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.67.0 (2026-12-28)
+
+- **Live TV works like a TV box's remote.** Up is the next channel and Down the one before. OK shows the last channels, Left opens the channel list, Right goes back to the last channel, and Back opens the guide. Rewind and Fast forward look at another channel without leaving the one you are on.
+- **Every button can be changed.** A new Live TV page in Settings sets what each button does, pressed or held. The earlier layout is one choice away.
+- **A guide that moves faster.** Past the last channel is the first again, Rewind and Fast forward turn the page, and Back shows the groups.
+- **Catch-up.** Where your provider keeps shows after they air, go back in the guide and press OK to watch one from the start.
+- **Set it up your way.** Channel order, shorter channel names, larger logos, a clock, where the channel panel sits and for how long, how often playlists and the guide update, starting on the last channel, and more.
+- **Type a channel number** on any remote or keyboard with number buttons.
+- **The same keys on Windows, Mac and the web version.** Enter is OK, and Esc is Back.
+
 ## 0.66.0 (2026-12-27)
 
 - **Phone TV is a launcher on Windows and Mac now.** Your programs and games, Steam and Epic ones included, are on the home screen and under Apps. Open one, close it, and you are back on Phone TV. Right-click a tile, press M, or X on a controller, to add, move or hide it. Programs and websites can be added by hand.

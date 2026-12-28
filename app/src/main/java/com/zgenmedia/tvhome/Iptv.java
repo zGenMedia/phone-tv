@@ -65,6 +65,8 @@ final class Iptv {
         int shiftMinutes;
         /** "ts" or "m3u8": how an Xtream provider is asked for its live streams. */
         String format = "ts";
+        /** The time zone the provider's own clock is in; shows already over are asked for by that clock. */
+        String zone = "";
         long loaded;
         int channels, onDemand;
         String error = "";
@@ -72,7 +74,7 @@ final class Iptv {
         JSONObject json() throws JSONException {
             return new JSONObject().put("id", id).put("name", name).put("kind", kind).put("url", url).put("user", user).put("pass", pass)
                     .put("guide", guide).put("shift", shiftMinutes).put("format", format).put("loaded", loaded).put("channels", channels)
-                    .put("onDemand", onDemand).put("error", error);
+                    .put("onDemand", onDemand).put("error", error).put("zone", zone);
         }
 
         static Source of(JSONObject o) {
@@ -80,7 +82,7 @@ final class Iptv {
             s.id = o.optString("id"); s.name = o.optString("name"); s.kind = XTREAM.equals(o.optString("kind")) ? XTREAM : M3U;
             s.url = o.optString("url"); s.user = o.optString("user"); s.pass = o.optString("pass"); s.guide = o.optString("guide");
             s.shiftMinutes = o.optInt("shift"); s.format = "m3u8".equals(o.optString("format")) ? "m3u8" : "ts";
-            s.loaded = o.optLong("loaded"); s.channels = o.optInt("channels"); s.onDemand = o.optInt("onDemand"); s.error = o.optString("error");
+            s.loaded = o.optLong("loaded"); s.channels = o.optInt("channels"); s.onDemand = o.optInt("onDemand"); s.error = o.optString("error"); s.zone = o.optString("zone");
             return s;
         }
 
@@ -118,13 +120,16 @@ final class Iptv {
         int number;
         /** Days back the provider keeps it for catch-up; 0 for none. */
         int archiveDays;
+        /** How the provider is asked for a show that is over, and the address to ask with, as the playlist put them. */
+        String catchup = "", catchupSource = "";
         /** Headers a playlist asks for (a user agent, a referrer), as "Name: value" lines. */
         String headers = "";
         /** The name as search compares it; worked out the first time it's searched. */
         String folded;
 
         String line() {
-            return key + '\t' + clean(name) + '\t' + clean(group) + '\t' + clean(logo) + '\t' + clean(tvgId) + '\t' + url + '\t' + number + '\t' + archiveDays + '\t' + headers.replace('\n', '\u001f');
+            return key + '\t' + clean(name) + '\t' + clean(group) + '\t' + clean(logo) + '\t' + clean(tvgId) + '\t' + url + '\t' + number + '\t' + archiveDays + '\t' + headers.replace('\n', '\u001f')
+                    + '\t' + clean(catchup) + '\t' + clean(catchupSource);
         }
 
         static Channel of(String line, String source) {
@@ -135,6 +140,7 @@ final class Iptv {
             if (f.length > 6) c.number = parse(f[6]);
             if (f.length > 7) c.archiveDays = parse(f[7]);
             if (f.length > 8) c.headers = f[8].replace('\u001f', '\n');
+            if (f.length > 10) { c.catchup = f[9]; c.catchupSource = f[10]; }
             return c;
         }
 
@@ -337,6 +343,37 @@ final class Iptv {
         return list;
     }
 
+    /** Every channel that isn't hidden or locked, whatever group it is in. */
+    synchronized List<Channel> everything() {
+        List<Channel> all = new ArrayList<>();
+        for (Group g : groups(false)) if (!g.locked) all.addAll(g.channels);
+        return all;
+    }
+
+    /** The order channels are listed in: the playlist's own, by name, by number, or the ones watched lately first. */
+    static final int AS_LISTED = 0, BY_NAME = 1, BY_NUMBER = 2, WATCHED_FIRST = 3;
+
+    synchronized List<Channel> inOrder(List<Channel> line) {
+        int how = new LiveSet(context).num("sort");
+        if (how == AS_LISTED || line.size() < 2) return line;
+        List<Channel> out = new ArrayList<>(line);
+        if (how == BY_NAME) {
+            final java.text.Collator words = java.text.Collator.getInstance();
+            final String trims = new LiveSet(context).trims();
+            final Map<Channel, java.text.CollationKey> as = new HashMap<>();
+            for (Channel c : out) as.put(c, words.getCollationKey(LiveSet.trimmed(c.name, trims)));
+            java.util.Collections.sort(out, (x, y) -> as.get(x).compareTo(as.get(y)));
+        } else if (how == BY_NUMBER) {
+            java.util.Collections.sort(out, (x, y) -> Integer.compare(x.number <= 0 ? Integer.MAX_VALUE : x.number, y.number <= 0 ? Integer.MAX_VALUE : y.number));
+        } else {
+            final List<String> lately = list("iptvRecent");
+            java.util.Collections.sort(out, (x, y) -> Integer.compare(place(lately, x.key), place(lately, y.key)));
+        }
+        return out;
+    }
+
+    private static int place(List<String> in, String key) { int at = in.indexOf(key); return at < 0 ? Integer.MAX_VALUE : at; }
+
     /** The channels of one group, the hidden ones left out. */
     synchronized List<Channel> inGroup(String group) {
         String want = group == null || group.isEmpty() ? context.getString(R.string.live_ungrouped) : group;
@@ -377,7 +414,9 @@ final class Iptv {
         List<String> r = list("iptvRecent");
         r.remove(c.key);
         r.add(0, c.key);
-        while (r.size() > 20) r.remove(r.size() - 1);
+        // The one after the last asked for is the channel being watched, wich doesn't count as one to go back to.
+        int most = Math.max(20, new LiveSet(context).num("recentCount") + 1);
+        while (r.size() > most) r.remove(r.size() - 1);
         putList("iptvRecent", r);
     }
 
@@ -495,7 +534,7 @@ final class Iptv {
     // ------------------------------------------------------------ loading (off the main thread)
 
     /** Brought up to date when it is more than half a day old, or never loaded. */
-    synchronized boolean stale(Source s) { return s.loaded == 0 || System.currentTimeMillis() - s.loaded > FRESH_MS; }
+    synchronized boolean stale(Source s) { return s.loaded == 0 || System.currentTimeMillis() - s.loaded > new LiveSet(context).num("listsEvery") * 60 * 60_000L; }
 
     /**
      * Fetches a playlist and keeps its channels. What was there stays in use until the new copy
@@ -571,6 +610,7 @@ final class Iptv {
     /** @return {live channels, on-demand entries} */
     private int[] loadM3u(Source s, Writer out, Progress progress) throws IOException {
         int live = 0, onDemand = 0;
+        boolean kept = false;
         try (Counted in = open(s.url, progress, s)) {
             BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8), 64 * 1024);
             String first = r.readLine();
@@ -578,9 +618,15 @@ final class Iptv {
                 throw new Problem(context.getString(R.string.live_not_playlist, s.where()));
             }
             Matcher head = ATTR.matcher(first);
+            // What the first line says about shows already over goes for every channel that doesn't say otherwise.
+            String allCatchup = "", allFrom = "";
+            int allDays = 0;
             while (head.find()) {
                 String k = head.group(1).toLowerCase(Locale.ROOT);
                 if ((k.equals("url-tvg") || k.equals("x-tvg-url")) && s.guide.isEmpty()) s.guide = head.group(2).split(",")[0].trim();
+                else if (k.equals("catchup") || k.equals("catchup-type")) allCatchup = head.group(2).trim();
+                else if (k.equals("catchup-source")) allFrom = head.group(2).trim();
+                else if (k.equals("catchup-days")) allDays = parse(head.group(2).trim());
             }
             Channel c = null;
             StringBuilder headers = new StringBuilder();
@@ -601,11 +647,19 @@ final class Iptv {
                             case "group-title": c.group = v; break;
                             case "tvg-chno": c.number = parse(v); break;
                             case "catchup-days": case "tvg-rec": c.archiveDays = parse(v); break;
-                            case "catchup": catchup = v; break;
+                            case "catchup": case "catchup-type": catchup = v; break;
+                            case "catchup-source": c.catchupSource = v; break;
                             default: break;
                         }
                     }
-                    if (!catchup.isEmpty() && c.archiveDays == 0) c.archiveDays = 1;
+                    boolean none = catchup.equalsIgnoreCase("disabled") || catchup.equals("0");
+                    if (none) { c.archiveDays = 0; c.catchupSource = ""; }
+                    else {
+                        c.catchup = catchup.isEmpty() ? allCatchup : catchup;
+                        if (c.catchupSource.isEmpty()) c.catchupSource = allFrom;
+                        if (c.archiveDays == 0 && !(c.catchup.isEmpty() && c.catchupSource.isEmpty())) c.archiveDays = allDays > 0 ? allDays : 1;
+                    }
+                    kept |= c.archiveDays > 0;
                     int comma = commaAfterAttributes(line);
                     c.name = comma < 0 ? "" : line.substring(comma + 1).trim();
                 } else if (line.startsWith("#EXTGRP:") && c != null && c.group.isEmpty()) {
@@ -633,7 +687,23 @@ final class Iptv {
                 }
             }
         }
+        if (kept) s.zone = zoneOf(s);
         return new int[]{live, onDemand};
+    }
+
+    /** Most M3U links are an Xtream server's: its login says what time zone its clock keeps. "" when it doesn't. */
+    private String zoneOf(Source s) {
+        String guide = s.guideUrl();
+        int at = guide.indexOf("/xmltv.php?");
+        if (at < 0) return "";
+        try {
+            return zone(new JSONObject(new String(get(guide.substring(0, at) + "/player_api.php?" + guide.substring(at + 11), s), StandardCharsets.UTF_8)));
+        } catch (JSONException | IOException | RuntimeException notSaid) { return ""; }
+    }
+
+    private static String zone(JSONObject login) {
+        JSONObject server = login.optJSONObject("server_info");
+        return server == null ? "" : server.optString("timezone", "");
     }
 
     /** The comma that starts the name, after the attributes (a group can have commas in its quotes). */
@@ -670,6 +740,8 @@ final class Iptv {
         if (user == null || user.optInt("auth", 0) == 0) throw new Problem(context.getString(R.string.live_login_wrong, s.where()));
         String status = user.optString("status", "Active");
         if (!"Active".equalsIgnoreCase(status)) throw new Problem(context.getString(R.string.live_account, s.where(), status));
+
+        s.zone = zone(who);
 
         Map<String, String> groups = new HashMap<>();
         try {

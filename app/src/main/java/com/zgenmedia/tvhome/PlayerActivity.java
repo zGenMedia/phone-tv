@@ -73,7 +73,7 @@ public final class PlayerActivity extends Activity {
             X_RESUME = "resume", X_ADDON = "addon", X_NEXT_EPISODE = "nextEpisode", X_NEXT_LABEL = "nextLabel",
             X_PLEX = "plex", X_EPISODES = "episodes";
     /** A channel from the viewer's own playlist (its key in {@link Iptv}), and the group it was chosen from, for changing channel. */
-    static final String X_LIVE = "live", X_LIVE_GROUP = "liveGroup", X_LIVE_GUIDE = "liveGuide";
+    static final String X_LIVE = "live", X_LIVE_GROUP = "liveGroup", X_LIVE_GUIDE = "liveGuide", X_REMOTE = "remote";
     /** With RESULT_NEXT from a Plex title: the next episode's key on the server, when the server has it. */
     static final String X_PLEX_NEXT = "plexNext";
     static final int RESULT_NEXT = 2, RESULT_OTHER_SOURCE = 3, RESULT_OPEN_TITLE = 4;
@@ -145,6 +145,7 @@ public final class PlayerActivity extends Activity {
         if (prefs.orientationChosen() == Prefs.TURN_PORTRAIT) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
         remote = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_TYPE_MASK)
                 == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
+        if (getIntent().getBooleanExtra(X_REMOTE, false)) remote = true; // a remote opened this, whatever the device is
         readIntent(getIntent());
         buildViews();
         setContentView(root);
@@ -1021,6 +1022,8 @@ public final class PlayerActivity extends Activity {
                 }
                 if (state == Player.STATE_BUFFERING && hasPlayed && player != null && player.getPlayWhenReady()) noteStall();
                 if (state == Player.STATE_ENDED) {
+                    // The show caught up on is over: the channel carries on as it is now.
+                    if (past != null) { Iptv.Channel c = Iptv.of(PlayerActivity.this).channel(liveKey); main.post(() -> { if (!isFinishing() && past != null) tune(c); }); return; }
                     markFinished();
                     boolean bedtime = sleepAfterThis;
                     if (bedtime) clearSleep();
@@ -1686,6 +1689,7 @@ public final class PlayerActivity extends Activity {
             return true;
         }
         boolean barUp = bar.getVisibility() == View.VISIBLE;
+        if (e.getAction() == KeyEvent.ACTION_UP && live != null && live.onKeyUp(e)) return true;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         if (code != KeyEvent.KEYCODE_BACK) remote = true;
         if (live != null && !barUp) {
@@ -1784,7 +1788,7 @@ public final class PlayerActivity extends Activity {
         @Override public void run() {
             long now = android.os.SystemClock.elapsedRealtime();
             // Only what has just played counts: a pause, a stall or a wait for the stream doesn't.
-            if (liveKey != null && player != null && player.isPlaying() && liveCountedAt > 0) {
+            if (liveKey != null && past == null && player != null && player.isPlaying() && liveCountedAt > 0) {
                 LiveWatch.of(PlayerActivity.this).played(Iptv.of(PlayerActivity.this).channel(liveKey), Math.min(now - liveCountedAt, LIVE_COUNT_MS * 2));
             }
             liveCountedAt = now;
@@ -1806,7 +1810,7 @@ public final class PlayerActivity extends Activity {
         if (what == android.view.MotionEvent.ACTION_DOWN) {
             float edge = getResources().getDisplayMetrics().density * 48;
             swipeX = e.getX(); swipeY = e.getY();
-            swipeOn = liveKey != null && live != null && live.state() != LiveControls.GUIDE && bar.getVisibility() != View.VISIBLE
+            swipeOn = liveKey != null && live != null && live.state() != LiveControls.GUIDE && live.state() != LiveControls.SIDE && bar.getVisibility() != View.VISIBLE
                     && swipeY > edge && swipeY < root.getHeight() - edge;
             return false;
         }
@@ -1832,10 +1836,17 @@ public final class PlayerActivity extends Activity {
     /** The channels up and down step through: the group it was chosen from (favorites, recents, or a provider's group). */
     private List<Iptv.Channel> lineUp() {
         Iptv tv = Iptv.of(this);
-        if (LiveTv.FAVORITES.equals(liveGroup)) return tv.favorites();
         if (LiveTv.RECENT.equals(liveGroup)) return tv.recent();
-        return tv.inGroup(liveGroup);
+        if (LiveTv.FAVORITES.equals(liveGroup)) return tv.inOrder(tv.favorites());
+        // Kept as it was when the group was opened: with the ones watched last on top, the next channel would move at every press.
+        if (line == null || !liveGroup.equals(lineOf)) {
+            line = tv.inOrder(LiveTv.ALL.equals(liveGroup) ? tv.everything() : tv.inGroup(liveGroup));
+            lineOf = liveGroup;
+        }
+        return line;
     }
+    private List<Iptv.Channel> line;
+    private String lineOf;
 
     private void stepChannel(int by) {
         List<Iptv.Channel> line = lineUp();
@@ -1867,15 +1878,45 @@ public final class PlayerActivity extends Activity {
 
     /** Changes channel without leaving the player. */
     private void tune(Iptv.Channel c) {
-        if (c == null || c.key.equals(liveKey) && player != null && player.isPlaying()) return;
+        if (c == null || past == null && c.key.equals(liveKey) && player != null && player.isPlaying()) return;
+        past = null;
+        change(c, c.url);
+    }
+
+    /** A show from a channel that keeps them, from {@code from} on; null while the channel plays live. */
+    private LiveGuide.Show past;
+    private long pastFrom;
+
+    /**
+     * Plays a show already over. Each provider hands over the piece asked for and little else,
+     * so moving about in it is asking again from another moment.
+     */
+    private void catchUp(Iptv.Channel c, LiveGuide.Show s, long from) {
+        if (c == null || s == null) return;
+        Iptv.Source src = null;
+        for (Iptv.Source each : Iptv.of(this).sources()) if (each.id.equals(c.source)) src = each;
+        long now = System.currentTimeMillis();
+        from = Math.max(s.start, from);
+        if (from >= Math.min(s.end, now) - 5_000) { past = null; liveKey = ""; tune(c); return; } // past its end is the channel as it is now
+        String at = CatchUp.on(c, src, from, s.end, now);
+        if (at.isEmpty()) { say(getString(R.string.live_cant_wind), 2500); return; }
+        past = s;
+        pastFrom = from;
+        change(c, at);
+    }
+
+    /** Counts a channel as watched once it has been on long enough to be one the viewer meant. */
+    private final Runnable watchedNow = () -> { Iptv.Channel c = liveKey == null ? null : Iptv.of(this).channel(liveKey); if (c != null) Iptv.of(this).watched(c); };
+
+    private void change(Iptv.Channel c, String address) {
         liveKey = c.key;
         liveCountedAt = android.os.SystemClock.elapsedRealtime(); // the new channel's count starts here
-        url = c.url;
+        url = address;
         title = c.name;
         headers.clear();
         headers.putAll(c.headerMap());
         spares.clear();
-        for (String other : LiveTv.otherWays(this, c)) {
+        if (past == null) for (String other : LiveTv.otherWays(this, c)) {
             Bundle b = new Bundle();
             b.putString(X_URL, other);
             b.putBundle(X_HEADERS, new Bundle());
@@ -1884,7 +1925,9 @@ public final class PlayerActivity extends Activity {
         sourceCount = 1 + spares.size();
         sourceNumber = 1;
         if (nameView != null) nameView.setText(c.name);
-        Iptv.of(this).watched(c);
+        main.removeCallbacks(watchedNow);
+        int wait = new LiveSet(this).num("recentAfter");
+        if (wait == 0) Iptv.of(this).watched(c); else main.postDelayed(watchedNow, wait * 1000L);
         main.removeCallbacks(slowStart);
         if (player != null) { player.release(); player = null; }
         startPlayer(0);
@@ -1917,10 +1960,24 @@ public final class PlayerActivity extends Activity {
                 if (what == LiveControls.PICTURE) choosePicture();
                 else pickTrack(what == LiveControls.CAPTIONS ? C.TRACK_TYPE_TEXT : C.TRACK_TYPE_AUDIO);
             }
-            @Override public boolean canSeek() { return player != null && player.isCurrentMediaItemSeekable() && player.getDuration() > 30_000; }
+            @Override public void leave() {
+                HomeActivity.lastBackAt = android.os.SystemClock.uptimeMillis(); // a second Back right after is the home screen, as everywhere
+                finish();
+            }
+            @Override public void catchUp(Iptv.Channel c, LiveGuide.Show s, String group) { liveGroup = group == null ? "" : group; PlayerActivity.this.catchUp(c, s, s.start); }
+            @Override public LiveGuide.Show past() { return past; }
+            @Override public long pastAt() { return pastFrom + (player == null ? 0 : Math.max(0, player.getCurrentPosition())); }
+            @Override public boolean byFinger() { return !remote; }
+            @Override public boolean canSeek() { return past != null || player != null && player.isCurrentMediaItemSeekable() && player.getDuration() > 30_000; }
             @Override public void seekBy(long ms) {
                 if (player == null) return;
+                if (past != null && !(player.isCurrentMediaItemSeekable() && player.getDuration() > 30_000)) {
+                    Iptv.Channel c = Iptv.of(PlayerActivity.this).channel(liveKey);
+                    PlayerActivity.this.catchUp(c, past, pastAt() + ms);
+                    return;
+                }
                 long to = player.getCurrentPosition() + ms, end = player.getDuration();
+                if (past != null) { player.seekTo(Math.max(0, Math.min(to, end - 1000))); return; }
                 // On past what has been sent is the live edge itself.
                 if (ms > 0 && end > 0 && to >= end - 4_000) player.seekToDefaultPosition(); else player.seekTo(Math.max(0, to));
             }

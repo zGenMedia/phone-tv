@@ -324,10 +324,14 @@ body.picking #foot { display:none; }
 #player.live-player .top { transition:opacity .25s; }
 .live-banner { position:absolute; left:0; right:0; bottom:0; display:flex; flex-wrap:wrap; gap:16px 28px; align-items:flex-end; padding:70px 28px calc(24px + env(safe-area-inset-bottom)); background:linear-gradient(0deg, rgba(0,0,0,.88), rgba(0,0,0,.6) 60%, transparent); transition:opacity .25s; }
 .live-player.idle { cursor:none; } .live-player.idle .live-banner, .live-player.idle .top { opacity:0; pointer-events:none; }
-.live-info { flex:1 1 320px; min-width:0; display:flex; gap:16px; align-items:center; } .live-info .ch-logo { width:96px; height:66px; font-size:24px; }
+.live-info { flex:1 1 420px; min-width:0; display:flex; gap:16px; align-items:center; } .live-info .ch-logo { width:96px; height:66px; font-size:24px; }
 .live-words { flex:1; min-width:0; max-width:620px; display:grid; gap:4px; } .live-title { font-size:clamp(19px, 2.4vw, 28px); font-weight:700; line-height:1.2; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 .live-mid { position:absolute; inset:0; display:grid; place-items:center; padding:80px 16px 16px; pointer-events:none; } .live-mid .panel { pointer-events:auto; z-index:2; }
 .live-mid:has(.panel) ~ .live-banner { display:none; }
+.live-list { position:absolute; left:0; top:0; bottom:0; z-index:3; width:min(360px, 86vw); overflow-y:auto; box-sizing:border-box; padding:14px 10px calc(14px + env(safe-area-inset-bottom)); background:rgba(12,14,19,.92); }
+.live-pick { display:grid; gap:3px; width:100%; padding:9px 12px; border:0; border-radius:10px; background:none; color:var(--text); text-align:left; cursor:pointer; outline:none; } .live-pick.on > :first-child { font-weight:700; } .live-pick .dim { font-size:13px; }
+.live-pick:focus { background:var(--text); color:#10131a; } .live-pick:focus .dim { color:#4a5060; } .live-pick:focus .live-bar { background:rgba(0,0,0,.2); } .live-pick:focus .live-bar i { background:#10131a; } @media (hover:hover) { .live-pick:not(:focus):hover { background:var(--soft); } }
+.live-dial { position:absolute; right:28px; top:80px; z-index:4; padding:10px 20px; border-radius:14px; background:rgba(12,14,19,.85); font-size:32px; font-weight:700; }
 .live-spin { width:44px; height:44px; border-radius:50%; border:4px solid rgba(255,255,255,.2); border-top-color:#fff; animation:turn 1s linear infinite; } @keyframes turn { to { transform:rotate(360deg); } }
 @media (max-width:700px) { .live-banner { padding:60px 16px calc(18px + env(safe-area-inset-bottom)); } .live-info { flex-basis:100%; } .live-info .ch-logo { width:72px; height:50px; } .live-banner .pill { padding:9px 13px; font-size:14px; } }
 .live-lists .line { flex-wrap:wrap; } .live-lists .line > :first-child { flex:1 1 260px; }

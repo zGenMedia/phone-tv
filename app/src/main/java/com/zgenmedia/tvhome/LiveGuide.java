@@ -146,7 +146,7 @@ final class LiveGuide {
                 // A playlist that names no guide reads the one set in Settings › TV guide, if there is one.
                 if (address.isEmpty()) address = new Prefs(context).epgUrl().trim();
                 File f = file(s.id);
-                if (address.isEmpty() || (f.exists() && System.currentTimeMillis() - f.lastModified() < FRESH_FOR)) continue;
+                if (address.isEmpty() || (f.exists() && System.currentTimeMillis() - f.lastModified() < new LiveSet(context).num("guideEvery") * HOUR)) continue;
                 try {
                     fetch(s, address, f);
                     changed = true;
@@ -164,6 +164,35 @@ final class LiveGuide {
             }
             for (Runnable r : run) main.post(r);
         }, "phonetv-live-guide").start();
+    }
+
+    /** Fetches every guide again now, fresh or not. */
+    void again(Runnable done) {
+        for (Iptv.Source s : Iptv.of(context).sources()) {
+            File f = file(s.id);
+            // Its age is what says it is fresh. The guide itself stays in use until the new one is in.
+            if (f.exists() && !f.setLastModified(1)) android.util.Log.w("PhoneTV", "couldn't age " + f);
+        }
+        refresh(done);
+    }
+
+    /** Throws away every guide on the device. */
+    synchronized void clear() {
+        for (Iptv.Source s : Iptv.of(context).sources()) {
+            //noinspection ResultOfMethodCallIgnored
+            file(s.id).delete();
+        }
+        byChannel.clear();
+    }
+
+    /** When the oldest guide in use was fetched; 0 with none. */
+    long fetchedAt() {
+        long t = 0;
+        for (Iptv.Source s : Iptv.of(context).sources()) {
+            long f = file(s.id).lastModified();
+            if (f > 1 && (t == 0 || f < t)) t = f;
+        }
+        return t;
     }
 
     /** The guide's file goes with its playlist. (Not locked: the playlists call this while holding their own.) */
@@ -193,7 +222,7 @@ final class LiveGuide {
                 break;
             }
             try (InputStream in = opened(new Capped(http.getInputStream(), TOO_BIG))) {
-                write(read(in, Iptv.of(context).channels(s.id), s.shiftMinutes * MINUTE, System.currentTimeMillis()), into);
+                write(read(in, Iptv.of(context).channels(s.id), s.shiftMinutes * MINUTE, System.currentTimeMillis(), new LiveSet(context).num("past")), into);
             }
         } finally {
             if (http != null) http.disconnect();
@@ -218,6 +247,13 @@ final class LiveGuide {
      * @return channel key to its shows, in order
      */
     static Map<String, List<Show>> read(InputStream in, List<Iptv.Channel> channels, long shiftMs, long now) throws IOException, XmlPullParserException {
+        return read(in, channels, shiftMs, now, 0);
+    }
+
+    /** As above, going back this many more days on the channels that can be watched after the fact. */
+    static Map<String, List<Show>> read(InputStream in, List<Iptv.Channel> channels, long shiftMs, long now, int past) throws IOException, XmlPullParserException {
+        java.util.Set<String> keeps = new java.util.HashSet<>();
+        for (Iptv.Channel c : channels) if (c.archiveDays > 0) keeps.add(c.key);
         Map<String, List<String>> byId = new HashMap<>(), byName = new HashMap<>();
         for (Iptv.Channel c : channels) {
             if (!c.tvgId.isEmpty()) put(byId, c.tvgId.trim().toLowerCase(Locale.ROOT), c.key);
@@ -250,7 +286,14 @@ final class LiveGuide {
                 if (keys == null) keys = byId.get(channel.trim().toLowerCase(Locale.ROOT)); // a guide with no channel list
                 long start = Epg.time(nz(x.getAttributeValue(null, "start"))) + shiftMs;
                 long end = Epg.time(nz(x.getAttributeValue(null, "stop"))) + shiftMs;
-                if (keys == null || start <= 0 || end <= start || end < from || start > to) { skip(x); continue; }
+                if (keys == null || start <= 0 || end <= start || end < from - past * 24 * HOUR || start > to) { skip(x); continue; }
+                if (end < from) {
+                    // Over a while ago: only worth keeping where the provider keeps the show itself.
+                    List<String> able = new ArrayList<>();
+                    for (String k : keys) if (keeps.contains(k)) able.add(k);
+                    if (able.isEmpty()) { skip(x); continue; }
+                    keys = able;
+                }
                 Show s = new Show();
                 s.start = start;
                 s.end = end;
@@ -386,7 +429,7 @@ final class LiveGuide {
     private synchronized void readAll() {
         readFiles = true;
         byChannel.clear();
-        long from = System.currentTimeMillis() - KEEP_BEHIND;
+        long from = System.currentTimeMillis() - KEEP_BEHIND - new LiveSet(context).num("past") * 24 * HOUR;
         for (Iptv.Source src : Iptv.of(context).sources()) {
             File f = file(src.id);
             if (!f.exists()) continue;

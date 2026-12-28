@@ -150,6 +150,7 @@ public class DesktopApp extends Application {
         stage.setOnCloseRequest(e -> { player.close(); Platform.exit(); System.exit(0); });
         if (launcher.fullAtStart()) stage.setFullScreen(true);
         stage.show();
+        live.starting();
         account = new DesktopAccount(this);
         go("For you");
         if (System.getProperty("phonetv.selftest") != null) { selfTest(new File(System.getProperty("phonetv.selftest"))); return; }
@@ -262,7 +263,7 @@ public class DesktopApp extends Application {
 
     private void back() {
         if (root.getChildren().size() > 1 && playerPage == null) { root.getChildren().remove(root.getChildren().size() - 1); return; } // a notice
-        if (playerPage != null) { closePlayer(); return; }
+        if (playerPage != null) { if (!live.back()) closePlayer(); return; }
         if (stage.isFullScreen()) { stage.setFullScreen(false); return; }
         if (pages.size() > 1) { pages.pop(); shell.setCenter(pages.peek()); }
     }
