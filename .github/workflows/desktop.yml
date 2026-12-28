@@ -22,9 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-2022, kind: windows }
-          - { os: macos-15-intel, kind: mac-intel, vlc: intel64 }
-          - { os: macos-15, kind: mac-arm64, vlc: arm64 }
+          - { os: macos-14, kind: mac-arm64, vlc: arm64 }
+          - { os: macos-26, kind: mac-arm64, vlc: arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -123,16 +122,18 @@ jobs:
           name: check-${{ matrix.kind }}
           path: selftest*
           retention-days: 7
+          overwrite: true
 
       - uses: actions/upload-artifact@v4
         with:
           name: phone-tv-${{ matrix.kind }}
           path: dist/*
           retention-days: 14
+          overwrite: true
 
   release:
     needs: build
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -149,7 +150,7 @@ jobs:
         run: |
           v=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle)
           ls -la got
-          ls got/*.msi > /dev/null 2>&1 || { echo "::error::No Windows installer was built"; exit 1; }
+          ls got/*.dmg > /dev/null
           tag="desktop-v$v"
           notes="Phone TV $v for Windows and Mac. Java and VLC's engine are included. The installers aren't code signed yet: on Windows choose More info, then Run anyway; on a Mac open System Settings, Privacy and Security, and choose Open Anyway."
           if gh release view "$tag" > /dev/null 2>&1; then gh release upload "$tag" got/* --clobber
