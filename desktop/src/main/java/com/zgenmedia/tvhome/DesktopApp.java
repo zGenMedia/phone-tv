@@ -151,6 +151,7 @@ public class DesktopApp extends Application {
         if (launcher.fullAtStart()) stage.setFullScreen(true);
         stage.show();
         live.starting();
+        live.watchReminders();
         account = new DesktopAccount(this);
         go("For you");
         if (System.getProperty("phonetv.selftest") != null) { selfTest(new File(System.getProperty("phonetv.selftest"))); return; }
@@ -261,8 +262,13 @@ public class DesktopApp extends Application {
     /** A page opened from another: Back (Esc, Backspace or the mouse's back button) returns. */
     void push(Node page) { pages.push(page); shell.setCenter(page); Platform.runLater(() -> focusFirst(page)); }
 
+    /** A box is up over a film or a channel: the keys are for it. */
+    private boolean boxOverPlayer() {
+        return playerPage != null && root.getChildren().get(root.getChildren().size() - 1).getStyleClass().contains("shade");
+    }
+
     private void back() {
-        if (root.getChildren().size() > 1 && playerPage == null) { root.getChildren().remove(root.getChildren().size() - 1); return; } // a notice
+        if (boxOverPlayer() || root.getChildren().size() > 1 && playerPage == null) { root.getChildren().remove(root.getChildren().size() - 1); return; } // a notice
         if (playerPage != null) { if (!live.back()) closePlayer(); return; }
         if (stage.isFullScreen()) { stage.setFullScreen(false); return; }
         if (pages.size() > 1) { pages.pop(); shell.setCenter(pages.peek()); }
@@ -272,7 +278,7 @@ public class DesktopApp extends Application {
         boolean typing = e.getTarget() instanceof TextField;
         if (e.getCode() == KeyCode.F11) { stage.setFullScreen(!stage.isFullScreen()); e.consume(); return; }
         if (e.getCode() == KeyCode.ESCAPE || (e.getCode() == KeyCode.BACK_SPACE && !typing)) { back(); e.consume(); return; }
-        if (playerPage != null && !typing) { playerKeys(e); return; }
+        if (playerPage != null && !typing && !boxOverPlayer()) { playerKeys(e); return; }
         if (e.getCode().isArrowKey() && !e.isShortcutDown() && !e.isAltDown() && !e.isShiftDown() && arrow(e)) { e.consume(); return; }
         if (e.getCode() == KeyCode.ENTER && e.getTarget() instanceof Button) { ((Button) e.getTarget()).fire(); e.consume(); return; }
         if (e.isShortcutDown() && e.getCode() == KeyCode.F) { search.requestFocus(); e.consume(); }

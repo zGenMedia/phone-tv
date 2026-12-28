@@ -17,7 +17,7 @@ window.PhoneTVLive = function (kit) {
   try { store = JSON.parse(localStorage.getItem('phonetv.live') || 'null'); } catch (e) { store = null; }
   function shape(s) {
     s = s && typeof s === 'object' ? s : {};
-    ['playlists', 'favs', 'hidden', 'hiddenGroups', 'recent', 'locked', 'unlocked'].forEach(function (k) { if (!Array.isArray(s[k])) s[k] = []; });
+    ['playlists', 'favs', 'hidden', 'hiddenGroups', 'recent', 'locked', 'unlocked', 'reminders'].forEach(function (k) { if (!Array.isArray(s[k])) s[k] = []; });
     if (!s.passed || typeof s.passed !== 'object') s.passed = {}; // the app's guide settings this version has no use for: handed back as they came
     return s;
   }
@@ -304,7 +304,7 @@ window.PhoneTVLive = function (kit) {
       var got = reader.end(), n = Object.keys(got).length; if (!n) throw problem('answer', 'That guide has nothing for these channels.');
       (channels[p.id] || []).forEach(function (c) { delete shows[c.key]; });
       Object.keys(got).forEach(function (k) { shows[k] = got[k]; });
-      guideAt[p.id] = Date.now(); p.guideError = ''; keep(true);
+      follow(); guideAt[p.id] = Date.now(); p.guideError = ''; keep(true);
       return put('tv:' + p.id, { at: guideAt[p.id], shows: got });
     });
   }
@@ -525,7 +525,7 @@ window.PhoneTVLive = function (kit) {
       (shows[c.key] || []).forEach(function (s) {
         if (s.e <= from || s.s >= from + SPAN) return; any = true;
         var a = Math.max(s.s, from), z = Math.min(s.e, from + SPAN), live = s.s <= now && s.e > now;
-        var b = button('live-show' + (live ? ' now' : s.e <= now ? ' past' : ''), s.t || 'No title', function () { if (live) play(c, list); else about(c, s, list); });
+        var b = button('live-show' + (live ? ' now' : s.e <= now ? ' past' : ''), (s.s > now && reminded(c.key, s.s) ? '\u23F0 ' : '') + (s.t || 'No title'), function () { if (live) play(c, list); else about(c, s, list); });
         b.style.left = (a - from) / SPAN * 100 + '%'; b.style.width = 'calc(' + (z - a) / SPAN * 100 + '% - 4px)'; b.title = s.t + '  ' + clock(s.s) + ' to ' + clock(s.e);
         if (live) b.appendChild(bar(s)); track.appendChild(b);
       });
@@ -537,9 +537,58 @@ window.PhoneTVLive = function (kit) {
   }
 
   function about(c, s, list) {
-    var box = el('div', 'stack'); box.appendChild(el('div', 'dim', c.name + '  \u00b7  ' + clock(s.s) + ' to ' + clock(s.e)));
+    var ahead = s.s > Date.now(), box = el('div', 'stack'); box.appendChild(el('div', 'dim', c.name + '  \u00b7  ' + clock(s.s) + ' to ' + clock(s.e)));
     if (s.p) box.appendChild(el('div', null, s.p)); if (s.d) box.appendChild(el('div', null, s.d));
-    notice(s.t || c.name, box, (pastUrl(c, s.s, s.e) ? [['Watch from the start', function () { play(c, list, s); }]] : []).concat([['Watch this channel', function () { play(c, list); }]]));
+    notice(s.t || c.name, box, (ahead ? [[reminded(c.key, s.s) ? 'Remove the reminder' : 'Remind me', function () { remind(c, s); }]] : []).concat(pastUrl(c, s.s, s.e) ? [['Watch from the start', function () { play(c, list, s); }]] : []).concat([['Watch this channel', function () { play(c, list); }]]));
+  }
+  function reminded(key, at) { return store.reminders.some(function (r) { return r.c === key && r.s === at; }); }
+  function remind(c, s) {
+    var had = reminded(c.key, s.s);
+    store.reminders = store.reminders.filter(function (r) { return r.c !== c.key || r.s !== s.s; });
+    if (!had) store.reminders.push({ c: c.key, n: c.name, t: s.t, s: s.s, e: s.e });
+    keep(true); redraw();
+    // Asked for here, on a press, since that is the only time a browser listens.
+    if (!had && window.Notification && Notification.permission === 'default') { try { Notification.requestPermission(); } catch (e) { /* an old browser: the box on the page does it */ } }
+  }
+  /** Looks for a show that is about to start. A page can only do this while it is open. */
+  function due() {
+    if (!store.reminders.length || kit.noticeOpen()) return;
+    var now = Date.now(), lead = (store.remind == null ? 2 : store.remind) * MIN;
+    var kept = store.reminders.filter(function (r) { return r.e > now; }), hit = kept.filter(function (r) { return r.s - lead <= now; }).sort(function (a, b) { return a.s - b.s; })[0];
+    if (hit) kept.splice(kept.indexOf(hit), 1);
+    if (kept.length !== store.reminders.length) { store.reminders = kept; keep(true); }
+    if (!hit) return;
+    var line = (hit.s <= now ? 'On now since ' : 'Starts at ') + clock(hit.s) + ' on ' + hit.n;
+    function watch() {
+      ready().then(function () {
+        var c = byKey[hit.c]; if (!c) { notice(hit.t, 'That channel is no longer in your playlists.'); return; }
+        function go() { var all = listOf(groupOf(c), groups()); if (watching) { watching.to(c); return; } kit.closePlayer(); play(c, all.length ? all : [c]); }
+        if (shut(groupOf(c))) askPin(go); else go();
+      });
+    }
+    notice(hit.t, line, [['Watch', watch]]);
+    if (document.hidden && window.Notification && Notification.permission === 'granted') {
+      try { var n = new Notification(hit.t, { body: line, icon: 'icon-192.png', tag: hit.c + hit.s }); n.onclick = function () { window.focus(); n.close(); }; } catch (e) { /* phones want a service worker for this */ }
+    }
+    redraw();
+  }
+  setInterval(due, 10000);
+  /** Guides change: a show that has moved by a few hours takes its reminder along. */
+  function follow() {
+    store.reminders.forEach(function (r) {
+      var best = (shows[r.c] || []).filter(function (s) { return s.t === r.t && Math.abs(s.s - r.s) <= 6 * HOUR; }).sort(function (a, b) { return Math.abs(a.s - r.s) - Math.abs(b.s - r.s); })[0];
+      if (best) { r.s = best.s; r.e = best.e; }
+    });
+  }
+  function reminderList(again) {
+    var body = el('div', 'stack');
+    if (!store.reminders.length) body.appendChild(el('div', 'dim', 'None yet. In the guide, click a show that hasn\u2019t started.'));
+    store.reminders.slice().sort(function (a, b) { return a.s - b.s; }).forEach(function (r) {
+      var line = el('div', 'line split'), w = el('div'); w.appendChild(el('div', null, r.t)); w.appendChild(el('div', 'dim', new Date(r.s).toLocaleDateString([], { weekday: 'short' }) + ' ' + clock(r.s) + '  ' + r.n)); line.appendChild(w);
+      line.appendChild(button('pill', 'Remove', function () { store.reminders = store.reminders.filter(function (x) { return x.c !== r.c || x.s !== r.s; }); keep(true); again(); reminderList(again); }));
+      body.appendChild(line);
+    });
+    notice('Reminders', body);
   }
   function channelMenu(c, list, box) {
     var body = el('div', 'stack live-day'), now = Date.now(), any = false;
@@ -601,8 +650,12 @@ window.PhoneTVLive = function (kit) {
       (function keysLine() {
         var tv = store.keys !== 'earlier'; how.textContent = '';
         how.appendChild(button('pill', 'Keys while watching: ' + (tv ? 'TV box' : 'Earlier'), function () { store.keys = tv ? 'earlier' : 'box'; keep(true); keysLine(); how.firstChild.focus(); }));
+        var lead = store.remind == null ? 2 : store.remind, all = [0, 2, 5, 10], bells = button('pill', 'Reminders: ' + store.reminders.length, function () { reminderList(keysLine); });
+        how.appendChild(bells);
+        how.appendChild(button('pill', 'Remind me: ' + (lead ? lead + ' minutes before' : 'when it starts'), function () { store.remind = all[(all.indexOf(lead) + 1) % all.length]; keep(true); keysLine(); how.lastChild.focus(); }));
         says.textContent = tv ? 'Up and Down change channel, Left opens the channel list, Right goes to the last channel, Enter shows the last channels, comma and period look at the next one without changing. Tab reaches the buttons.'
           : 'Up and Down change channel, Left and Right move along the buttons.';
+        says.textContent += ' Reminders show while Phone TV is open in a tab.';
       })();
     }
     box.appendChild(el('h2', null, none ? 'Add a playlist' : 'Add another'));

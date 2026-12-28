@@ -545,6 +545,22 @@ final class LiveTv {
 
     // ------------------------------------------------------------ playing
 
+    /** A channel by its key, from a reminder. A locked group still wants its PIN. */
+    void watch(final String key) {
+        final Iptv tv = Iptv.of(a);
+        Thread t = new Thread(() -> {
+            tv.channels(); // read off the screen's thread: a big playlist takes a moment
+            a.main.post(() -> {
+                if (a.isFinishing()) return;
+                final Iptv.Channel c = tv.channel(key);
+                if (c == null) { a.toast(a.getString(R.string.remind_gone)); return; }
+                if (tv.locked(c.group)) withPin(() -> play(a, c, c.group)); else play(a, c, c.group);
+            });
+        }, "phonetv-reminded");
+        t.setDaemon(true);
+        t.start();
+    }
+
     /** What Live TV does when Phone TV starts, for those who asked for it in Settings › Live TV. */
     static void starting(final HomeActivity a, final boolean mayPlay) {
         final LiveSet set = new LiveSet(a);

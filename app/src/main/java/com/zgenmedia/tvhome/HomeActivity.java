@@ -350,6 +350,7 @@ public class HomeActivity extends Activity {
         studios = new Studios(this);
         heroMood = new HeroMood(this, new HeroMood.WikidataSource());
         updater = new Updater(this);
+        ReminderAlarm.start(this);
 
         try { HttpResponseCache.install(new File(getCacheDir(), "http"), 20L * 1024 * 1024); }
         catch (IOException ignored) { /* runs fine uncached */ }
@@ -5562,6 +5563,13 @@ public class HomeActivity extends Activity {
 
     /** Opens what a link points at. True when the intent was one of ours, whether or not it was usable. */
     private boolean openShared(Intent intent) {
+        // Watch, on a reminder: the channel, once this screen is up.
+        final String watch = intent == null ? null : intent.getStringExtra(ReminderAlarm.X_WATCH);
+        if (watch != null) {
+            intent.removeExtra(ReminderAlarm.X_WATCH);
+            main.post(() -> liveTv().watch(watch));
+            return true;
+        }
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return false;
         Uri link = intent.getData();
         // An add-on's "Install" button (stremio://…/manifest.json), after setting it up on its page.

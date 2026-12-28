@@ -73,6 +73,7 @@ final class DesktopLive {
     private final android.content.SharedPreferences own;
     /** The buttons, the order and the names: the same choices the phone and TV app has. */
     private final LiveSet set;
+    private final Reminders reminders;
     /** Groups opened with the PIN since Phone TV started. */
     private final Set<String> opened = new HashSet<>();
 
@@ -94,6 +95,7 @@ final class DesktopLive {
         guide = LiveGuide.of(app.ctx);
         own = app.ctx.getSharedPreferences("desktop", 0);
         set = new LiveSet(app.ctx);
+        reminders = new Reminders(app.ctx);
         shelf = own.getString("liveShelf", ALL);
         shelves.getStyleClass().add("shelves");
         shelves.setPrefWidth(240);
@@ -311,6 +313,7 @@ final class DesktopLive {
                 status.setText(told != null ? told : app.ctx.getString(R.string.live_guide_loading));
                 if (told != null && all) app.notice("That playlist didn't load", told);
                 guide.refresh(() -> {
+                    reminders.follow(guide);
                     if (told == null) status.setText(guide.any() ? "" : app.ctx.getString(R.string.live_guide_none));
                     list.refresh();
                 });
@@ -407,11 +410,13 @@ final class DesktopLive {
             times.getChildren().clear();
             long t = now(), end = from + 14 * HALF;
             boolean any = false;
+            Set<String> reminded = new HashSet<>();
+            for (Reminders.Item i : reminders.all()) reminded.add(i.channel + "@" + i.start);
             for (LiveGuide.Show s : guide.shows(c.key)) {
                 if (s.end <= from || s.start >= end) continue;
                 any = true;
                 double x = Math.max(0, (s.start - from) / (double) MINUTE * PER_MINUTE), to = (s.end - from) / (double) MINUTE * PER_MINUTE;
-                Label box = new Label(s.title);
+                Label box = new Label((s.start > t && reminded.contains(c.key + "@" + s.start) ? "\u23F0 " : "") + s.title);
                 box.getStyleClass().add("show");
                 if (s.on(t)) box.getStyleClass().add("now");
                 box.setLayoutX(x + 1);
@@ -434,8 +439,62 @@ final class DesktopLive {
     private void about(Iptv.Channel c, LiveGuide.Show s) {
         String when = clock(s.start) + " to " + clock(s.end) + "  \u00B7  " + c.name;
         app.notice(s.title, when + (s.season > 0 && s.episode > 0 ? "  \u00B7  S" + s.season + " E" + s.episode : "") + (s.about.isEmpty() ? "" : "\n\n" + s.about),
-                CatchUp.has(c, s, now()) ? new Object[]{app.ctx.getString(R.string.live_from_start), (Runnable) () -> playPast(c, s), app.ctx.getString(R.string.live_go_live), (Runnable) () -> play(c)}
+                s.start > now() ? new Object[]{app.ctx.getString(reminders.has(c.key, s.start) ? R.string.remind_off : R.string.remind_me), (Runnable) () -> remind(c, s), "Watch now", (Runnable) () -> play(c)}
+                        : CatchUp.has(c, s, now()) ? new Object[]{app.ctx.getString(R.string.live_from_start), (Runnable) () -> playPast(c, s), app.ctx.getString(R.string.live_go_live), (Runnable) () -> play(c)}
                         : new Object[]{"Watch the channel now", (Runnable) () -> play(c)});
+    }
+
+    private void remind(Iptv.Channel c, LiveGuide.Show s) {
+        app.say(app.ctx.getString(reminders.flip(c, s) ? R.string.remind_set : R.string.remind_removed, s.title));
+        list.refresh();
+    }
+
+    /** Looks every few seconds for a show that is about to start, whatever page or film is up. */
+    void watchReminders() {
+        Timeline t = new Timeline(new KeyFrame(Duration.seconds(10), e -> {
+            for (Reminders.Item i : reminders.due(now())) {
+                app.notice(i.title, Reminders.line(app.ctx, i, now()), app.ctx.getString(R.string.remind_watch), (Runnable) () -> watch(i.channel));
+                if (showing()) list.refresh();
+            }
+        }));
+        t.setCycleCount(Animation.INDEFINITE);
+        t.play();
+    }
+
+    private void watch(String key) {
+        app.io.execute(() -> {
+            tv.channels();
+            final Iptv.Channel c = tv.channel(key);
+            final List<Iptv.Channel> beside = c == null ? null : tv.inOrder(tv.inGroup(c.group));
+            Platform.runLater(() -> {
+                if (c == null) { app.say(app.ctx.getString(R.string.remind_gone)); return; }
+                Runnable go = () -> {
+                    if (!on()) app.closePlayer(); // a film was on: it stops where it is, and remembers
+                    if (!DesktopPlayer.ready()) { play(c); return; }
+                    line = new ArrayList<>(beside);
+                    if (!on()) build();
+                    side.setVisible(false);
+                    tune(c);
+                };
+                if (tv.locked(c.group) && !opened.contains(c.group)) askPin(go); else go.run();
+            });
+        });
+    }
+
+    /** Every reminder, each with a way to take it off. */
+    private void listReminders(Runnable again) {
+        List<Reminders.Item> all = reminders.all();
+        VBox rows = new VBox(8);
+        for (Reminders.Item i : all) {
+            Label what = text(i.title + "\n" + new SimpleDateFormat("EEE ", Locale.getDefault()).format(new Date(i.start)) + clock(i.start) + "  " + i.channelName, null);
+            HBox.setHgrow(what, Priority.ALWAYS);
+            what.setMaxWidth(Double.MAX_VALUE);
+            HBox row = new HBox(10, what);
+            row.getChildren().add(app.pill("Remove", () -> { reminders.remove(i); rows.getChildren().remove(row); again.run(); }));
+            row.setAlignment(Pos.CENTER_LEFT);
+            rows.getChildren().add(row);
+        }
+        app.sheet(text(app.ctx.getString(R.string.set_live_reminders), "h2"), all.isEmpty() ? text(app.ctx.getString(R.string.remind_none) + ". " + app.ctx.getString(R.string.set_live_reminders_hint).replace("press OK on", "click"), "dim") : rows);
     }
 
     private void item(ContextMenu m, String words, Runnable act) {
@@ -648,6 +707,12 @@ final class DesktopLive {
                 app.pill("Keys while watching: " + app.ctx.getString(set.box() ? R.string.live_buttons_box : R.string.live_buttons_earlier), () -> { set.set("style", set.box() ? LiveSet.EARLIER : LiveSet.BOX); again.run(); }),
                 app.pill(app.ctx.getString(R.string.set_live_sort) + ": " + orders[set.num("sort")], () -> { set.set("sort", (set.num("sort") + 1) % orders.length); again.run(); }),
                 app.pill(app.ctx.getString(R.string.set_live_last) + ": " + (set.on("last") ? "on" : "off"), () -> { set.set("last", set.on("last") ? 0 : 1); again.run(); })));
+        int[] before = {0, 2, 5, 10};
+        int lead = 0;
+        for (int i = 0; i < before.length; i++) if (before[i] == set.num("remind")) lead = i;
+        final int next = before[(lead + 1) % before.length];
+        into.getChildren().add(new HBox(10, app.pill(app.ctx.getString(R.string.set_live_reminders) + ": " + reminders.all().size(), () -> listReminders(again)),
+                app.pill("Remind me: " + (before[lead] == 0 ? "when it starts" : before[lead] + " minutes before"), () -> { set.set("remind", next); again.run(); })));
         TextField trims = new TextField(set.trims());
         trims.getStyleClass().add("field");
         trims.setPromptText(app.ctx.getString(R.string.set_live_trims_example));

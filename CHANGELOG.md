@@ -3,6 +3,13 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.68.0 (2026-12-28)
+
+- **Reminders for Live TV.** In the TV guide, pick a show that hasn't started and choose Remind me. When it is about to begin, a box offers to take you to the channel, whether you are on the home screen, in a film or on another channel. A bell marks the show in the guide.
+- **On Android, reminders also work with Phone TV closed** as a notification that opens the channel, and they are kept when the device restarts.
+- **Your timing.** Hear about it when the show starts, or 2, 5 or 10 minutes before. If the guide moves a show, its reminder moves too.
+- **On Windows, Mac and the web version** reminders show while Phone TV is open. Each device keeps its own.
+
 ## 0.67.0 (2026-12-28)
 
 - **Live TV works like a TV box's remote.** Up is the next channel and Down the one before. OK shows the last channels, Left opens the channel list, Right goes back to the last channel, and Back opens the guide. Rewind and Fast forward look at another channel without leaving the one you are on.

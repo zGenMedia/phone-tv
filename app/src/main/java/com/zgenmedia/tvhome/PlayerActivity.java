@@ -146,6 +146,7 @@ public final class PlayerActivity extends Activity {
         remote = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_TYPE_MASK)
                 == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
         if (getIntent().getBooleanExtra(X_REMOTE, false)) remote = true; // a remote opened this, whatever the device is
+        ReminderAlarm.start(this);
         readIntent(getIntent());
         buildViews();
         setContentView(root);
@@ -1874,6 +1875,16 @@ public final class PlayerActivity extends Activity {
         box.show();
         final int current = at;
         box.getListView().post(() -> box.getListView().setSelection(current));
+    }
+
+    /** A reminder's Watch while a channel plays: over to that one, here. @return false when this can't, and the home screen should */
+    boolean tunedTo(String key) {
+        Iptv.Channel c = liveKey == null ? null : Iptv.of(this).channel(key);
+        if (c == null || Iptv.of(this).locked(c.group)) return false;
+        if (live != null && live.state() != LiveControls.HIDDEN) live.show(LiveControls.HIDDEN);
+        if (!c.group.equals(liveGroup)) liveGroup = c.group;
+        tune(c);
+        return true;
     }
 
     /** Changes channel without leaving the player. */

@@ -68,7 +68,7 @@ Home screens on TVs and boxes fill up with ads and sponsored rows, and plenty of
 | **Your lists (optional)** | Power users can add public Trakt lists (e.g. Black cinema, Nollywood, anime) as extra rows with their own Trakt Client ID. Off by default |
 | **Keyboard & remote friendly** | Arrow keys page the hero carousel; D-pad focus everywhere; on-screen arrows for mouse users |
 | **Title pages** | Every movie and show opens full screen: artwork, cast, seasons and episodes |
-| **Live TV** | Add an M3U link or an Xtream login and get a guide: groups, favorites, search, what's on now and next. Works like a TV box's remote, with every button yours to change, and with touch. Shows that are over can be watched where the provider keeps them. What you watch can count toward your history |
+| **Live TV** | Add an M3U link or an Xtream login and get a guide: groups, favorites, search, what's on now and next. Works like a TV box's remote, with every button yours to change, and with touch. Shows that are over can be watched where the provider keeps them. Reminders for shows to come. What you watch can count toward your history |
 | **Actor pages** | Every name in a cast opens a page: photo, biography and full filmography, sortable. Save a person to the Library or share their page as a link |
 | **Scenes** | Mark a moment in a film or episode, name it, and jump straight back to it. Build a top 10 and share it |
 | **Library** | Save movies and shows, save actors with everything they've been in, and keep a watch history that folds in Plex and Trakt. All of it sortable |

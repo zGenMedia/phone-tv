@@ -52,7 +52,7 @@ final class LiveSet {
         START.put("catchIcon", 1); START.put("bigLogos", 0); START.put("timeLine", 1); START.put("tags", 1); START.put("twoLines", 0); START.put("backNow", 1);
         START.put("listShows", 1); START.put("listAbout", 1); START.put("listStay", 0); START.put("listPlay", 0);
         START.put("panelTop", 0); START.put("panelClock", 1); START.put("panelGroup", 0); START.put("panelAbout", 1); START.put("panelFacts", 1); START.put("panelSecs", 6);
-        START.put("recentCount", 10); START.put("recentAfter", 0); START.put("clock", 0); START.put("skip", 15);
+        START.put("recentCount", 10); START.put("recentAfter", 0); START.put("clock", 0); START.put("skip", 15); START.put("remind", 2);
         for (String m : MENU_ITEMS) START.put(m, 1);
     }
 

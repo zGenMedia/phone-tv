@@ -1112,6 +1112,23 @@ final class SettingsScreen implements Overlay {
             action(guide, "live.clear", a.getString(R.string.set_live_clear), null, null, () -> { LiveGuide.of(a).clear(); apply(PANE); });
         }
 
+        LinearLayout bells = group(R.string.set_live_reminders);
+        final List<Reminders.Item> set2 = new Reminders(a).all();
+        action(bells, "live.reminders", a.getString(R.string.set_live_reminders), a.getString(R.string.set_live_reminders_hint),
+                set2.isEmpty() ? a.getString(R.string.live_none) : String.valueOf(set2.size()), this::reminders);
+        int[] before = {0, 2, 5, 10};
+        LiveSet leads = set;
+        int lead = 0;
+        for (int i = 0; i < before.length; i++) if (before[i] == set.num("remind")) lead = i;
+        choice(bells, "live.remind", R.string.set_live_remind_before, 0, counted(R.string.short_minutes, R.string.remind_at_start, before), lead,
+                i -> { leads.set("remind", before[i]); ReminderAlarm.arm(a); apply(PANE); });
+        if (android.os.Build.VERSION.SDK_INT >= 31 && !BuildConfig.STORE && !ReminderAlarm.exact(a)) {
+            action(bells, "live.exact", a.getString(R.string.set_live_exact), a.getString(R.string.set_live_exact_hint), null, () -> {
+                try { a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + a.getPackageName()))); }
+                catch (RuntimeException noSuchPage) { a.toast(a.getString(R.string.set_live_exact_none)); }
+            });
+        }
+
         LinearLayout lists = group(R.string.set_group_live_channels);
         choice(lists, "live.sort", R.string.set_live_sort, 0, names(R.string.live_sort_listed, R.string.live_sort_name, R.string.live_sort_number, R.string.live_sort_watched),
                 set.num("sort"), i -> { set.set("sort", i); apply(PANE); });
@@ -1176,6 +1193,26 @@ final class SettingsScreen implements Overlay {
                     chooseKey();
                 })
                 .setNegativeButton(R.string.cancel, (d, w) -> chooseKey()).show();
+    }
+
+    /** Every reminder; a press takes one off. */
+    private void reminders() {
+        final List<Reminders.Item> all = new Reminders(a).all();
+        if (all.isEmpty()) { a.toast(a.getString(R.string.remind_none)); return; }
+        String[] lines = new String[all.size()];
+        for (int i = 0; i < lines.length; i++) {
+            Reminders.Item it = all.get(i);
+            lines[i] = it.title + "\n" + android.text.format.DateUtils.formatDateTime(a, it.start, android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY
+                    | android.text.format.DateUtils.FORMAT_ABBREV_ALL | android.text.format.DateUtils.FORMAT_SHOW_TIME) + "  " + it.channelName;
+        }
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.remind_press_to_remove)
+                .setItems(lines, (d, which) -> {
+                    new Reminders(a).remove(all.get(which));
+                    ReminderAlarm.arm(a);
+                    a.toast(a.getString(R.string.remind_removed, all.get(which).title));
+                    apply(PANE);
+                })
+                .setNegativeButton(R.string.close, null).show();
     }
 
     private void chooseMenu() {

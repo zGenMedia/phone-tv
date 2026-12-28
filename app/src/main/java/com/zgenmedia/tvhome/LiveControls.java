@@ -740,6 +740,8 @@ final class LiveControls {
     /** The guide arrived or changed. */
     void guideChanged() {
         if (state == HIDDEN) return;
+        new Reminders(a).follow(LiveGuide.of(a));
+        ReminderAlarm.arm(a);
         fill();
         if (state == SIDE) side.changed();
         if (state == ROW) fillTiles();
@@ -1802,12 +1804,45 @@ final class LiveControls {
             long now = System.currentTimeMillis();
             // A show that is over, on a channel whose provider keeps them: that show, from its start.
             if (s != null && s.end <= now && CatchUp.has(c, s, now)) { LiveControls.this.show(HIDDEN); if (s != host.past()) host.catchUp(c, s, browse); return; }
+            if (s != null && s.start > now) { later(c, s); return; }
+            playHere(c);
+        }
+
+        private void playHere(Iptv.Channel c) {
             boolean live = host.past() == null;
             if (live && c.key.equals(host.playing())) { LiveControls.this.show(HIDDEN); return; }
             if (!set.on("stay")) LiveControls.this.show(HIDDEN);
             host.tune(c, browse);
             invalidate();
             if (pane != null) pane.invalidate();
+        }
+
+        /** A show that hasn't started: a reminder for it, or the channel as it is now. */
+        private void later(final Iptv.Channel c, final LiveGuide.Show s) {
+            final boolean had = new Reminders(a).has(c.key, s.start);
+            new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(s.title)
+                    .setItems(new String[]{a.getString(had ? R.string.remind_off : R.string.remind_me), a.getString(R.string.live_watch_now)}, (d, which) -> {
+                        if (which == 1) { playHere(c); return; }
+                        boolean on = ReminderAlarm.flip(a, c, s);
+                        say(a.getString(on ? R.string.remind_set : R.string.remind_removed, s.title));
+                        remindersAt = 0;
+                        invalidate();
+                    })
+                    .setNegativeButton(R.string.cancel, null).show();
+        }
+
+        /** The shows with a reminder, as channel and start; read again every few seconds at most, not for every cell drawn. */
+        private final java.util.Set<String> reminded = new java.util.HashSet<>();
+        private long remindersAt;
+
+        private boolean reminded(Iptv.Channel c, LiveGuide.Show s) {
+            long t = android.os.SystemClock.uptimeMillis();
+            if (remindersAt == 0 || t - remindersAt > 5_000) {
+                remindersAt = t;
+                reminded.clear();
+                for (Reminders.Item i : new Reminders(a).all()) reminded.add(i.channel + "@" + i.start);
+            }
+            return !reminded.isEmpty() && reminded.contains(c.key + "@" + s.start);
         }
 
         private boolean moveRow(int by) {
@@ -1944,7 +1979,7 @@ final class LiveControls {
                     any = true;
                     float x0 = left + (s.start - fromT) * perMs, x1 = left + (s.end - fromT) * perMs;
                     boolean on = focused && s.on(focusAt);
-                    cell(c, Math.max(x0, left - ui.dp(8)), y, Math.min(x1, w + ui.dp(8)), s.title, on, focused, s.on(now), icons && ch.archiveDays > 0 && s.end <= now && s.start > now - ch.archiveDays * 86_400_000L ? "↺" : !marks ? null : s.fresh ? tagNew : s.live ? tagLive : null);
+                    cell(c, Math.max(x0, left - ui.dp(8)), y, Math.min(x1, w + ui.dp(8)), s.title, on, focused, s.on(now), icons && ch.archiveDays > 0 && s.end <= now && s.start > now - ch.archiveDays * 86_400_000L ? "↺" : s.start > now && reminded(ch, s) ? "\uD83D\uDD14" : !marks ? null : s.fresh ? tagNew : s.live ? tagLive : null);
                 }
                 if (!any) cell(c, left, y, left + span * perMs, none, focused, focused, false, null);
                 c.restore();

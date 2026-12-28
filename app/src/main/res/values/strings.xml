@@ -1114,7 +1114,7 @@
     <string name="guide_home">Make it the home screen</string>
     <string name="guide_home_how">On a phone or tablet: Settings › System › Make Phone TV my Home screen, and choose Phone TV.\n\nOn a TV box or stick there is no such choice in Android, so Phone TV offers a stand-in under the same heading: it brings Phone TV back whenever Home is pressed, and can be paused or turned off there.</string>
     <string name="guide_live">Live TV: what the buttons do</string>
-    <string name="guide_live_how">While a channel plays:\n\n• Up and Down: next channel and the one before. Hold to run through the names.\n• OK: the last channels you watched. From there Up has pause and Down has the options. Hold OK for the menu.\n• Left: the channel list. Left again for the groups.\n• Right: back to the last channel.\n• Back: the TV guide. Hold Back to leave.\n• Rewind and Fast forward: look at another channel without changing. OK plays it.\n• Number buttons: that channel.\n\nIn the guide, Rewind and Fast forward move a page and Back shows the groups. A ↺ marks a channel that keeps its shows: go left to one that is over and press OK.\n\nEvery button can be changed, or the earlier layout brought back, in Settings › Live TV. By touch: swipe up or down to change channel, tap for the controls.</string>
+    <string name="guide_live_how">While a channel plays:\n\n• Up and Down: next channel and the one before. Hold to run through the names.\n• OK: the last channels you watched. From there Up has pause and Down has the options. Hold OK for the menu.\n• Left: the channel list. Left again for the groups.\n• Right: back to the last channel.\n• Back: the TV guide. Hold Back to leave.\n• Rewind and Fast forward: look at another channel without changing. OK plays it.\n• Number buttons: that channel.\n\nIn the guide, Rewind and Fast forward move a page and Back shows the groups. A ↺ marks a channel that keeps its shows: go left to one that is over and press OK. On a show that hasn\'t started, OK sets a reminder.\n\nEvery button can be changed, or the earlier layout brought back, in Settings › Live TV. By touch: swipe up or down to change channel, tap for the controls.</string>
     <string name="guide_remote">Remote and touch</string>
     <string name="guide_remote_how">Hold OK (or long-press) on a card for more:\n\n• A title: plays it straight away instead of opening its page. For something from your Plex library it is the other way round.\n• A Continue watching card: Show details opens the title\'s page; Remove takes the card off the shelf.\n• An app: favorite it, move it, hide it, change its picture or open its app info.\n• An actor or a company: saves it to your library.\n\nBack closes whatever is on top.</string>
     <string name="player_sub_timing">Subtitle timing</string>
@@ -1937,4 +1937,24 @@
     <string name="does_peek_down">Look at the channel before</string>
     <string name="does_leave">Leave Live TV</string>
     <string name="does_none">Nothing</string>
+    <string name="set_live_reminders">Reminders</string>
+    <string name="set_live_reminders_hint">In the TV guide, press OK on a show that hasn\'t started.</string>
+    <string name="set_live_remind_before">Remind me before it starts</string>
+    <string name="remind_at_start">When it starts</string>
+    <string name="short_minutes">%1$d min</string>
+    <string name="set_live_exact">Let reminders be on time</string>
+    <string name="set_live_exact_hint">Android may hold a reminder back by a few minutes while Phone TV is closed. Turn on Alarms and reminders for Phone TV to stop that.</string>
+    <string name="set_live_exact_none">This device has no page for that.</string>
+    <string name="remind_me">Remind me</string>
+    <string name="remind_off">Remove the reminder</string>
+    <string name="live_watch_now">Watch the channel now</string>
+    <string name="remind_set">You will be reminded: %1$s</string>
+    <string name="remind_removed">Reminder removed: %1$s</string>
+    <string name="remind_starts">Starts at %1$s on %2$s</string>
+    <string name="remind_on_now">On now since %1$s, on %2$s</string>
+    <string name="remind_watch">Watch</string>
+    <string name="remind_dismiss">Not now</string>
+    <string name="remind_gone">That channel is no longer in your playlists.</string>
+    <string name="remind_none">No reminders yet</string>
+    <string name="remind_press_to_remove">Press one to remove it</string>
 </resources>

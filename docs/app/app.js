@@ -1308,6 +1308,7 @@
     }));
   }
 
+  var shutFilm = null; // closes the film that is playing, while there is one
   function play(s, name) {
     if (s.ytId && !s.url) { window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(s.ytId), '_blank', 'noopener'); return; }
     if (!/^https?:\/\//.test(s.url || '')) {
@@ -1317,8 +1318,9 @@
     }
     var url = s.url, box = el('div'), video = el('video'), top = el('div', 'top'), hls = null, film = null, tried = false, closed = false, note = el('div', 'film-note');
     box.id = 'player'; note.hidden = true; note.setAttribute('role', 'status'); video.controls = true; video.autoplay = true; video.playsInline = true;
-    function close() { closed = true; if (hls) hls.destroy(); if (film) film.close(); video.pause(); video.removeAttribute('src'); video.load(); box.remove(); document.removeEventListener('keydown', keys, true); }
-    function keys(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+    function close() { closed = true; if (hls) hls.destroy(); if (film) film.close(); video.pause(); video.removeAttribute('src'); video.load(); box.remove(); document.removeEventListener('keydown', keys, true); shutFilm = null; }
+    shutFilm = close;
+    function keys(e) { if (e.key === 'Escape' && !layer.firstChild) { e.stopPropagation(); close(); } }
     function elsewhere(why) {
       notice('Play it in another player', (typeof why === 'string' && why ? why : 'Browsers can\u2019t play every kind of film file (HEVC and DTS sound are common ones).') + ' Or open it in a player on this device instead. The playlist file opens in VLC or any player with a double click.', handOver(url, name));
     }
@@ -1490,7 +1492,7 @@
   function canTake(n) { return !n.disabled && !n.hidden && n.offsetParent !== null && n.getClientRects().length; }
   document.addEventListener('keydown', function (e) {
     var k = e.key, dir = k === 'ArrowLeft' ? [-1, 0] : k === 'ArrowRight' ? [1, 0] : k === 'ArrowUp' ? [0, -1] : k === 'ArrowDown' ? [0, 1] : null;
-    if (!dir || e.altKey || e.ctrlKey || e.metaKey || document.getElementById('player')) return;
+    if (!dir || e.altKey || e.ctrlKey || e.metaKey || (document.getElementById('player') && !layer.firstChild)) return;
     var from = document.activeElement, typing = from && (from.tagName === 'INPUT' || from.tagName === 'TEXTAREA' || from.tagName === 'SELECT');
     if (typing && (dir[0] || from.tagName !== 'INPUT')) return;
     var scope = layer.firstChild ? layer : document;
@@ -1551,7 +1553,8 @@
   live = window.PhoneTVLive({
     el: el, button: button, notice: notice, page: page, go: go, render: render, handOver: handOver,
     changed: accountSoon, signedIn: function () { return !!account; },
-    noticeOpen: function () { return !!layer.firstChild; }, closeNotice: function () { layer.textContent = ''; }
+    noticeOpen: function () { return !!layer.firstChild; }, closeNotice: function () { layer.textContent = ''; },
+    closePlayer: function () { if (shutFilm) shutFilm(); }
   });
   if (setup) tidy(setup);
   render();
