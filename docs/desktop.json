@@ -1,24 +1,24 @@
 {
-  "version": "0.66.0",
+  "version": "0.67.0",
   "page": "https://zgenmedia.github.io/phone-tv/download.html",
-  "notes": "Phone TV is a launcher now: your programs and games on a full-screen home, and back again when you close one.",
+  "notes": "Live TV works like a TV box remote. Up and Down change channel, Left opens the channel list, Right goes to the last channel, Enter shows the last channels, Esc goes back to the guide. Shows that are over can be watched where your provider keeps them.",
   "files": {
-    "PhoneTV-0.66.0-mac-arm64.dmg": {
-      "sha256": "77533aa6c4379673c820796a69cc64ae70f03a4cc10d8f78302bd2129dfeed0c",
-      "size": 106075604
+    "PhoneTV-0.67.0-mac-arm64.dmg": {
+      "sha256": "ad8693d6736d13c09976e283521a5a63706ccfb2df782f7e689dc67dfaa575a9",
+      "size": 106100888
     },
-    "PhoneTV-0.66.0-mac-intel.dmg": {
-      "sha256": "7f723e053039fee069fadaa8529af1e7ec6f06f6d63d31c72ef73317e58a16ba",
-      "size": 115318978
+    "PhoneTV-0.67.0-mac-intel.dmg": {
+      "sha256": "61514718b54e189ee49b4bb98d0a249c6c940e276c825f99c90d82d46d330e36",
+      "size": 115289534
     },
-    "PhoneTV-0.66.0-windows-portable.zip": {
-      "sha256": "f938eb0ca99a4c6fa785e7506015ba393d38e5483ffad29a72f0e78769d1ebcd",
-      "size": 121134719
+    "PhoneTV-0.67.0-windows-portable.zip": {
+      "sha256": "ed0ffabc6801d76f94905978206f289a277c016e23ede58e0780584845b4c31c",
+      "size": 121152840
     },
-    "PhoneTV-0.66.0-windows.msi": {
-      "sha256": "013b6cc19261ef5bc4c68a16f687bcc07eadeecaf746e6ad23bda50da2448656",
-      "size": 124801494
+    "PhoneTV-0.67.0-windows.msi": {
+      "sha256": "021ee5a8efd4a0e53944736c2688ccee48cab2fbd321bb8e2e77ddd4a817b91f",
+      "size": 124817878
     }
   },
-  "previous": "0.65.0"
+  "previous": "0.66.0"
 }
