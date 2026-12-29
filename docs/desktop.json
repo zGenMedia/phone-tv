@@ -1,24 +1,24 @@
 {
-  "version": "0.67.0",
+  "version": "0.69.0",
   "page": "https://zgenmedia.github.io/phone-tv/download.html",
-  "notes": "Live TV works like a TV box remote. Up and Down change channel, Left opens the channel list, Right goes to the last channel, Enter shows the last channels, Esc goes back to the guide. Shows that are over can be watched where your provider keeps them.",
+  "notes": "Movies and shows from your IPTV provider, reminders for Live TV, posters for films that have none, and pause shows the whole picture after three seconds.",
   "files": {
-    "PhoneTV-0.67.0-mac-arm64.dmg": {
-      "sha256": "ad8693d6736d13c09976e283521a5a63706ccfb2df782f7e689dc67dfaa575a9",
-      "size": 106100888
+    "PhoneTV-0.69.0-mac-arm64.dmg": {
+      "sha256": "28983cb5ddf260ec96786bb357d3e227679819c974d3f86535e069e637bbd9da",
+      "size": 106658823
     },
-    "PhoneTV-0.67.0-mac-intel.dmg": {
-      "sha256": "61514718b54e189ee49b4bb98d0a249c6c940e276c825f99c90d82d46d330e36",
-      "size": 115289534
+    "PhoneTV-0.69.0-mac-intel.dmg": {
+      "sha256": "a65102c92ec2fb6bcdb3e4a09ec1f306afd720c4f0b60eb2e87aa33aa9f3eaa7",
+      "size": 115418492
     },
-    "PhoneTV-0.67.0-windows-portable.zip": {
-      "sha256": "ed0ffabc6801d76f94905978206f289a277c016e23ede58e0780584845b4c31c",
-      "size": 121152840
+    "PhoneTV-0.69.0-windows-portable.zip": {
+      "sha256": "79897f2f4e413750bc2b7c9dfdb6c3dfc5dfe94a56bd31169756796bbb70b71f",
+      "size": 121199490
     },
-    "PhoneTV-0.67.0-windows.msi": {
-      "sha256": "021ee5a8efd4a0e53944736c2688ccee48cab2fbd321bb8e2e77ddd4a817b91f",
-      "size": 124817878
+    "PhoneTV-0.69.0-windows.msi": {
+      "sha256": "4f2e9ee8f57dd15d7d95cc06e9c00bbea4464cdfdba9c778cb2438537c883dee",
+      "size": 124867030
     }
   },
-  "previous": "0.66.0"
+  "previous": "0.67.0"
 }
