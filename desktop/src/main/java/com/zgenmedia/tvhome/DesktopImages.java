@@ -50,8 +50,11 @@ final class DesktopImages {
     }
 
     /** Shows the picture at {@code url} in {@code view}, decoded to about w by h. Call on the screen's thread. */
-    void load(ImageView view, String url, double w, double h) {
-        if (url == null || url.isEmpty()) return;
+    void load(ImageView view, String url, double w, double h) { load(view, url, w, h, null); }
+
+    /** As above. {@code missing} runs on the screen's thread when there is no such picture to be had. */
+    void load(ImageView view, String url, double w, double h, Runnable missing) {
+        if (url == null || url.isEmpty()) { if (missing != null) missing.run(); return; }
         final String key = Integer.toHexString(url.hashCode()) + "-" + (int) w;
         wanted.put(view, key);
         Image had = memory.get(key);
@@ -67,7 +70,10 @@ final class DesktopImages {
                 // WebP poster, which is taken when there is nothign else and decoded by hand.
                 byte[] got = PictureSource.fetch(url, 7_000, true);
                 if (got == null) got = PictureSource.fetch(url, 7_000);
-                if (got == null || !show(view, key, got, w, h, true)) return;
+                if (got == null || !show(view, key, got, w, h, true)) {
+                    if (missing != null) Platform.runLater(() -> { if (key.equals(wanted.get(view))) missing.run(); });
+                    return;
+                }
                 try {
                     File part = new File(file.getPath() + ".part");
                     Files.write(part.toPath(), got);

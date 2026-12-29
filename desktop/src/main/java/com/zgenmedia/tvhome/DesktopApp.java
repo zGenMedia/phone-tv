@@ -403,6 +403,40 @@ public class DesktopApp extends Application {
         return l;
     }
 
+    /** A poster drawn from the title, for one that can't be had. */
+    static Node blank(MediaItem m, double w) {
+        int[] c = Blank.colors(m.title);
+        Rectangle back = new Rectangle(w, w * 1.5);
+        back.setArcWidth(20);
+        back.setArcHeight(20);
+        back.setFill(new javafx.scene.paint.LinearGradient(0, 0, 0, 1, true, javafx.scene.paint.CycleMethod.NO_CYCLE,
+                new javafx.scene.paint.Stop(0, javafx.scene.paint.Color.rgb(c[0] >> 16 & 255, c[0] >> 8 & 255, c[0] & 255)), new javafx.scene.paint.Stop(1, javafx.scene.paint.Color.rgb(c[1] >> 16 & 255, c[1] >> 8 & 255, c[1] & 255))));
+        javafx.scene.text.Text letter = new javafx.scene.text.Text(Blank.letter(m.title));
+        letter.setStyle("-fx-font-weight: bold; -fx-font-size: " + w * 1.15 + "px;");
+        letter.setFill(javafx.scene.paint.Color.rgb(255, 255, 255, 0.12));
+        letter.setX(w - letter.getLayoutBounds().getWidth() * 0.82);
+        letter.setY(w * 0.94);
+        Label title = new Label(m.title), year = new Label(m.year);
+        title.setWrapText(true);
+        title.setMaxHeight(w * 0.95);
+        title.setStyle("-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: " + w / 8 + "px;");
+        year.setStyle("-fx-text-fill: rgba(255,255,255,.7); -fx-font-size: " + w / 10.5 + "px;");
+        VBox words = new VBox(w / 30, title);
+        if (!m.year.isEmpty()) words.getChildren().add(year);
+        words.setAlignment(Pos.BOTTOM_LEFT);
+        words.setPadding(new Insets(w / 10));
+        words.setPrefSize(w, w * 1.5);
+        words.setMinSize(w, w * 1.5);
+        words.setMaxSize(w, w * 1.5);
+        javafx.scene.layout.Pane all = new javafx.scene.layout.Pane(back, letter, words);
+        Rectangle clip = new Rectangle(w, w * 1.5);
+        clip.setArcWidth(20);
+        clip.setArcHeight(20);
+        all.setClip(clip);
+        all.setPrefSize(w, w * 1.5);
+        return all;
+    }
+
     Button card(MediaItem m, double w) {
         ImageView iv = new ImageView();
         iv.setFitWidth(w);
@@ -412,8 +446,8 @@ public class DesktopApp extends Application {
         clip.setArcHeight(20);
         iv.setClip(clip);
         String url = m.poster((int) (w * 2));
-        images.load(iv, url, w * 2, w * 3);
         StackPane poster = new StackPane(iv);
+        images.load(iv, url, w * 2, w * 3, () -> poster.getChildren().setAll(blank(m, w)));
         poster.getStyleClass().add("poster");
         poster.setMinSize(w, w * 1.5);
         poster.setMaxSize(w, w * 1.5);

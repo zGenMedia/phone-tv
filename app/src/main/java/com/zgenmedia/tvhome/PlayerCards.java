@@ -486,8 +486,7 @@ final class PlayerCards {
         ui.focusRing(art, 8);
         art.setDuplicateParentStateEnabled(true); // the ring follows the cell's focus
         cell.addView(art, new LinearLayout.LayoutParams(ui.dp(widthDp), ui.dp(widthDp * 3 / 2)));
-        String url = m.poster(ui.dp(widthDp));
-        if (url != null) images.load(art, url, ui.dp(widthDp), false, null);
+        images.poster(art, m, ui.dp(widthDp));
         TextView name = ui.label(m.title, 11, 0xFFE6E8EE, null);
         name.setMaxLines(2);
         name.setEllipsize(TextUtils.TruncateAt.END);

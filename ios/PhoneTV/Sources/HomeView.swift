@@ -159,7 +159,7 @@ struct PosterCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Art(url: item.poster)
+            Art(url: item.poster, title: item.title)
                 .frame(width: width, height: width * 1.5)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             Text(item.title).font(.caption).foregroundStyle(Theme.textDim).lineLimit(1).frame(width: width, alignment: .leading)
@@ -210,14 +210,25 @@ struct ContinueRow: View {
 /// A picture from the web, with a quiet placeholder while it loads.
 struct Art: View {
     let url: String
+    /// Written over a plain color when there is no such picture. Left empty, the space stays blank.
+    var title: String = ""
     @EnvironmentObject var prefs: Prefs
 
     var body: some View {
         AsyncImage(url: URL(string: url), transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
             switch phase {
             case let .success(image): image.resizable().aspectRatio(contentMode: .fill)
+            case .failure where !title.isEmpty: named
+            case .empty where url.isEmpty && !title.isEmpty: named
             default: Rectangle().fill(prefs.surface)
             }
+        }
+    }
+
+    private var named: some View {
+        ZStack(alignment: .bottomLeading) {
+            LinearGradient(colors: [Color(red: 0.19, green: 0.29, blue: 0.55), Color(red: 0.06, green: 0.09, blue: 0.16)], startPoint: .top, endPoint: .bottom)
+            Text(title).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(5).padding(10)
         }
     }
 }

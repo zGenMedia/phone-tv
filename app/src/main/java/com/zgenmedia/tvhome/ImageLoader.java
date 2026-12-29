@@ -59,7 +59,9 @@ final class ImageLoader {
     private static final class Waiter {
         final ImageView target;
         final Runnable onLoaded;
-        Waiter(ImageView target, Runnable onLoaded) { this.target = target; this.onLoaded = onLoaded; }
+        /** Runs when there is no such picture to be had. */
+        final Runnable onMissing;
+        Waiter(ImageView target, Runnable onLoaded, Runnable onMissing) { this.target = target; this.onLoaded = onLoaded; this.onMissing = onMissing; }
     }
 
     /**
@@ -101,7 +103,20 @@ final class ImageLoader {
      * @param onLoaded optional, runs on the main thread after the image is set.
      */
     void load(ImageView target, String url, int widthPx, boolean keepAlpha, Runnable onLoaded) {
-        if (url == null || url.isEmpty()) return;
+        load(target, url, widthPx, keepAlpha, onLoaded, null);
+    }
+
+    /** A title's poster, or one drawn from its name when it has none or none can be fetched. */
+    void poster(ImageView target, MediaItem m, int widthPx) {
+        load(target, m.poster(widthPx), widthPx, false, null, () -> target.setImageDrawable(new BlankPoster(m.title, m.year)));
+    }
+
+    /** As above. @param onMissing optional, runs on the main thread when no picture could be had */
+    void load(ImageView target, String url, int widthPx, boolean keepAlpha, Runnable onLoaded, Runnable onMissing) {
+        if (url == null || url.isEmpty()) {
+            if (onMissing != null) { target.setTag(null); onMissing.run(); }
+            return;
+        }
         final int width = Math.max(64, widthPx);
         final String key = url + "#" + width;
         target.setTag(key);
@@ -112,7 +127,7 @@ final class ImageLoader {
             if (onLoaded != null) onLoaded.run();
             return;
         }
-        request(key, url, width, keepAlpha, new Waiter(target, onLoaded));
+        request(key, url, width, keepAlpha, new Waiter(target, onLoaded, onMissing));
     }
 
     /** Fetches a picture into memory before any view asks for it (the next banner, the next row). */
@@ -155,7 +170,11 @@ final class ImageLoader {
         if (bmp != null) bmp.prepareToDraw();
         main.post(() -> {
             List<Waiter> queue = waiting.remove(key);
-            if (bmp == null || queue == null) return;
+            if (queue == null) return;
+            if (bmp == null) {
+                for (Waiter w : queue) if (w.onMissing != null && key.equals(w.target.getTag())) w.onMissing.run();
+                return;
+            }
             memory.put(key, bmp);
             for (Waiter w : queue) {
                 // The view may have been reused for another item while this was loading.

@@ -342,7 +342,7 @@ final class TasteScreen implements Overlay {
             about.setText("");
             return;
         }
-        a.images.load(poster, current.poster(ui.dp(360)), ui.dp(360), false, null);
+        a.images.poster(poster, current, ui.dp(360));
         name.setText(current.title);
         List<String> bits = new ArrayList<>();
         if (!current.year.isEmpty()) bits.add(current.year);

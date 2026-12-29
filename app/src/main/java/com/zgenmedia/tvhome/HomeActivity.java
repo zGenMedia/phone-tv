@@ -4531,7 +4531,7 @@ public class HomeActivity extends Activity {
         ImageView art = new Art(this);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         card.addView(art, new FrameLayout.LayoutParams(-1, -1));
-        images.defer(card, () -> images.load(art, m.poster(width), width, false, null));
+        images.defer(card, () -> images.poster(art, m, width));
         card.setOnClickListener(v -> onClick.run());
         if (key != null) focusKey(card, key);
         cell.addView(card, new LinearLayout.LayoutParams(width, width * 3 / 2));
@@ -4911,7 +4911,7 @@ public class HomeActivity extends Activity {
         card.addView(layer, new FrameLayout.LayoutParams(-1, -1));
 
         Runnable load = () -> {
-            images.load(art, m.backdrop(w), w, false, null);
+            images.load(art, m.backdrop(w), w, false, null, () -> art.setImageDrawable(BlankPoster.behind(m.title)));
             images.load(logo, m.logo(), (int) (w * 0.55f), true,
                     () -> { logo.setVisibility(View.VISIBLE); name.setVisibility(View.GONE); });
         };
@@ -4936,7 +4936,7 @@ public class HomeActivity extends Activity {
             ImageView art = new Art(this);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             card.addView(art, new FrameLayout.LayoutParams(-1, -1));
-            images.defer(card, () -> images.load(art, m.poster(w), w, false, null));
+            images.defer(card, () -> images.poster(art, m, w));
             bindItem(card, m);
             expandOnPause(card, m, w, h);
 
