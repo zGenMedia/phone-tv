@@ -372,15 +372,28 @@
     seen[m.id] = m;
     return m;
   }
+  // A poster nobody has (a film announced and never made has none anywhere) is drawn from its title instead.
+  // The same colors as Blank.java, picked the same way.
+  var BLANKS = [['#43357a', '#171327'], ['#1f566c', '#0d1c25'], ['#6b3347', '#221218'], ['#2f6a4f', '#11231b'], ['#6e5325', '#231a0c'], ['#314a8c', '#101729'], ['#683a6f', '#221324'], ['#535b6e', '#181b22']];
+  function blank(cls, title, year) {
+    var n = 0, box = el('span', cls + ' blank'), t = String(title || ''), one = t.trim().replace(/^(the|a|an)\s+(?=\S)/i, '');
+    for (var i = 0; i < t.length; i++) n = (Math.imul(31, n) + t.charCodeAt(i)) | 0;
+    var c = BLANKS[(n >>> 0) % BLANKS.length]; box.style.background = 'linear-gradient(' + c[0] + ',' + c[1] + ')'; box.setAttribute('aria-hidden', 'true');
+    var first; try { first = (one.match(/[\p{L}\p{N}]/u) || [''])[0]; } catch (e) { first = one.charAt(0); }
+    box.appendChild(el('b', null, first.toUpperCase())); box.appendChild(el('strong', null, t)); if (year) box.appendChild(el('i', null, String(year)));
+    return box;
+  }
   function card(m) {
     var b = button('card', null, function () { go('#/title/' + m.type + '/' + encodeURIComponent(m.id)); });
-    var img = el('img', 'poster'); img.loading = 'lazy'; img.alt = ''; if (m.poster) img.src = m.poster;
+    var img = el('img', 'poster'); img.loading = 'lazy'; img.alt = '';
     // A poster one server doesn't answer with is asked of the next: its second host, then the larger size.
     var tries = [], hub = /^https:\/\/(images|live)\.metahub\.space\/poster\/(small|medium)\/(tt\d+)\/img$/.exec(m.poster || ''), tt = /tt\d{6,10}/.exec(m.id || '');
     if (hub) tries = ['https://' + (hub[1] === 'images' ? 'live' : 'images') + '.metahub.space/poster/' + hub[2] + '/' + hub[3] + '/img', 'https://images.metahub.space/poster/medium/' + hub[3] + '/img'];
     else if (tt) tries = ['https://images.metahub.space/poster/medium/' + tt[0] + '/img', 'https://live.metahub.space/poster/medium/' + tt[0] + '/img'];
-    img.onerror = function () { var next = tries.shift(); if (next) img.src = next; else img.removeAttribute('src'); };
-    b.appendChild(img); b.appendChild(el('span', 'name one', m.title));
+    img.onerror = function () { var next = tries.shift(); if (next) img.src = next; else if (img.parentNode) img.replaceWith(blank('poster', m.title, m.year)); };
+    if (!m.poster && tries.length) m.poster = tries.shift();
+    if (m.poster) img.src = m.poster;
+    b.appendChild(m.poster ? img : blank('poster', m.title, m.year)); b.appendChild(el('span', 'name one', m.title));
     return b;
   }
   // Arrows for a mouse on every line that runs past the edge. A finger swipes, so touch screens don't show them (app.css).
@@ -834,7 +847,8 @@
     var known = seen[id] || { id: id, type: type, title: '', backdrop: '', summary: '' };
     var wrap = el('div', 'backdrop'), art = el('img'), inner = el('div', 'inner'), facts = el('div', 'facts');
     var cover = el('img', 'cover'), below = el('div', 'pad under'), more = el('div', 'more-kind');
-    cover.alt = ''; cover.hidden = true; cover.onload = function () { cover.hidden = false; }; cover.onerror = function () { cover.hidden = true; };
+    cover.alt = ''; cover.hidden = true; cover.onload = function () { cover.hidden = false; }; cover.onerror = noCover;
+    function noCover() { var t = seen[id] || known; if (!t.title) return; var old = wrap.querySelector('.cover.blank'); if (old) old.remove(); cover.hidden = true; cover.after(blank('cover', t.title, t.year)); }
     if (known.poster) cover.src = known.poster;
     art.alt = ''; if (known.backdrop) art.src = known.backdrop;
     var name = el('h1', null, known.title), meta = el('div', 'dim', dots(known.year, known.genres)), acts = el('div', 'actions');
@@ -878,7 +892,7 @@
         cast.textContent = ''; cast.className = 'cast';
         d.cast.slice(0, 8).forEach(function (who) { cast.appendChild(button('chip', who, function () { findPerson(who); })); });
       }
-      if (m.poster && !cover.getAttribute('src')) cover.src = m.poster;
+      if (m.poster && !cover.getAttribute('src')) cover.src = m.poster; else if (!m.poster) noCover();
       if (type === 'series' && d.videos && d.videos.length) episodes(eps, id, d.videos);
       // More of the same kind underneath, so the page is not left empty below a film.
       var kind = (d.genres || d.genre || [])[0], what = type === 'series' ? 'shows' : 'movies';
