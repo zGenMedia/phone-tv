@@ -96,6 +96,7 @@ final class DesktopLive {
         own = app.ctx.getSharedPreferences("desktop", 0);
         set = new LiveSet(app.ctx);
         reminders = new Reminders(app.ctx);
+        Vod.of(app.ctx).changed = () -> Platform.runLater(() -> { if (showing()) besides(); });
         shelf = own.getString("liveShelf", ALL);
         shelves.getStyleClass().add("shelves");
         shelves.setPrefWidth(240);
@@ -156,6 +157,9 @@ final class DesktopLive {
         status.setMinWidth(0);
         Button earlier = app.pill("\u2039", () -> jump(-1)), now = app.pill("Now", () -> jump(0)), later = app.pill("\u203A", () -> jump(1));
         top.getChildren().addAll(earlier, now, later);
+        vods.setAlignment(Pos.CENTER_LEFT);
+        top.getChildren().add(1, vods);
+        besides();
         if (tv.sources().size() > 1) top.getChildren().add(1, app.pill(tv.only().isEmpty() ? app.ctx.getString(R.string.live_all_playlists) : app.ctx.getString(R.string.live_only, tv.source(tv.only()).name), this::pickOne));
         for (Node n : top.getChildren()) if (n instanceof Button) { ((Button) n).setMinWidth(Region.USE_PREF_SIZE); ((Button) n).setMaxWidth(240); if (n.prefWidth(-1) > 240) ((Button) n).setMinWidth(240); }
         top.setAlignment(Pos.CENTER_LEFT);
@@ -177,6 +181,23 @@ final class DesktopLive {
         bringUpToDate(false);
         Platform.runLater(list::requestFocus);
         return page;
+    }
+
+    /** What the provider has besides channels. The counts come in after the channels do. */
+    private final HBox vods = new HBox(10);
+
+    private void besides() {
+        vods.getChildren().clear();
+        Vod v = Vod.of(app.ctx);
+        for (boolean show : new boolean[]{false, true}) {
+            int n = v.count(show);
+            if (n == 0) continue;
+            Button b = app.pill(app.ctx.getString(show ? R.string.vod_shows : R.string.vod_movies, String.format("%,d", n)), () -> app.push(new DesktopVod(app, this, show)));
+            b.setMinWidth(Region.USE_PREF_SIZE);
+            vods.getChildren().add(b);
+        }
+        vods.setVisible(!vods.getChildren().isEmpty());
+        vods.setManaged(vods.isVisible());
     }
 
     private Node invite() {
@@ -293,6 +314,7 @@ final class DesktopLive {
 
     /** Fetches the playlists that are old (or all of them), then the guide. */
     private void bringUpToDate(boolean all) {
+        Vod.of(app.ctx).refresh();
         if (loading) return;
         final List<Iptv.Source> want = new ArrayList<>();
         for (Iptv.Source s : tv.sources()) if (all || tv.stale(s)) want.add(s);
@@ -530,7 +552,7 @@ final class DesktopLive {
     }
 
     /** Asks for the PIN, or has one chosen the first time. */
-    private void askPin(Runnable then) {
+    void askPin(Runnable then) {
         boolean fresh = tv.pin().isEmpty();
         PasswordField pin = new PasswordField();
         pin.getStyleClass().add("field");

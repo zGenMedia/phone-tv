@@ -121,7 +121,7 @@ final class LiveScreen implements Overlay {
             LinearLayout bar = new LinearLayout(a);
             bar.setPadding(a.gutter(), 0, 0, ui.dp(6));
             TextView all = a.chip(a.getString(R.string.live_show_all), false);
-            all.setOnClickListener(v -> { Iptv.of(a).showAll(); a.closeOverlay(); a.renderPreservingScroll(); });
+            all.setOnClickListener(v -> { Iptv.of(a).showAll(); Vod.of(a).lockChanged(); a.closeOverlay(); a.renderPreservingScroll(); });
             bar.addView(all, a.chipSpacing(6));
             column.addView(bar);
             firstControl = all;
@@ -160,8 +160,8 @@ final class LiveScreen implements Overlay {
         while (column.getChildCount() > 2) column.removeViewAt(2);
         if (mode == HIDDEN) {
             for (String g : Iptv.of(a).list("iptvHiddenGroups")) {
-                TextView back = a.chip(a.getString(R.string.live_show_group, g), false);
-                back.setOnClickListener(v -> { Iptv.of(a).hideGroup(g, false); refill(); a.renderPreservingScroll(); });
+                TextView back = a.chip(a.getString(R.string.live_show_group, g.startsWith(Vod.HIDE) ? g.substring(Vod.HIDE.length()) : g), false);
+                back.setOnClickListener(v -> { Iptv.of(a).hideGroup(g, false); Vod.of(a).lockChanged(); refill(); a.renderPreservingScroll(); });
                 LinearLayout line = new LinearLayout(a);
                 line.setPadding(a.gutter(), ui.dp(4), 0, ui.dp(4));
                 line.addView(back);

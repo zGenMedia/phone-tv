@@ -69,12 +69,14 @@ final class Iptv {
         String zone = "";
         long loaded;
         int channels, onDemand;
+        /** Of what is on demand, how many are films and how many are shows. */
+        int films, shows;
         String error = "";
 
         JSONObject json() throws JSONException {
             return new JSONObject().put("id", id).put("name", name).put("kind", kind).put("url", url).put("user", user).put("pass", pass)
                     .put("guide", guide).put("shift", shiftMinutes).put("format", format).put("loaded", loaded).put("channels", channels)
-                    .put("onDemand", onDemand).put("error", error).put("zone", zone);
+                    .put("onDemand", onDemand).put("films", films).put("shows", shows).put("error", error).put("zone", zone);
         }
 
         static Source of(JSONObject o) {
@@ -82,7 +84,7 @@ final class Iptv {
             s.id = o.optString("id"); s.name = o.optString("name"); s.kind = XTREAM.equals(o.optString("kind")) ? XTREAM : M3U;
             s.url = o.optString("url"); s.user = o.optString("user"); s.pass = o.optString("pass"); s.guide = o.optString("guide");
             s.shiftMinutes = o.optInt("shift"); s.format = "m3u8".equals(o.optString("format")) ? "m3u8" : "ts";
-            s.loaded = o.optLong("loaded"); s.channels = o.optInt("channels"); s.onDemand = o.optInt("onDemand"); s.error = o.optString("error"); s.zone = o.optString("zone");
+            s.loaded = o.optLong("loaded"); s.channels = o.optInt("channels"); s.onDemand = o.optInt("onDemand"); s.films = o.optInt("films"); s.shows = o.optInt("shows"); s.error = o.optString("error"); s.zone = o.optString("zone");
             return s;
         }
 
@@ -228,6 +230,7 @@ final class Iptv {
         bySource.remove(id);
         //noinspection ResultOfMethodCallIgnored
         new File(dir, id + ".tsv").delete();
+        Vod.of(context).remove(id);
         LiveGuide.of(context).drop(id);
         String prefix = id + "|";
         for (String k : new String[]{"iptvFavs", "iptvHidden", "iptvRecent"}) {
@@ -547,15 +550,20 @@ final class Iptv {
             if (loading.contains(s.id)) return null;
             loading.add(s.id);
         }
+        Vod.Keeper films = null;
         try {
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
             File temp = new File(dir, s.id + ".tmp");
             int[] counts;
+            boolean login = XTREAM.equals(s.kind);
+            films = login || !new LiveSet(context).on("vod") ? null : new Vod.Keeper(dir, s.id);
             try (Writer out = new OutputStreamWriter(new FileOutputStream(temp), StandardCharsets.UTF_8)) {
-                counts = XTREAM.equals(s.kind) ? loadXtream(s, out, progress) : loadM3u(s, out, progress);
+                counts = login ? loadXtream(s, out, progress) : loadM3u(s, out, films, progress);
             }
-            if (counts[0] == 0) {
+            if (films != null) { films.keep(); s.films = films.films; s.shows = films.series; films = null; }
+            // A list of nothing but films is still a playlist.
+            if (counts[0] == 0 && (counts[1] == 0 || login || !new LiveSet(context).on("vod"))) {
                 //noinspection ResultOfMethodCallIgnored
                 temp.delete();
                 throw new Problem(context.getString(counts[1] > 0 ? R.string.live_only_on_demand : R.string.live_empty, s.where()));
@@ -565,11 +573,13 @@ final class Iptv {
             synchronized (this) {
                 bySource.remove(s.id);
                 s.channels = counts[0];
-                s.onDemand = counts[1];
+                if (!login) s.onDemand = counts[1];
                 s.loaded = System.currentTimeMillis();
                 s.error = "";
                 saveSources();
             }
+            Vod.of(context).took();
+            Vod.of(context).refresh();
             return null;
         } catch (Problem p) {
             return failed(s, p.getMessage());
@@ -578,6 +588,7 @@ final class Iptv {
         } catch (IOException e) {
             return failed(s, context.getString(R.string.live_unreachable, s.where()));
         } finally {
+            if (films != null) films.drop();
             synchronized (this) { loading.remove(s.id); }
         }
     }
@@ -608,7 +619,7 @@ final class Iptv {
     private static final Pattern ATTR = Pattern.compile("([a-zA-Z0-9_-]+)=\"([^\"]*)\"");
 
     /** @return {live channels, on-demand entries} */
-    private int[] loadM3u(Source s, Writer out, Progress progress) throws IOException {
+    private int[] loadM3u(Source s, Writer out, Vod.Keeper films, Progress progress) throws IOException {
         int live = 0, onDemand = 0;
         boolean kept = false;
         try (Counted in = open(s.url, progress, s)) {
@@ -674,6 +685,7 @@ final class Iptv {
                     if (c.name.isEmpty()) c.name = c.tvgId.isEmpty() ? c.url : c.tvgId;
                     if (onDemand(c.url)) {
                         onDemand++;
+                        if (films != null) films.put(c);
                     } else {
                         c.key = s.id + "|" + Integer.toHexString(c.url.hashCode()) + Integer.toHexString(c.name.hashCode());
                         if (seen.add(c.key)) {
@@ -846,6 +858,11 @@ final class Iptv {
         }
         if (code < 200 || code >= 300) { c.disconnect(); throw new Http.StatusException(code, url); }
         return new Counted(c);
+    }
+
+    /** One question to an Xtream login, for its movies and shows. The answer is read as it comes. */
+    InputStream ask(Source s, String action) throws IOException {
+        return open(s.server() + "/player_api.php?username=" + enc(s.user) + "&password=" + enc(s.pass) + "&action=" + action, null, s);
     }
 
     private byte[] get(String url, Source s) throws IOException {

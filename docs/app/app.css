@@ -292,6 +292,7 @@ body.picking #foot { display:none; }
 .live-group .one { flex:1; min-width:0; } .live-group .n { background:none; color:var(--dim); padding:0; }
 .live-group.on { background:var(--text); color:#10131a; font-weight:700; } .live-group.on .n { color:#4a5060; }
 .live-group:focus-visible { border-color:var(--ring); }
+.live-besides { display:flex; flex-wrap:wrap; gap:8px; padding:0 0 12px; } @media (max-width:899px) { .live-top.vod-top { display:flex; flex-wrap:wrap; } .vod-top h2, .vod-top .field { flex:1 1 100%; } } .vod-grid { padding:4px 0 24px; } .vod-grid .year { padding-left:0; } .vod-grid .live-end { grid-column:1 / -1; height:1px; }
 .live-main { min-width:0; padding:0 16px 24px; }
 .live-top { display:grid; grid-template-columns:auto auto 1fr; gap:10px; align-items:center; padding:6px 0 12px; } .live-top h2 { grid-column:1 / -1; font-size:22px; } .live-top .field { grid-column:1 / -1; }
 .live-note { padding:0 0 12px; font-size:14px; }

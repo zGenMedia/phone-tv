@@ -4021,6 +4021,7 @@ public class HomeActivity extends Activity {
     private String shownSearch = "";
     private List<Library.Person> foundActors = Collections.emptyList();
     private List<MediaItem> foundTitles = Collections.emptyList();
+    private List<Vod.Entry> foundOwn = Collections.emptyList();
 
     /** How long typing must pause before the network is asked. */
     private static final int SEARCH_PAUSE_MS = 300;
@@ -4030,6 +4031,7 @@ public class HomeActivity extends Activity {
     private static final class Found {
         List<MediaItem> films, shows;
         List<Library.Person> actors;
+        List<Vod.Entry> own; // from the viewer's playlists
 
         boolean complete() { return films != null && shows != null && actors != null; }
 
@@ -4061,7 +4063,7 @@ public class HomeActivity extends Activity {
     private void searchElsewhere(String typed) {
         final String q = typed.trim();
         final int ticket = ++searchTicket;
-        if (q.length() < 3) { foundActors = Collections.emptyList(); foundTitles = Collections.emptyList(); shownSearch = ""; searchingFor = null; searchedFor = null; fillSearchResults(); return; }
+        if (q.length() < 3) { foundActors = Collections.emptyList(); foundTitles = Collections.emptyList(); foundOwn = Collections.emptyList(); shownSearch = ""; searchingFor = null; searchedFor = null; fillSearchResults(); return; }
         if (q.equalsIgnoreCase(shownSearch)) { fillSearchResults(); return; } // a rebuild of the tab, same words
         final String key = q.toLowerCase(Locale.ROOT);
         Found before = searched.get(key);
@@ -4081,6 +4083,11 @@ public class HomeActivity extends Activity {
                 final boolean kidsshows = kidsNow();
                 List<MediaItem> shows = kidsshows ? Profiles.forKids(titlesFor("series", q)) : titlesFor("series", q);
                 main.post(() -> { found.shows = shows; landed(ticket, q, key, found); });
+            });
+            if (Vod.of(this).any() && !kidsNow()) lookups.execute(() -> {
+                final List<Vod.Entry> own = Vod.of(this).search(false, q, 15);
+                own.addAll(Vod.of(this).search(true, q, 15));
+                main.post(() -> { found.own = own; landed(ticket, q, key, found); });
             });
             lookups.execute(() -> {
                 List<Library.Person> actors;
@@ -4107,6 +4114,7 @@ public class HomeActivity extends Activity {
 
     private void showFound(String q, Found found) {
         foundTitles = found.titles();
+        foundOwn = found.own == null ? Collections.<Vod.Entry>emptyList() : found.own;
         foundActors = found.actors == null ? Collections.<Library.Person>emptyList() : found.actors;
         if (found.complete()) { shownSearch = q; searchingFor = null; searchedFor = q; }
         fillSearchResults();
@@ -4148,10 +4156,23 @@ public class HomeActivity extends Activity {
                 row.addView(cell, lp);
             }
         }
+        if (!foundOwn.isEmpty()) {
+            searchResults.addView(rowTitle(getString(R.string.vod_search_row)));
+            LinearLayout row = searchShelf(g);
+            int w = cardWidth(land() ? 116 : 104);
+            for (Vod.Entry e : foundOwn) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, -2);
+                lp.rightMargin = ui.dp(12);
+                View cell = posterCell(e.item(), null, e.year, w, () -> openFromPlaylist(e), null);
+                cell.setTag(R.id.search_item, e.id());
+                if (e.id().equals(held)) again = cell;
+                row.addView(cell, lp);
+            }
+        }
         // Say what is happening: still looking, or looked and found nothing. Silence reads as broken.
         if (searchingFor != null) {
             searchResults.addView(Loading.line(this, getString(R.string.search_looking, searchingFor)), 0);
-        } else if (searchedFor != null && foundActors.isEmpty() && foundTitles.isEmpty()) {
+        } else if (searchedFor != null && foundActors.isEmpty() && foundTitles.isEmpty() && foundOwn.isEmpty()) {
             searchResults.addView(emptyNote(getString(R.string.search_nothing, searchedFor)), 0);
         }
         if (searchResults.getChildCount() > 0) searchResults.addView(rowTitle(getString(R.string.search_apps)));
@@ -6877,11 +6898,33 @@ public class HomeActivity extends Activity {
      * device this says so instead of doing nothing.
      */
     boolean hasStreamAddon() {
-        for (Addons.Addon a : Addons.of(this).all()) if (a.enabled && a.resources.contains("stream")) return true;
-        return false;
+        return !Addons.of(this).streamers().isEmpty();
     }
 
+    /**
+     * A title picked from a playlist's own movies or shows. Its page is the one it has everywhere
+     * else in Phone TV when the catalog knows it; finding that out takes a moment.
+     */
+    void openFromPlaylist(final Vod.Entry e) {
+        final long now = System.currentTimeMillis();
+        if (now - openingAt < 8_000) return; // pressed twice
+        openingAt = now;
+        final Runnable say = () -> toast(getString(R.string.vod_opening, e.title));
+        main.postDelayed(say, 900);
+        lookups.execute(() -> {
+            final MediaItem m = Vod.of(this).page(e);
+            main.post(() -> {
+                openingAt = 0;
+                main.removeCallbacks(say);
+                if (!isFinishing()) showDetails(m);
+            });
+        });
+    }
+
+    private long openingAt;
+
     void openWith(String player, MediaItem m, String episodeId) {
+        if (Vod.of(this).chose(m.id)) { showStreams(m, episodeId); return; } // no other app has the viewer's playlist
         if (Prefs.PLAY_HERE.equals(player)) { showStreams(m, episodeId); return; }
         String pkg = playerPackage(player);
         if (pkg == null) { showMissingApp(player, m); return; }

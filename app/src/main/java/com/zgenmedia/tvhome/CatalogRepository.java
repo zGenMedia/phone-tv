@@ -39,6 +39,7 @@ final class CatalogRepository {
         void onCatalogsUpdated(String error, boolean usedCacheOnly);
     }
 
+    private final Context context;
     private final File dir;
     private final Executor io;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -48,6 +49,7 @@ final class CatalogRepository {
     private String lastError;
 
     CatalogRepository(Context context, Executor io) {
+        this.context = context.getApplicationContext();
         this.dir = context.getFilesDir();
         this.io = io;
     }
@@ -174,6 +176,11 @@ final class CatalogRepository {
     Details details(MediaItem m) throws IOException, JSONException {
         Details cached = cachedDetails(m);
         if (cached != null) return cached;
+        if (Vod.ours(m.id)) { // only the viewer's IPTV provider has this one
+            Details own = Vod.of(context).details(m.id);
+            synchronized (detailsCache) { detailsCache.put(m.id, own); }
+            return own;
+        }
         JSONObject o = meta(m.isShow() ? "series" : "movie", m.id);
         // Some lists (a film series, an actor's credits) hand over a show labelled as a film.
         // Asked for as a film, the catalog answers with no episodes, and sometimes with a different
@@ -224,6 +231,13 @@ final class CatalogRepository {
 
     private static JSONObject meta(String type, String id) throws IOException, JSONException {
         return new JSONObject(new String(Http.get(META + type + "/" + id + ".json"), StandardCharsets.UTF_8)).optJSONObject("meta");
+    }
+
+    /** A title's name and the year it came out, by its number; null when the catalog doesn't know it. Blocking. */
+    static String[] nameOf(String type, String id) throws IOException, JSONException {
+        JSONObject o = meta(type, id);
+        String year = o == null ? "" : o.optString("releaseInfo", o.optString("year", ""));
+        return o == null || o.optString("name").isEmpty() ? null : new String[]{o.optString("name"), year.length() >= 4 ? year.substring(0, 4) : ""};
     }
 
     private static void addAll(List<String> into, JSONArray from) {

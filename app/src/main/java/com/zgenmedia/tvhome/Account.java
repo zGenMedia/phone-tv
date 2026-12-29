@@ -284,7 +284,7 @@ final class Account {
         JSONArray lists = new JSONArray();
         for (String k : now) {
             JSONObject one = new JSONObject((mine.containsKey(k) ? mine.get(k) : other.get(k)).toString());
-            for (String here : new String[]{"loaded", "channels", "onDemand", "error"}) one.remove(here); // how loading went is this device's news
+            for (String here : new String[]{"loaded", "channels", "onDemand", "films", "shows", "error"}) one.remove(here); // how loading went is this device's news
             lists.put(one);
         }
         return new JSONObject().put("playlists", lists).put("settings", prefs.exportForAccount());

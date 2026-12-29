@@ -383,8 +383,8 @@
     box.appendChild(el('b', null, first.toUpperCase())); box.appendChild(el('strong', null, t)); if (year) box.appendChild(el('i', null, String(year)));
     return box;
   }
-  function card(m) {
-    var b = button('card', null, function () { go('#/title/' + m.type + '/' + encodeURIComponent(m.id)); });
+  function card(m, open) {
+    var b = button('card', null, open || function () { go('#/title/' + m.type + '/' + encodeURIComponent(m.id)); });
     var img = el('img', 'poster'); img.loading = 'lazy'; img.alt = '';
     // A poster one server doesn't answer with is asked of the next: its second host, then the larger size.
     var tries = [], hub = /^https:\/\/(images|live)\.metahub\.space\/poster\/(small|medium)\/(tt\d+)\/img$/.exec(m.poster || ''), tt = /tt\d{6,10}/.exec(m.id || '');
@@ -534,7 +534,7 @@
     var list = setup.progress.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); }), box = el('section'), line = el('div', 'row');
     list.slice(0, 20).forEach(function (p) {
       if (!p.id || !/^tt/.test(p.id)) return;
-      var done = p.duration > 0 && p.position / p.duration >= 0.9, ep = /^(tt\d+):(\d+):(\d+)$/.exec(p.episodeId || ''), to, under;
+      var done = p.duration > 0 && p.position / p.duration >= 0.9, ep = /^(tt\d+|iptv-[^:]+):(\d+):(\d+)$/.exec(p.episodeId || ''), to, under;
       if (done) {
         if (!ep) return; // a finished film is finished
         to = ep[1] + ':' + ep[2] + ':' + (Number(ep[3]) + 1);
@@ -645,11 +645,13 @@
   function results(q) {
     var head = el('div', 'pad'); head.appendChild(el('h2', null, 'Results for \u201c' + q + '\u201d'));
     var note = el('div', 'dim', 'Looking\u2026'); head.appendChild(note);
-    var grid = el('div', 'grid'); page.appendChild(head); page.appendChild(grid);
-    var extra = 'search=' + encodeURIComponent(q), n = 0, left = 2;
+    var grid = el('div', 'grid'), own = el('div'); page.appendChild(head); page.appendChild(own); page.appendChild(grid);
+    var extra = 'search=' + encodeURIComponent(q), n = 0, left = 3;
+    function said() { if (!--left) note.textContent = n ? '' : 'Nothing found. Check the spelling, or try fewer words.'; }
+    live.vod.results(q, own).then(function (k) { n += k; }).then(said, said);
     ['movie', 'series'].forEach(function (t) {
       catalog(CINEMETA, t, 'top', extra).then(function (items) { items.forEach(function (m) { grid.appendChild(card(m)); n++; }); })
-        .catch(function () { }).then(function () { if (!--left) note.textContent = n ? '' : 'Nothing found. Check the spelling, or try fewer words.'; });
+        .catch(function () { }).then(said);
     });
   }
 
@@ -883,7 +885,7 @@
     inner.appendChild(cover); inner.appendChild(facts);
     wrap.appendChild(art); wrap.appendChild(inner); page.appendChild(wrap);
     below.appendChild(eps); page.appendChild(below); page.appendChild(more);
-    getJson(CINEMETA + '/meta/' + type + '/' + encodeURIComponent(id) + '.json').then(function (o) {
+    (live.vod.ours(id) ? live.vod.meta(id) : getJson(CINEMETA + '/meta/' + type + '/' + encodeURIComponent(id) + '.json')).then(function (o) {
       var d = o.meta || {}, m = item(d, type);
       name.textContent = m.title; if (m.backdrop) art.src = m.backdrop;
       summary.textContent = m.summary;
@@ -1267,6 +1269,19 @@
         tally();
       });
     });
+    // The viewer's own playlists are asked too. A title opened from the provider's list shows the provider's copy straight away.
+    if (live.vod.any()) {
+      pending++;
+      var ownChip = chipFor('iptv', 'IPTV', ''), ownGroup = groupFor('iptv', 'IPTV', '');
+      live.vod.streams(type, id, name ? [name, m.year] : null).catch(function () { return []; }).then(function (streams) {
+        if (location.hash !== here) return;
+        pending--; total += streams.length;
+        ownChip.n.className = 'n' + (streams.length ? '' : ' none'); ownChip.n.textContent = streams.length || 'Nothing'; ownChip.el.disabled = !streams.length;
+        if (!streams.length) { ownGroup.el.remove(); strip(); if (only === 'iptv') narrow(null); }
+        else { ownGroup.body.textContent = ''; streams.forEach(function (s, i) { ownGroup.body.appendChild(source(s, i, name)); }); if (live.vod.chose(id) && !only) narrow('iptv'); }
+        tally();
+      });
+    }
     tally();
   }
   // One source: its picture quality, what the add-on calls it, and what it comes with.
@@ -1395,14 +1410,14 @@
     });
     function idOf() { return decodeURIComponent((location.hash.split('/')[3] || '')).split(':')[0]; }
     // Where it stopped, kept the way the TV app keeps it: picked up here, and carried in a setup file.
-    var whole = decodeURIComponent(location.hash.split('/')[3] || ''), isEp = /^tt\d+:\d+:\d+$/.test(whole), lastKept = 0;
+    var whole = decodeURIComponent(location.hash.split('/')[3] || ''), isEp = /^(tt\d+|iptv-[^:]+):\d+:\d+$/.test(whole), lastKept = 0;
     function mine() { return setup.progress.filter(function (x) { return x.id === idOf(); })[0]; }
     video.addEventListener('loadedmetadata', function () {
       var p = mine();
       if (p && (p.episodeId || '') === (isEp ? whole : '') && p.duration > 0 && p.position / p.duration < 0.9 && p.position > 60000) video.currentTime = p.position / 1000;
     });
     video.addEventListener('timeupdate', function () {
-      if (!/^tt/.test(idOf()) || video.currentTime < 60 || Date.now() - lastKept < 10000 || !isFinite(video.duration)) return;
+      if (!/^(tt|iptv-)/.test(idOf()) || video.currentTime < 60 || Date.now() - lastKept < 10000 || !isFinite(video.duration)) return;
       lastKept = Date.now();
       var t = seen[idOf()] || {}, parts = whole.split(':'), p = mine();
       if (!p) { p = { id: idOf() }; setup.progress.push(p); }
@@ -1544,25 +1559,6 @@
     e.preventDefault(); var q = document.getElementById('search').value.trim(); if (q) go('#/search/' + encodeURIComponent(q));
   });
 
-  // Arrow keys move between posters and buttons the way a TV remote does.
-  document.addEventListener('keydown', function (e) {
-    var dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], from = document.activeElement;
-    if (!dir || document.getElementById('player')) return;
-    if (from && /^(INPUT|TEXTAREA|VIDEO)$/.test(from.tagName) && dir[1] === 0) return;
-    var scope = layer.firstChild ? layer : document, all = scope.querySelectorAll('button, a.tab, a.pill, input'), best = null, bestScore = Infinity;
-    var a = from && from !== document.body ? from.getBoundingClientRect() : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
-    var ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-    Array.prototype.forEach.call(all, function (n) {
-      if (n === from || n.hidden || !n.offsetParent) return;
-      var b = n.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
-      var along = dx * dir[0] + dy * dir[1], across = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
-      if (along <= 4) return;
-      var score = along + across * 3;
-      if (score < bestScore) { bestScore = score; best = n; }
-    });
-    if (best) { e.preventDefault(); best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
-  });
-
   // A setup carried in the link itself, "#/import/<base64>": for a TV with no file app, whose
   // screen can show the link as a code for a phone's camera.
   var carried = location.hash.match(/^#\/import\/([A-Za-z0-9_-]+)/);
@@ -1577,6 +1573,8 @@
   }
   live = window.PhoneTVLive({
     el: el, button: button, notice: notice, page: page, go: go, render: render, handOver: handOver,
+    card: card, item: item, meta: function (type, id) { return getJson(CINEMETA + '/meta/' + type + '/' + encodeURIComponent(id) + '.json'); },
+    search: function (type, q) { return catalog(CINEMETA, type, 'top', 'search=' + encodeURIComponent(q)); },
     changed: accountSoon, signedIn: function () { return !!account; },
     noticeOpen: function () { return !!layer.firstChild; }, closeNotice: function () { layer.textContent = ''; },
     closePlayer: function () { if (shutFilm) shutFilm(); }

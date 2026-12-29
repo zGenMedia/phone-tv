@@ -289,6 +289,7 @@ public class DesktopApp extends Application {
         KeyCode way = e.getCode();
         boolean upright = way == KeyCode.UP || way == KeyCode.DOWN;
         Node at = stage.getScene().getFocusOwner();
+        if (root.getChildren().size() == 1 && shell.getCenter() instanceof DesktopVod && ((DesktopVod) shell.getCenter()).arrow(way, at)) return true;
         if (at instanceof javafx.scene.control.ListView) {
             javafx.scene.control.ListView<?> list = (javafx.scene.control.ListView<?>) at;
             int i = list.getSelectionModel().getSelectedIndex();
@@ -343,9 +344,12 @@ public class DesktopApp extends Application {
     }
 
     private static void focusFirst(Node page) {
+        if (page instanceof DesktopVod) { ((DesktopVod) page).start(); return; }
+        page.applyCss(); // a page that was only just put up has nothing to be found in it untill it has been styled
         Node n = page.lookup(".primary");
         if (n == null) n = page.lookup(".card");
         if (n == null) n = page.lookup(".rowline");
+        if (n == null) n = page.lookup(".pill");
         if (n != null) n.requestFocus();
     }
 
@@ -412,7 +416,7 @@ public class DesktopApp extends Application {
         back.setFill(new javafx.scene.paint.LinearGradient(0, 0, 0, 1, true, javafx.scene.paint.CycleMethod.NO_CYCLE,
                 new javafx.scene.paint.Stop(0, javafx.scene.paint.Color.rgb(c[0] >> 16 & 255, c[0] >> 8 & 255, c[0] & 255)), new javafx.scene.paint.Stop(1, javafx.scene.paint.Color.rgb(c[1] >> 16 & 255, c[1] >> 8 & 255, c[1] & 255))));
         javafx.scene.text.Text letter = new javafx.scene.text.Text(Blank.letter(m.title));
-        letter.setStyle("-fx-font-weight: bold; -fx-font-size: " + w * 1.15 + "px;");
+        letter.setFont(javafx.scene.text.Font.font("System", javafx.scene.text.FontWeight.BOLD, w * 1.15));
         letter.setFill(javafx.scene.paint.Color.rgb(255, 255, 255, 0.12));
         letter.setX(w - letter.getLayoutBounds().getWidth() * 0.82);
         letter.setY(w * 0.94);
@@ -831,8 +835,18 @@ public class DesktopApp extends Application {
             try { found.addAll(CatalogRepository.search("movie", typed)); } catch (Exception ignored) { }
             try { found.addAll(CatalogRepository.search("series", typed)); } catch (Exception ignored) { }
             final List<MediaItem> items = found;
+            final List<Vod.Entry> mine = Vod.of(ctx).search(false, typed, 15);
+            mine.addAll(Vod.of(ctx).search(true, typed, 15));
             Platform.runLater(() -> {
-                none.setText(items.isEmpty() ? "Nothing found. Check the spelling, or try fewer words." : "");
+                if (!mine.isEmpty()) {
+                    Label also = text(ctx.getString(R.string.vod_search_row), "h2");
+                    also.setPadding(new Insets(6, 28, 0, 28));
+                    FlowPane line = grid();
+                    for (Vod.Entry e : mine) line.getChildren().add(DesktopVod.card(this, e));
+                    line.setPadding(new Insets(10, 28, 8, 28));
+                    column.getChildren().addAll(2, List.of(also, line));
+                }
+                none.setText(!items.isEmpty() || !mine.isEmpty() ? "" : items.isEmpty() ? "Nothing found. Check the spelling, or try fewer words." : "");
                 for (MediaItem m : items) grid.getChildren().add(card(m, posterWidth()));
                 focusFirst(grid);
             });
@@ -881,7 +895,8 @@ public class DesktopApp extends Application {
         return scroller(column);
     }
 
-    private Node details(MediaItem m) {
+    Node details(MediaItem m) {
+        Vod.of(ctx).know(m);
         StackPane top = new StackPane();
         VBox words = new VBox(12);
         words.setPadding(new Insets(200, 28, 30, 28));
@@ -938,7 +953,9 @@ public class DesktopApp extends Application {
                 chip.getStyleClass().add("on");
                 list.getChildren().clear();
                 for (CatalogRepository.Episode ep : d.season(s)) {
-                    VBox two = new VBox(2, text(ep.number + ". " + (ep.title == null || ep.title.isEmpty() ? "Episode " + ep.number : ep.title), null));
+                    Label called = text(ep.number + ". " + (ep.title == null || ep.title.isEmpty() ? "Episode " + ep.number : ep.title), null);
+                    called.setWrapText(false); // or the line is as tall as if it had wrapped
+                    VBox two = new VBox(2, called);
                     if (ep.overview != null && !ep.overview.isEmpty()) { Label o = text(ep.overview, "dim"); o.setWrapText(false); two.getChildren().add(o); }
                     Button line = watchFocus(new Button());
                     line.setGraphic(two);
@@ -966,11 +983,14 @@ public class DesktopApp extends Application {
         }
         Button where = pill(castTo == null ? "Playing on: this computer" : "Playing on: " + castTo.name, null);
         where.setOnAction(e -> pickTv(where));
+        Vod.of(ctx).know(m);
         final String type = episodeId == null && !m.isShow() ? "movie" : "series", id = episodeId == null ? m.id : episodeId;
         DesktopSources page = new DesktopSources(this, m, episodeId == null ? null : "Season " + season + ", episode " + episode, type, id, where, s -> play(m, episodeId, season, episode, s));
         push(page);
         addons.streams(type, id, (soFar, done, waiting) -> {
             final List<Addons.Stream> now = new ArrayList<>(soFar);
+            // A title opened from the provider's own list has the provider's copy on top.
+            if (Vod.of(ctx).chose(m.id)) now.sort((x, y) -> Boolean.compare(!Addons.IPTV.equals(x.addon), !Addons.IPTV.equals(y.addon)));
             final java.util.Set<String> still = new java.util.HashSet<>(waiting);
             Platform.runLater(() -> { if (pages.contains(page)) page.answered(now, done, still); });
         });

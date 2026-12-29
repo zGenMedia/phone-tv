@@ -88,15 +88,36 @@ final class Addons {
         return shared;
     }
 
+    private final Context context;
+
     private Addons(Context c) {
+        context = c;
+        playlists.base = playlists.id = "iptv";
+        playlists.name = IPTV;
+        playlists.resources.add("stream");
+        playlists.types.add("movie");
+        playlists.types.add("series");
+        playlists.idPrefixes.add("tt");
+        playlists.idPrefixes.add("iptv-");
         file = new File(c.getFilesDir(), "addons.json");
         load();
     }
 
     List<Addon> all() { return Collections.unmodifiableList(installed); }
 
+    /** What the movies and shows in the viewer's own playlists are listed under, beside the add-ons. */
+    static final String IPTV = "IPTV";
+    private final Addon playlists = new Addon();
+
+    /** Everything that can be asked for sources: the add-ons, then the viewer's own playlists when they have movies or shows. */
+    List<Addon> askable() {
+        List<Addon> out = new ArrayList<>(installed);
+        if (Vod.of(context).any()) out.add(playlists);
+        return out;
+    }
+
     boolean hasStreams(String type, String id) {
-        for (Addon a : installed) if (a.serves("stream", type, id)) return true;
+        for (Addon a : askable()) if (a.serves("stream", type, id)) return true;
         return false;
     }
 
@@ -262,7 +283,7 @@ final class Addons {
             }
         }
         final List<Addon> asked = new ArrayList<>();
-        for (Addon a : installed) if (a.serves("stream", type, id)) asked.add(a);
+        for (Addon a : askable()) if (a.serves("stream", type, id)) asked.add(a);
         if (asked.isEmpty()) {
             new Thread(() -> arrivals.more(new ArrayList<Stream>(), true, new java.util.HashSet<String>()), "phonetv-streams").start();
             return;
@@ -276,7 +297,8 @@ final class Addons {
             new Thread(() -> {
                 List<Stream> mine = new ArrayList<>();
                 try {
-                    JSONArray arr = new JSONObject(get(a.base + "/stream/" + type + "/" + Uri.encode(id) + ".json")).optJSONArray("streams");
+                    if (a == playlists) mine.addAll(Vod.of(context).streams(type, id));
+                    JSONArray arr = a == playlists ? null : new JSONObject(get(a.base + "/stream/" + type + "/" + Uri.encode(id) + ".json")).optJSONArray("streams");
                     if (arr != null) for (int k = 0; k < arr.length(); k++) { if (!chore(arr.getJSONObject(k))) mine.add(stream(arr.getJSONObject(k), a.name)); }
                 } catch (IOException | JSONException | RuntimeException nothing) { /* this add-on had nothing or failed */ }
                 List<Stream> soFar = new ArrayList<>();
@@ -337,6 +359,9 @@ final class Addons {
 
     /** Subtitle lists already in, by title, for a few minutes: an add-on that answered late still counts next time. */
     private static final Map<String, List<Subtitle>> subtitlesKnown = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The playlists' movies or shows changed: answers given without them are asked for again. */
+    void askAgain() { synchronized (remembered) { remembered.clear(); rememberedAt.clear(); } }
+
     private static final Map<String, Long> subtitlesKnownAt = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
@@ -479,7 +504,7 @@ final class Addons {
     /** The add-ons that find sources and are switched on: the ones there is an order to choose among. */
     List<Addon> streamers() {
         List<Addon> out = new ArrayList<>();
-        for (Addon a : installed) if (a.enabled && a.resources.contains("stream")) out.add(a);
+        for (Addon a : askable()) if (a.enabled && a.resources.contains("stream")) out.add(a);
         return out;
     }
 

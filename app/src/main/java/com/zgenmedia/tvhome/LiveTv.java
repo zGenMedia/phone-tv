@@ -83,6 +83,10 @@ final class LiveTv {
         addChip(bar, a.getString(R.string.live_search), "live:search", () -> a.showPage(new LiveScreen(a, this, LiveScreen.SEARCH, "")));
         addChip(bar, a.getString(R.string.live_playlists), "live:playlists", this::playlists);
         if (tv.sources().size() > 1) addChip(bar, tv.only().isEmpty() ? a.getString(R.string.live_all_playlists) : a.getString(R.string.live_only, tv.source(tv.only()).name), "live:only", this::pickOne);
+        // What the provider has besides channels.
+        int films = Vod.of(a).count(false), shows = Vod.of(a).count(true);
+        if (films > 0) addChip(bar, a.getString(R.string.vod_movies, String.format(Locale.getDefault(), "%,d", films)), "live:movies", () -> a.showPage(new VodScreen(a, this, false)));
+        if (shows > 0) addChip(bar, a.getString(R.string.vod_shows, String.format(Locale.getDefault(), "%,d", shows)), "live:shows", () -> a.showPage(new VodScreen(a, this, true)));
         int hidden = tv.hiddenCount();
         if (hidden > 0) addChip(bar, a.getString(R.string.live_hidden, hidden), "live:hidden", () -> a.showPage(new LiveScreen(a, this, LiveScreen.HIDDEN, "")));
 
@@ -90,6 +94,7 @@ final class LiveTv {
             if (tv.isLoading(s.id)) column.addView(loadingLine(s));
             else if (!s.error.isEmpty()) column.addView(problem(s));
         }
+        if (Vod.of(a).loading() && Vod.of(a).count(false) + Vod.of(a).count(true) == 0) column.addView(Loading.line(a, a.getString(R.string.vod_loading)));
 
         List<Iptv.Channel> favorites = tv.favorites(), recent = tv.recent();
         if (!favorites.isEmpty()) channelRow(column, a.getString(R.string.live_favorites), favorites, FAVORITES);
@@ -496,6 +501,12 @@ final class LiveTv {
 
     /** Playlists more than half a day old are brought up to date behind the screen. */
     private void refreshStale() {
+        final java.lang.ref.WeakReference<HomeActivity> here = new java.lang.ref.WeakReference<>(a);
+        Vod.of(a).changed = () -> {
+            HomeActivity one = here.get();
+            if (one != null && !one.isFinishing() && !one.isDestroyed()) one.main.post(one::renderPreservingScroll);
+        };
+        Vod.of(a).refresh();
         for (Iptv.Source s : Iptv.of(a).sources()) {
             if (Iptv.of(a).stale(s) && !Iptv.of(a).isLoading(s.id) && s.error.isEmpty()) load(s);
         }

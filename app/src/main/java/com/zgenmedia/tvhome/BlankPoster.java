@@ -9,7 +9,6 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
-import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
@@ -44,7 +43,7 @@ final class BlankPoster extends Drawable {
         words.setTypeface(Ui.BOLD);
         words.setTextSize(b.width() / 7.5f);
         lines = StaticLayout.Builder.obtain(title, 0, title.length(), words, b.width() - 2 * pad)
-                .setMaxLines(5).setEllipsize(TextUtils.TruncateAt.END).setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).build();
+                .setMaxLines(5).setEllipsize(TextUtils.TruncateAt.END).build();
     }
 
     @Override

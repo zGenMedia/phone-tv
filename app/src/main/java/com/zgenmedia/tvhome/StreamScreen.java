@@ -64,7 +64,8 @@ final class StreamScreen implements Overlay {
         this.nextLabel = nextLabel;
         root = new FrameLayout(activity);
         root.setClickable(true);
-        for (Addons.Addon one : Addons.of(activity).all())
+        Vod.of(activity).know(item);
+        for (Addons.Addon one : Addons.of(activity).askable())
             if (one.serves("stream", item.isShow() ? "series" : "movie", episodeId != null ? episodeId : item.id)) asked.add(one);
         build();
         fetch();
@@ -81,6 +82,9 @@ final class StreamScreen implements Overlay {
         if (next != null && next != focused) next.requestFocus();
         return true;
     }
+
+    /** The add-on whose sources go first. A title opened from the provider's own list plays the provider's copy. */
+    private String firstAddon() { return Vod.of(a).chose(item.id) ? Addons.IPTV : a.prefs.firstAddon(); }
 
     private void fetch() {
         final String type = item.isShow() ? "series" : "movie";
@@ -122,7 +126,7 @@ final class StreamScreen implements Overlay {
             // Sources matching the viewer's words ("1080p", "cached") go first.
             matchFirst(a.prefs.autoPlayMatch(), found);
             // Then the viewer's chosen add-on ahead of the rest, each side keeping the order it was just given.
-            final String first = a.prefs.firstAddon();
+            final String first = firstAddon();
             if (!first.isEmpty()) {
                 List<Addons.Stream> theirs = new ArrayList<>(), others = new ArrayList<>();
                 for (Addons.Stream s : found) (first.equals(s.addon) ? theirs : others).add(s);
@@ -188,7 +192,7 @@ final class StreamScreen implements Overlay {
      * top by the sort, and stays on top inside each of those.
      */
     private List<Addons.Stream> inOrder(List<Addons.Stream> found) {
-        String first = a.prefs.firstAddon();
+        String first = firstAddon();
         List<Addons.Stream> out = new ArrayList<>();
         for (int pass = 0; pass < 2; pass++) {
             List<Addons.Stream> line = new ArrayList<>(), swarms = new ArrayList<>(), doubtful = new ArrayList<>();

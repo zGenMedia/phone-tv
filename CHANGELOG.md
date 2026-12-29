@@ -3,6 +3,15 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.69.0 (2026-12-29)
+
+- **Movies and shows from your IPTV provider.** If your playlist or login comes with them, Live TV now has Movies and Shows beside the channels, in your provider's own categories, with search, sorting, and a PIN on locked ones.
+- **The same page as any other film.** Open one and you get its usual page, with the cast, trailer and more like it. Films only your provider has get a page of their own.
+- **One more place to play from.** Open any title in Phone TV and your provider's copy is listed with your other sources, episodes included. It also shows up in search. Prefer it off? Settings, Live TV.
+- **No more blank posters.** A film nobody has made a poster for, like one that was announced and never made, now gets one drawn from its title. On Android, Windows, Mac and the web.
+- **Arrow keys on the web version** move one step at a time. They were skipping every other poster.
+- **Opening a title on Windows and Mac** puts the keyboard on Play, so Enter starts it.
+
 ## 0.68.2 (2026-12-29)
 
 - **Move right into a group.** In the TV guide's list of groups, Right goes straight into the channels of the group you are on. No press of OK needed. The web version does the same with the arrow keys.

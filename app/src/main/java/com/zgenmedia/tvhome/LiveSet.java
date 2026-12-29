@@ -45,7 +45,7 @@ final class LiveSet {
     static {
         START.put("style", BOX);
         START.put("last", 0); START.put("twice", 0);
-        START.put("listsAtStart", 0); START.put("listsEvery", 12);
+        START.put("listsAtStart", 0); START.put("listsEvery", 12); START.put("vod", 1);
         START.put("guideAtStart", 0); START.put("guideEvery", 6); START.put("past", 2);
         START.put("groupSort", 0); START.put("showFav", 1); START.put("showRecent", 1); START.put("showAll", 1);
         START.put("preview", 1); START.put("previewPlay", 0); START.put("stay", 1); START.put("sort", 0); START.put("numbers", 1);

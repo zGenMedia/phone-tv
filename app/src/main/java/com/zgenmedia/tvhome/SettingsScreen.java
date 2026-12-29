@@ -1080,6 +1080,7 @@ final class SettingsScreen implements Overlay {
 
         LinearLayout begin = group(R.string.set_group_live_start);
         flip(begin, "last", R.string.set_live_last, R.string.set_live_last_hint);
+        flip(begin, "vod", R.string.set_live_vod, R.string.set_live_vod_hint);
         flip(begin, "listsAtStart", R.string.set_live_lists_start, 0);
         int[] hours = {6, 12, 24, 72};
         pick(begin, "listsEvery", R.string.set_live_lists_every, 0, hours, counted(R.string.short_hours, 0, hours));

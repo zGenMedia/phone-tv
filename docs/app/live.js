@@ -123,7 +123,7 @@ window.PhoneTVLive = function (kit) {
 
   /** Reads M3U text a piece at a time. Channel keys come out the same as the app's, so favorites travel. */
   function m3uReader(p) {
-    var left = '', first = true, c = null, seen = {}, out = [], skipped = 0, how = '', from = '', days = 0;
+    var left = '', first = true, c = null, seen = {}, out = [], films = [], how = '', from = '', days = 0;
     function line(l) {
       l = l.trim(); if (!l) return;
       if (first) {
@@ -153,7 +153,7 @@ window.PhoneTVLive = function (kit) {
       } else if (l.indexOf('#EXTGRP:') === 0 && c && !c.group) c.group = l.slice(8).trim();
       else if (l[0] !== '#' && c) {
         c.url = l; if (!c.name) c.name = c.tvg || c.url;
-        if (onDemand(l)) skipped++;
+        if (onDemand(l)) films.push(c);
         else {
           var n = p.kind === 'xtream' && c.url.match(/\/(\d+)(\.\w+)?$/); // a login's saved list: the same numbers the login itself gives
           c.key = p.id + '|' + (n ? n[1] : javaHash(c.url) + javaHash(c.name)); if (!seen[c.key]) { seen[c.key] = 1; out.push(c); } }
@@ -162,7 +162,7 @@ window.PhoneTVLive = function (kit) {
     }
     return {
       take: function (text, done) { var rows = (left + text).split('\n'); left = done ? '' : rows.pop(); rows.forEach(line); },
-      end: function () { if (!out.length) throw problem('answer', skipped ? 'That playlist has only films and episodes, no live channels.' : 'That playlist has no channels in it.'); return out; },
+      end: function () { if (!out.length && !films.length) throw problem('answer', 'That playlist has no channels in it.'); vod.took(p, films); return out; },
       count: function () { return out.length; }
     };
   }
@@ -198,6 +198,9 @@ window.PhoneTVLive = function (kit) {
   }
 
   /** Brings a playlist's channels in. What was there stays until the new list is complete. */
+  function ask(p, action) {
+    return open(server(p) + '/player_api.php?username=' + encodeURIComponent(p.user) + '&password=' + encodeURIComponent(p.pass) + '&action=' + action, p).then(function (r) { return r.json(); });
+  }
   function load(p, say) {
     if (busy[p.id]) return busy[p.id];
     if (p.kind === 'file') return Promise.resolve();
@@ -219,7 +222,7 @@ window.PhoneTVLive = function (kit) {
   function remove(p) {
     store.playlists = store.playlists.filter(function (x) { return x !== p; });
     (channels[p.id] || []).forEach(function (c) { delete byKey[c.key]; delete shows[c.key]; });
-    delete channels[p.id]; delete guideAt[p.id]; drop('ch:' + p.id); drop('tv:' + p.id);
+    delete channels[p.id]; delete guideAt[p.id]; drop('ch:' + p.id); drop('tv:' + p.id); vod.drop(p);
     ['favs', 'hidden', 'recent'].forEach(function (k) { store[k] = store[k].filter(function (x) { return x.indexOf(p.id + '|') !== 0; }); });
   }
   /** An M3U link that is really an Xtream login is read as the login it is: groups come with it. */
@@ -420,14 +423,16 @@ window.PhoneTVLive = function (kit) {
 
   function show(part) {
     if (part === 'playlists' || !store.playlists.length) { playlistsPage(); return; }
+    if (part === 'movies' || part === 'shows') { vod.show(part === 'shows'); return; }
     var box = el('div', 'live'); page.appendChild(box);
     box.appendChild(el('div', 'dim pad', 'Opening Live TV\u2026'));
     ready().then(function () {
       if (!box.isConnected) return;
       draw(box);
-      var late = store.playlists.filter(function (p) { return p.kind !== 'file' && (!(channels[p.id] || []).length || Date.now() - (p.loaded || 0) > FRESH); });
+      var late = store.playlists.filter(function (p) { return p.kind !== 'file' && (!(channels[p.id] || []).length && !p.films || p.kind === 'm3u' && p.films == null || Date.now() - (p.loaded || 0) > FRESH); });
       Promise.all(late.map(function (p) { return load(p).catch(function () { }); })).then(function () { // then the guides, once their channels are known
         if (late.length && box.isConnected) draw(box);
+        var had = vod.any(); vod.refresh().then(function () { if (!had && vod.any() && box.isConnected && !typed) draw(box); });
         store.playlists.forEach(function (p) {
           if (p.kind !== 'file' && (channels[p.id] || []).length && Date.now() - (guideAt[p.id] || 0) > FRESH / 2) loadGuide(p).then(function () { if (box.isConnected) redraw(); });
         });
@@ -444,10 +449,12 @@ window.PhoneTVLive = function (kit) {
   function draw(box) {
     var all = groups(), side = el('div', 'live-side'), main = el('div', 'live-main'); rows = []; timesHead = null;
     box.textContent = '';
+    var besides = [[false, 'Movies', 'movies'], [true, 'Shows', 'shows']].filter(function (k) { return vod.count(k[0]); }).map(function (k) { return link('pill', k[1] + '  \u00b7  ' + vod.count(k[0]).toLocaleString(), '#/live/' + k[2]); });
     var total = all.reduce(function (n, g) { return n + g.list.length; }, 0);
     if (!total) {
       var none = el('div', 'pad stack'), why = store.playlists.filter(function (p) { return p.error; })[0];
-      none.appendChild(el('h2', null, busyNow() ? 'Getting your channels\u2026' : 'No channels yet'));
+      none.appendChild(el('h2', null, busyNow() ? 'Getting your channels\u2026' : besides.length ? 'No live channels in this playlist' : 'No channels yet'));
+      besides.forEach(function (b) { none.appendChild(b); });
       if (why) none.appendChild(el('div', 'dim', why.error));
       none.appendChild(link('pill primary', 'Your playlists', '#/live/playlists')); none.firstChild.style.margin = 0;
       box.appendChild(none); return;
@@ -480,6 +487,7 @@ window.PhoneTVLive = function (kit) {
       e.preventDefault(); e.stopPropagation(); on.focus({ preventScroll: true }); on.scrollIntoView({ block: 'nearest' });
     });
     top.appendChild(title); top.appendChild(field);
+    if (besides.length) { var more = el('div', 'live-besides'); besides.forEach(function (b) { more.appendChild(b); }); main.appendChild(more); }
     top.appendChild(button('pill', 'Group\u2026', function () { groupMenu(box); }));
     if (store.playlists.length > 1) top.appendChild(button('pill live-which', only() ? 'Only ' + only().name : 'All playlists', function () {
       function to(id) { return function () { store.only = id; keep(); draw(box); }; }
@@ -663,6 +671,7 @@ window.PhoneTVLive = function (kit) {
       (function keysLine() {
         var tv = store.keys !== 'earlier'; how.textContent = '';
         how.appendChild(button('pill', 'Keys while watching: ' + (tv ? 'TV box' : 'Earlier'), function () { store.keys = tv ? 'earlier' : 'box'; keep(true); keysLine(); how.firstChild.focus(); }));
+        how.appendChild(button('pill', 'Movies and shows: ' + (store.vod === 0 ? 'Off' : 'On'), function () { store.vod = store.vod === 0 ? 1 : 0; keep(true); keysLine(); how.children[1].focus(); }));
         var lead = store.remind == null ? 2 : store.remind, all = [0, 2, 5, 10], bells = button('pill', 'Reminders: ' + store.reminders.length, function () { reminderList(keysLine); });
         how.appendChild(bells);
         how.appendChild(button('pill', 'Remind me: ' + (lead ? lead + ' minutes before' : 'when it starts'), function () { store.remind = all[(all.indexOf(lead) + 1) % all.length]; keep(true); keysLine(); how.lastChild.focus(); }));
@@ -952,16 +961,20 @@ window.PhoneTVLive = function (kit) {
     keep(true);
     var out = {}; Object.keys(store.passed).forEach(function (k) { out[k] = store.passed[k]; });
     Object.keys(LISTS).forEach(function (k) { if (store[LISTS[k]].length || set[k]) out[k] = { t: 's', v: JSON.stringify(store[LISTS[k]]) }; });
-    return { playlists: mineToSend().map(function (p) { var o = JSON.parse(JSON.stringify(p)); ['loaded', 'channels', 'onDemand', 'error', 'blocked', 'guideError'].forEach(function (k) { delete o[k]; }); return o; }), settings: out };
+    return { playlists: mineToSend().map(function (p) { var o = JSON.parse(JSON.stringify(p)); ['loaded', 'channels', 'onDemand', 'films', 'shows', 'vodAt', 'error', 'blocked', 'guideError'].forEach(function (k) { delete o[k]; }); return o; }), settings: out };
   }
 
+  var vod = window.PhoneTVVod(kit, { store: function () { return store; }, keep: keep, put: put, get: get, drop: drop, ready: ready, ask: ask, only: only, playlist: playlist, javaHash: javaHash, fold: fold, locked: locked, shut: shut, askPin: askPin,
+    lock: function (g, on) { store.locked = store.locked.filter(function (x) { return x !== g; }); store.unlocked = store.unlocked.filter(function (x) { return x !== g; }); (on ? store.locked : store.unlocked).push(g); if (on) opened = false; keep(true); } });
+
   return {
+    vod: vod,
     show: show,
     stop: function () { if (watching) watching.end(); rows = []; timesHead = null; },
     any: function () { return store.playlists.length > 0; },
     exchange: exchange,
     sent: function () { return mineToSend().map(which); },
-    forget: function () { store.playlists.slice().forEach(remove); store = shape({}); channels = {}; shows = {}; byKey = {}; readied = null; opened = false; localStorage.removeItem('phonetv.live'); },
+    forget: function () { store.playlists.slice().forEach(remove); store = shape({}); channels = {}; shows = {}; byKey = {}; readied = null; opened = false; vod.forget(); localStorage.removeItem('phonetv.live'); },
     test: { m3uReader: m3uReader, guideReader: guideReader, inOrder: inOrder, stamp: stamp, ways: ways, addresses: addresses, plain: plain, javaHash: javaHash, channels: channels, store: function () { return store; } }
   };
 };

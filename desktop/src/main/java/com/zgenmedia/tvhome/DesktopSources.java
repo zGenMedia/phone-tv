@@ -54,7 +54,7 @@ final class DesktopSources extends StackPane {
     DesktopSources(DesktopApp app, MediaItem m, String under, String type, String id, Node where, Consumer<Addons.Stream> play) {
         this.app = app;
         this.play = play;
-        for (Addons.Addon a : app.addons.all()) if (a.serves("stream", type, id)) { asked.add(a); waiting.add(a.name); }
+        for (Addons.Addon a : app.addons.askable()) if (a.serves("stream", type, id)) { asked.add(a); waiting.add(a.name); }
         setMinSize(0, 0);
 
         ImageView art = new ImageView(), glass = new ImageView();
