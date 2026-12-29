@@ -459,6 +459,13 @@ window.PhoneTVLive = function (kit) {
         function go() { group = g[0]; typed = ''; draw(box); var on = box.querySelector('.live-group.on'); if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: 'nearest', inline: 'center' }); } }
         if (shut(g[0])) askPin(go); else go();
       });
+      // With the groups down the side, Right goes on into the one under the remote; no press needed.
+      b.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowRight' || !wide.matches || e.altKey || e.ctrlKey || e.metaKey) return;
+        e.preventDefault(); e.stopPropagation();
+        function into() { if (group !== g[0]) { group = g[0]; typed = ''; draw(box); } var c = box.querySelector('.live-ch'); if (c) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'nearest' }); } }
+        if (shut(g[0])) askPin(into); else into();
+      });
       b.appendChild(el('span', 'one', label(g[0]))); b.appendChild(el('span', 'n', shut(g[0]) ? '\uD83D\uDD12' : String(g[1])));
       side.appendChild(b);
     });
@@ -466,6 +473,12 @@ window.PhoneTVLive = function (kit) {
     var top = el('div', 'live-top'), title = el('h2', 'one'), field = el('input', 'field'), body = el('div', 'live-rows'), head = el('div', 'live-head');
     field.type = 'search'; field.placeholder = 'Find a channel or what\u2019s on'; field.value = typed; field.setAttribute('aria-label', field.placeholder);
     var wait = 0; field.addEventListener('input', function () { clearTimeout(wait); wait = setTimeout(function () { typed = field.value; fill(); }, 200); });
+    // And Left from a channel is back to its own group, not to whichever is level with it.
+    main.addEventListener('keydown', function (e) {
+      var on = side.querySelector('.live-group.on');
+      if (e.key !== 'ArrowLeft' || !wide.matches || !on || !e.target.classList.contains('live-ch')) return;
+      e.preventDefault(); e.stopPropagation(); on.focus({ preventScroll: true }); on.scrollIntoView({ block: 'nearest' });
+    });
     top.appendChild(title); top.appendChild(field);
     top.appendChild(button('pill', 'Group\u2026', function () { groupMenu(box); }));
     if (store.playlists.length > 1) top.appendChild(button('pill live-which', only() ? 'Only ' + only().name : 'All playlists', function () {

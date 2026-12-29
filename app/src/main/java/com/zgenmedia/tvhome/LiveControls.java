@@ -1481,10 +1481,12 @@ final class LiveControls {
         gTimes = ui.label("", 16, Color.WHITE, Ui.MEDIUM);
         meta.addView(gTimes);
         gBar = new Bar(a, false);
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ui.dp(70), ui.dp(4));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ui.dp(44), ui.dp(4));
         blp.setMargins(ui.dp(12), 0, ui.dp(10), 0);
         meta.addView(gBar, blp);
         gLeft = ui.label("", 16, Ui.TEXT_DIM, Ui.MEDIUM);
+        gLeft.setSingleLine(true);
+        gLeft.setEllipsize(TextUtils.TruncateAt.END);
         meta.addView(gLeft);
         info.addView(meta);
         gAbout = ui.label("", 15, Ui.TEXT_DIM, null);
@@ -2133,7 +2135,6 @@ final class LiveControls {
 
     private void toGroups() {
         if (pane == null || pane.lines.isEmpty()) return;
-        pane.cameFrom = pane.at;
         inGroups = true;
         pane.invalidate();
         grid.invalidate();
@@ -2218,7 +2219,7 @@ final class LiveControls {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), name = new Paint(Paint.ANTI_ALIAS_FLAG), count = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.RectF box = new android.graphics.RectF();
         private final int rowH = ui.dp(46);
-        private int at, first, cameFrom;
+        private int at, first;
         /** Room kept clear at the left and top, for a TV that hides its edges. */
         private int insetX, insetY;
 
@@ -2269,8 +2270,7 @@ final class LiveControls {
                 case KeyEvent.KEYCODE_MEDIA_REWIND: return move(-visible());
                 case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: return move(visible());
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    // Right is back to the guide as it was; OK is what picks a group.
-                    if (set.box() && cameFrom != at && cameFrom < lines.size()) { at = cameFrom; first = Math.max(0, at - 3); shownFirst = first; preview(); }
+                    // Straight on into the group under the remote, the same as OK: its channels are already showing.
                     enter();
                     return true;
                 case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:

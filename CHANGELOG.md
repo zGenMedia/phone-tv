@@ -3,6 +3,11 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.68.2 (2026-12-29)
+
+- **Move right into a group.** In the TV guide's list of groups, Right goes straight into the channels of the group you are on. No press of OK needed. The web version does the same with the arrow keys.
+- **Time left stays on one line** beside the picture in the guide.
+
 ## 0.68.1 (2026-12-28)
 
 - **Pause shows the whole picture.** Three seconds after you pause a film, a show or a channel, everything over the picture goes. Press any key, move the mouse or tap to bring the controls back. On a paused channel, OK brings the playback buttons with play ready to press.
