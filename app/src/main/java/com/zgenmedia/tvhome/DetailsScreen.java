@@ -491,8 +491,16 @@ final class DetailsScreen implements Overlay {
             extras.addView(soon);
         }
         TextView heading = ui.label(a.getString(R.string.details_episodes), 15, Ui.TEXT, Ui.MEDIUM);
-        heading.setPadding(a.gutter(), ui.dp(10), ui.dp(20), 0);
-        extras.addView(heading);
+        LinearLayout named = new LinearLayout(a);
+        named.setGravity(Gravity.CENTER_VERTICAL);
+        named.setPadding(a.gutter(), ui.dp(10), ui.dp(20), 0);
+        named.addView(heading);
+        seasonTick = a.chip("", false);
+        seasonTick.setOnClickListener(v -> tickSeason(season));
+        LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-2, -2);
+        stl.leftMargin = ui.dp(14);
+        named.addView(seasonTick, stl);
+        extras.addView(named);
 
         LinearLayout chips = strip(ui.dp(8), ui.dp(2));
         for (int number : seasons) {
@@ -506,6 +514,7 @@ final class DetailsScreen implements Overlay {
             // Moving along the seasons with a remote switches season straight away.
             chip.setOnFocusChangeListener((v, has) -> { if (base != null) base.onFocusChange(v, has); if (has) showSeason(number); });
             chip.setOnClickListener(v -> showSeason(number));
+            chip.setOnLongClickListener(v -> { tickSeason(number); return true; });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = ui.dp(6);
             chips.addView(chip, lp);
@@ -908,6 +917,7 @@ final class DetailsScreen implements Overlay {
             if (on && chips != null) chips.setTag(R.id.selected_chip, chip);
         }
 
+        if (seasonTick != null) seasonTick.setText(a.getString(allWatched(aired(number)) ? R.string.season_unmark : R.string.season_mark, seasonName(number)));
         episodeRow.removeAllViews();
         pendingCards.clear();
         pendingLoads.clear();
@@ -959,6 +969,7 @@ final class DetailsScreen implements Overlay {
                 card.addView(done, new FrameLayout.LayoutParams((int) (w * entry.fraction()), ui.dp(4), Gravity.BOTTOM));
             }
             card.setOnClickListener(v -> openEpisode(e));
+            card.setOnLongClickListener(v -> { episodeOptions(e); return true; });
             cell.addView(card, new LinearLayout.LayoutParams(w, h));
             if (!e.thumbnail.isEmpty()) {
                 pendingCards.add(card);
@@ -977,10 +988,8 @@ final class DetailsScreen implements Overlay {
             about.setMaxLines(4);
             about.setEllipsize(TextUtils.TruncateAt.END);
             if (!e.overview.isEmpty()) {
-                // Holding the card, or tapping the words, opens all of it.
-                Runnable read = () -> a.showReading(name.getText().toString(), blurb);
-                card.setOnLongClickListener(v -> { read.run(); return true; });
-                about.setOnClickListener(v -> read.run());
+                // Tapping the words opens all of it; so does holding the card, among other things.
+                about.setOnClickListener(v -> a.showReading(name.getText().toString(), blurb));
                 about.setFocusable(false);
             }
             about.setPadding(ui.dp(2), ui.dp(2), ui.dp(2), 0);
@@ -1027,15 +1036,80 @@ final class DetailsScreen implements Overlay {
         return order.get(more ? last + 1 : last);
     }
 
+    private TextView seasonTick;
+
+    /** The episodes of a season that have been on air: what "the whole season" means for one still running. */
+    private List<CatalogRepository.Episode> aired(int number) {
+        List<CatalogRepository.Episode> out = new ArrayList<>();
+        for (CatalogRepository.Episode e : details.season(number)) if (!e.unaired(System.currentTimeMillis())) out.add(e);
+        return out;
+    }
+
+    private boolean allWatched(List<CatalogRepository.Episode> list) {
+        for (CatalogRepository.Episode e : list) if (!watchedEpisode(e)) return false;
+        return !list.isEmpty();
+    }
+
+    private String seasonName(int number) { return number == 0 ? a.getString(R.string.details_specials) : a.getString(R.string.details_season, number); }
+
+    private void tickSeason(int number) {
+        List<CatalogRepository.Episode> all = aired(number);
+        boolean on = !allWatched(all);
+        tick(all, on);
+        a.toast(a.getString(on ? R.string.season_marked : R.string.season_unmarked, seasonName(number)));
+    }
+
+    /** Marks these watched, or takes the marks off, here and on Trakt; the page shows it at once and the remote stays put. */
+    private void tick(List<CatalogRepository.Episode> list, boolean on) {
+        List<String> labels = new ArrayList<>();
+        List<int[]> numbers = new ArrayList<>();
+        for (CatalogRepository.Episode e : list) {
+            if (watchedEpisode(e) == on) continue;
+            labels.add(Library.episodeLabel(e.season, e.number));
+            numbers.add(new int[]{e.season, e.number});
+            if (on) Progress.of(a).finish(item.id, e.id);
+        }
+        if (labels.isEmpty()) return;
+        a.library.tick(item, labels, on);
+        TraktSend.episodes(a, item.id, numbers, on);
+        watchedLabels = null;
+        View f = a.focused();
+        int held = -1;
+        for (int i = 0; episodeRow != null && f != null && i < episodeRow.getChildCount(); i++) if (HomeActivity.isInside(f, (ViewGroup) episodeRow.getChildAt(i))) held = i;
+        final int x = episodeRow == null ? 0 : ((HorizontalScrollView) episodeRow.getParent()).getScrollX(), keep = held;
+        int shown = season;
+        season = Integer.MIN_VALUE;
+        showSeason(shown);
+        if (episodeRow != null) episodeRow.post(() -> {
+            ((HorizontalScrollView) episodeRow.getParent()).scrollTo(x, 0);
+            if (keep >= 0 && keep < episodeRow.getChildCount() && a.usingRemote()) ((ViewGroup) episodeRow.getChildAt(keep)).getChildAt(0).requestFocus();
+        });
+        fillActions();
+        a.libraryChanged(false);
+    }
+
+    /** Holding an episode: watched or not, the ones before it with it, the season, and what it is about. */
+    private void episodeOptions(final CatalogRepository.Episode e) {
+        final List<CatalogRepository.Episode> one = java.util.Collections.singletonList(e), before = new ArrayList<>();
+        for (int s : details.seasons()) if (s != 0 && s <= e.season) for (CatalogRepository.Episode o : details.season(s)) if (s < e.season || o.number <= e.number) before.add(o);
+        final boolean seen = watchedEpisode(e), whole = allWatched(aired(e.season));
+        List<String> says = new ArrayList<>();
+        List<Runnable> does = new ArrayList<>();
+        says.add(a.getString(R.string.details_play_episode)); does.add(() -> openEpisode(e));
+        says.add(a.getString(seen ? R.string.episode_unmark : R.string.details_mark_watched)); does.add(() -> tick(one, !seen));
+        if (e.season > 0 && before.size() > 1 && !allWatched(before)) { says.add(a.getString(R.string.episode_mark_to_here)); does.add(() -> tick(before, true)); }
+        says.add(a.getString(whole ? R.string.season_unmark : R.string.season_mark, seasonName(e.season))); does.add(() -> tickSeason(e.season));
+        if (!e.overview.isEmpty()) { says.add(a.getString(R.string.episode_about)); does.add(() -> a.showReading(e.title, e.overview)); }
+        says.add(a.getString(R.string.cancel)); does.add(null);
+        a.showNotice(a.getString(R.string.details_episode_heading, e.season, e.number) + (e.title.isEmpty() ? "" : "  ·  " + e.title), "", says.toArray(new String[0]), does.toArray(new Runnable[0]));
+    }
+
     private java.util.Set<String> watchedLabels;
 
     /** Watched here, in Phone TV's player, or as Plex or Trakt report it (any source the Library merges). */
     private boolean watchedEpisode(CatalogRepository.Episode e) {
         if (watchedLabels == null) {
-            watchedLabels = new java.util.HashSet<>();
-            for (Library.Watch w : a.library.history(a.remoteHistory(), Library.HISTORY_RECENT)) {
-                if (w.item.id.equals(item.id) && !w.episode.isEmpty()) watchedLabels.add(w.episode);
-            }
+            watchedLabels = a.library.seenEpisodes(item, a.remoteHistory());
         }
         return watchedLabels.contains(Library.episodeLabel(e.season, e.number));
     }

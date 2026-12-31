@@ -78,7 +78,10 @@ final class Prefs {
     static final float[] CARD_SCALES = {0.86f, 1f, 1.18f};
     /** Favorite app tiles at their old, smaller size and not the size of the wide cards. */
     boolean smallAppTiles() { return sp.getBoolean("smallAppTiles", false); }
-    void setSmallAppTiles(boolean v) { sp.edit().putBoolean("smallAppTiles", v).apply(); }
+    /** How big the apps on the home screen are, as parts of a wide card. The old "smaller" switch was a little over half. */
+    static final int[] APP_SIZES = {100, 85, 70, 60, 50, 40, 30};
+    int appSize() { return clamp(sp.getInt("appSize", smallAppTiles() ? 3 : 0), APP_SIZES.length); }
+    void setAppSize(int v) { sp.edit().putInt("appSize", v).apply(); }
     int cardSize() { return clamp(sp.getInt("cardSize", 1), CARD_SCALES.length); }
     void setCardSize(int v) { sp.edit().putInt("cardSize", v).apply(); }
 
@@ -484,8 +487,16 @@ final class Prefs {
     /** How the Live TV tab is laid out: one guide with every group down its side, or the older cards. */
     static final int LIVE_GUIDE = 0, LIVE_CARDS = 1;
     /** What is watched on Live TV goes into the watched history once it has been on long enough. */
-    boolean liveHistory() { return sp.getBoolean("liveHistory", true); }
-    void setLiveHistory(boolean v) { sp.edit().putBoolean("liveHistory", v).apply(); }
+    boolean liveHistory() { return liveKeep() != KEEP_NO; }
+    /** Whether a programme that has been watched long enough goes in: yes, after asking, or never. */
+    static final int KEEP_YES = 0, KEEP_ASK = 1, KEEP_NO = 2;
+    int liveKeep() {
+        // Before there was a choice of three it was on or off; whoever chose then keeps what they chose.
+        int before = sp.contains("liveHistory") ? sp.getBoolean("liveHistory", true) ? KEEP_YES : KEEP_NO : KEEP_ASK;
+        return clamp(sp.getInt("liveKeep", before), 3);
+    }
+    void setLiveHistory(boolean v) { setLiveKeep(v ? KEEP_YES : KEEP_NO); }
+    void setLiveKeep(int v) { sp.edit().putInt("liveKeep", v).putBoolean("liveHistory", v != KEEP_NO).apply(); }
     /** Films and episodes watched to the end go to the Trakt history of someone signed in. */
     boolean traktSendWatched() { return sp.getBoolean("traktSendWatched", true); }
     void setTraktSendWatched(boolean v) { sp.edit().putBoolean("traktSendWatched", v).apply(); }

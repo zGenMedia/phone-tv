@@ -54,6 +54,17 @@ final class LiveWatch {
         return runs > 0 && runs < mark * 2 ? Math.max(MINUTE, runs / 2) : mark;
     }
 
+    /** Puts the question on the screen: whoever is showing the channel. */
+    interface Asker {
+        /** @return false when it can't be asked just now (nothing on screen, or something in the way) */
+        boolean askToKeep(String what, Runnable yes);
+    }
+    /** How long the question waits. Left alone that long, it means no. */
+    static final int ASK_SECONDS = 15;
+    private java.lang.ref.WeakReference<Asker> asker = new java.lang.ref.WeakReference<>(null);
+    void askThrough(Asker a) { asker = new java.lang.ref.WeakReference<>(a); }
+    void askNoLonger(Asker a) { if (asker.get() == a) asker.clear(); }
+
     /** News and the like were said to be left out, once since Phone TV opened. */
     private boolean toldSkipped;
 
@@ -76,7 +87,7 @@ final class LiveWatch {
         watched.remove(airing);
         remember(airing);
         if (s.skip) {
-            if (!toldSkipped) say(context.getString(R.string.live_not_added_kind));
+            if (!toldSkipped && prefs.liveKeep() == Prefs.KEEP_YES) say(context.getString(R.string.live_not_added_kind));
             toldSkipped = true;
             return;
         }
@@ -123,7 +134,7 @@ final class LiveWatch {
         final String id;
         try { id = Epg.identify(named); }
         catch (IOException | JSONException e) { forget(s); return; } // no network just now: let it count again later
-        if (id.isEmpty()) { say(context.getString(R.string.live_not_added, title)); return; }
+        if (id.isEmpty()) { if (prefs.liveKeep() == Prefs.KEEP_YES) say(context.getString(R.string.live_not_added, title)); return; }
         final boolean film = named.film;
         if (!film && (season <= 0 || episode <= 0) && !s.part.isEmpty()) {
             // No number anywhere, but the episode has a name: the catalog's list of episodes can turn it into one.
@@ -135,7 +146,22 @@ final class LiveWatch {
         final boolean numbered = !film && season > 0 && episode > 0;
         final MediaItem item = MediaItem.catalog(id, film ? "movie" : "series", title, "");
         final String label = numbered ? Library.episodeLabel(season, episode) : "";
-        main.post(() -> Library.of(context).watched(item, label, context.getString(R.string.live_history_via, channel)));
+        final String what = numbered ? title + " · " + label : title;
+        final int s1 = season, e1 = episode;
+        final Runnable keep = () -> {
+            Library.of(context).watched(item, label, context.getString(R.string.live_history_via, channel));
+            new Thread(() -> tell(id, film, numbered, s1, e1, what), "phonetv-live-trakt").start();
+        };
+        main.post(() -> {
+            if (prefs.liveKeep() == Prefs.KEEP_YES) { keep.run(); return; }
+            Asker a = asker.get();
+            if (prefs.liveKeep() == Prefs.KEEP_NO) return;
+            if (a == null || !a.askToKeep(what, keep)) forget(s); // asked again after the same stretch, if it is still on
+        });
+    }
+
+    /** Trakt hears of it too, for someone signed in, and the screen says it is in. */
+    private void tell(String id, boolean film, boolean numbered, int season, int episode, String what) {
         boolean sent = false;
         if (prefs.liveToTrakt() && (film || numbered)) {
             TraktClient trakt = new TraktClient(context, prefs);
@@ -144,7 +170,6 @@ final class LiveWatch {
                 catch (IOException | JSONException e) { /* Phone TV's own history has it; Trakt missed this one */ }
             }
         }
-        String what = numbered ? title + " · " + label : title;
         say(context.getString(sent ? R.string.live_added_trakt : R.string.live_added, what)
                 + (!film && !numbered ? " " + context.getString(R.string.live_added_no_episode) : ""));
     }

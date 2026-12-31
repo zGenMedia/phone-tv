@@ -151,11 +151,17 @@ window.PhoneTVVod = function (kit, tv) {
         each(show, function (p, x) { if (found.length < 8 && (folded(x) === want || y && x.f === want + ' ' + y) && near(y, x.y) && !(first && first.x === x) && !away(x)) found.push({ p: p, x: x }); }, true);
       }
       return Promise.all(found.map(function (f) {
-        function one(url, raw) { return { addon: 'IPTV', name: f.p.name, title: raw + (f.x.g ? '\n' + f.x.g : ''), url: url }; }
+        function one(url, raw) { return { addon: 'IPTV', name: f.p.name, title: raw + (f.x.g ? '\n' + f.x.g : ''), url: url, others: others(url, f.p) }; }
         if (!show) return [one(f.p.kind === 'xtream' ? address(f.p, 'movie', f.x.n, f.x.a) : f.x.a, f.x.w)];
         return eps(f.p, f.x).then(function (l) { return l.filter(function (e) { return e.s === +parts[1] && e.e === +parts[2]; }).map(function (e) { return one(e.a, e.w || f.x.w); }); }, function () { return []; });
       }));
     }).then(function (l) { return [].concat.apply([], l); });
+  }
+  /** Other addresses for the same file: secure ones, and on an iPhone the provider's HLS copy, wich Safari can play whatever the file is. */
+  function others(url, p) {
+    var out = tv.addresses(url), apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    if (apple && p.kind === 'xtream') out = out.concat(out.map(function (u) { return u.replace(/\.[a-z0-9]+$/i, '.m3u8'); }).filter(function (u) { return out.indexOf(u) < 0; }));
+    return out;
   }
   function search(q, show, most) {
     q = tv.fold(q); var out = [], have = {}; if (!q) return out;

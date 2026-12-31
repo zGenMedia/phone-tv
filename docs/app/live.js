@@ -389,6 +389,51 @@ window.PhoneTVLive = function (kit) {
     });
     return out.sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; }).slice(0, 200).map(function (x) { return x[2]; });
   }
+  /** Channels, and what is on them now or later, for the search over everything. */
+  function results(q, into) {
+    var want = fold(q); if (!store.playlists.length || want.length < 2) return Promise.resolve(0);
+    return ready().then(function () {
+      if (!into.isConnected) return 0;
+      var hid = {}, had = {}, now = Date.now(), names = [], on = [], shutIn = {};
+      store.hidden.forEach(function (k) { hid[k] = 1; });
+      function off(c) { var g = groupOf(c); if (shutIn[g] == null) shutIn[g] = locked(g) || store.hiddenGroups.indexOf(g) >= 0; return shutIn[g] || hid[c.key]; }
+      shown().forEach(function (c) {
+        if (off(c)) return;
+        var at = (' ' + fold(c.name)).indexOf(' ' + want); if (at >= 0) names.push([at ? 1 : 0, names.length, c]);
+        (shows[c.key] || []).forEach(function (s) { if (s.e <= now || (' ' + fold(s.t)).indexOf(' ' + want) < 0) return; var k = s.s + '|' + fold(s.t); if (!had[k]) { had[k] = 1; on.push([s, c]); } });
+      });
+      names.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }); on.sort(function (a, b) { return a[0].s - b[0].s; });
+      function when(s) { var d = new Date(s.s); return s.s <= now ? 'On now' : (d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString(undefined, { weekday: 'short' }) + ' ') + clock(s.s); }
+      function part(title, list, words) {
+        if (!list.length) return;
+        into.appendChild(el('h2', 'rowtitle', title)); var line = el('div', 'live-found'), all = list.map(function (x) { return x[x.length - 1]; }); into.appendChild(line);
+        list.slice(0, 12).forEach(function (x) {
+          var c = x[x.length - 1], b = button('line', null, function () { play(c, all); }), w = words(x), t = el('div', 'one');
+          t.appendChild(el('div', 'one', w[0])); t.appendChild(el('div', 'dim one', w[1])); b.appendChild(logo(c)); b.appendChild(t); line.appendChild(b);
+        });
+      }
+      part('Live TV channels', names, function (x) { var s = onNow(x[2]); return [x[2].name, s ? s.t : groupOf(x[2])]; });
+      part('On Live TV now and later', on, function (x) { return [x[0].t, when(x[0]) + '  \u00b7  ' + x[1].name]; });
+      return names.length + on.length;
+    });
+  }
+
+  // ---- "Add this to your history?": yes by itself, asked, or never
+  var KEEPS = ['yes', 'ask', 'no'], asked = {}, ASK_FOR = 15;
+  function keepHow() { return KEEPS.indexOf(store.history) >= 0 ? store.history : 'ask'; }
+  /** What a programme is in the catalog, by its name; nothing for news, sport and the like. */
+  function known(s) {
+    var n = /\bS(?:eason|eries)?\s*(\d{1,2})\s*[,:.]?\s*E(?:p(?:isode)?)?\.?\s*(\d{1,3})\b/i.exec(s.t + ' ' + (s.p || '') + ' ' + (s.d || ''));
+    var name = s.t.replace(/[\s\-:]*\bS\d{1,2}\s*E\d{1,3}.*$/i, '').trim(), types = n ? ['series'] : s.e - s.s >= 80 * MIN ? ['movie', 'series'] : ['series'];
+    function look(i) {
+      if (i >= types.length) return Promise.resolve(null);
+      return kit.search(types[i], name).then(function (l) {
+        var hit = l.filter(function (m) { return /^tt/.test(m.id) && fold(m.title) === fold(name); })[0];
+        return hit ? { id: hit.id, type: types[i], title: hit.title, ep: n && types[i] === 'series' ? [+n[1], +n[2]] : null } : look(i + 1);
+      }, function () { return null; });
+    }
+    return name ? look(0) : Promise.resolve(null);
+  }
   function askPin(then) {
     if (opened) { then(); return; }
     var fresh = !store.pin, form = el('form', 'actions'), f = el('input', 'field'), say = el('div', 'dim', fresh ? 'Choose 4 digits. They are asked for once each time Phone TV is opened in this browser, and stay in this browser.' : 'This group is locked. Type the PIN to open it.');
@@ -622,7 +667,9 @@ window.PhoneTVLive = function (kit) {
     notice(c.name, body, [
       [store.favs.indexOf(c.key) >= 0 ? 'Remove from favorites' : 'Add to favorites', function () { favorite(c); draw(box); }],
       ['Another player', function () { notice(c.name, 'Open this channel in a player on this device.', kit.handOver(c.url, c.name)); }],
-      ['Hide channel', function () { if (store.hidden.indexOf(c.key) < 0) store.hidden.push(c.key); keep(); draw(box); }]]);
+      ['Hide channel', function () { if (store.hidden.indexOf(c.key) < 0) store.hidden.push(c.key); keep(); draw(box); }]].concat(store.recent.indexOf(c.key) < 0 ? [] : [
+      ['Remove from Recent', function () { store.recent = store.recent.filter(function (k) { return k !== c.key; }); keep(true); draw(box); }],
+      ['Clear Recent', function () { store.recent = []; keep(true); draw(box); }]]));
   }
   function groupMenu(box) {
     var real = group !== FAVS && group !== RECENT && group !== ALL, acts = [];
@@ -672,6 +719,7 @@ window.PhoneTVLive = function (kit) {
         var tv = store.keys !== 'earlier'; how.textContent = '';
         how.appendChild(button('pill', 'Keys while watching: ' + (tv ? 'TV box' : 'Earlier'), function () { store.keys = tv ? 'earlier' : 'box'; keep(true); keysLine(); how.firstChild.focus(); }));
         how.appendChild(button('pill', 'Movies and shows: ' + (store.vod === 0 ? 'Off' : 'On'), function () { store.vod = store.vod === 0 ? 1 : 0; keep(true); keysLine(); how.children[1].focus(); }));
+        how.appendChild(button('pill', 'Add what I watch to History: ' + { yes: 'Yes', ask: 'Ask me', no: 'Never' }[keepHow()], function () { store.history = KEEPS[(KEEPS.indexOf(keepHow()) + 1) % 3]; keep(true); keysLine(); how.children[2].focus(); }));
         var lead = store.remind == null ? 2 : store.remind, all = [0, 2, 5, 10], bells = button('pill', 'Reminders: ' + store.reminders.length, function () { reminderList(keysLine); });
         how.appendChild(bells);
         how.appendChild(button('pill', 'Remind me: ' + (lead ? lead + ' minutes before' : 'when it starts'), function () { store.remind = all[(all.indexOf(lead) + 1) % all.length]; keep(true); keysLine(); how.lastChild.focus(); }));
@@ -814,6 +862,7 @@ window.PhoneTVLive = function (kit) {
     function host(u) { try { return new URL(u).host; } catch (e) { return u; } }
 
     function to(other, show) {
+      if (other !== c) unask();
       c = other; past = show || null; peek = null; stop(); mid.textContent = ''; slips = 0; tell(); awake();
       var at = past ? pastUrl(c, past.s, past.e) : c.url, h = host(c.url), all = ways(at), best = worked[h];
       if (past && /\/timeshift\/.*\.ts$/.test(at)) all = all.concat(ways(at.replace(/\.ts$/, '.m3u8')));
@@ -883,6 +932,7 @@ window.PhoneTVLive = function (kit) {
     }
     function keys(e) {
       if (kit.noticeOpen()) return;
+      if (card && (e.key === 'Enter' && !card.contains(document.activeElement) || e.key === 'Escape')) { e.preventDefault(); e.stopPropagation(); if (e.key === 'Enter') card.yes(); else unask(); return; }
       var k = e.key, line = [shutIt].concat([].slice.call((mid.querySelector('.actions') || acts).children)), at = line.indexOf(document.activeElement), taken = true;
       if (listing) {
         var picks = [].slice.call(listing.children), n = picks.indexOf(document.activeElement);
@@ -921,9 +971,31 @@ window.PhoneTVLive = function (kit) {
     var pushed = true; history.pushState({ live: 1 }, '');
     function popped() { pushed = false; end(); }
     window.addEventListener('popstate', popped);
+    // Ten minutes of a programme (or half of a short one), and it can go in the history.
+    var spent = 0, during = '', card = null, counting = setInterval(function () {
+      var s = past ? null : onNow(c); if (keepHow() === 'no' || !s || video.paused || video.readyState < 3) return;
+      var k = s.s + '|' + fold(s.t); if (k !== during) { during = k; spent = 0; }
+      spent += 5000; if (asked[k] || spent < Math.min(10 * MIN, (s.e - s.s) / 2)) return;
+      asked[k] = 1; var here = c.key;
+      known(s).then(function (m) {
+        if (!m || !box.isConnected || c.key !== here) return;
+        var add = function () { kit.watched(m.id, m.type, m.title, m.ep); };
+        if (keepHow() === 'yes') add(); else question(m.title + (m.ep ? '  \u00b7  S' + m.ep[0] + ' \u00b7 E' + m.ep[1] : ''), add);
+      });
+    }, 5000);
+    function question(what, yes) {
+      unask(); var left = ASK_FOR, no = button('pill', '', unask), line = el('div', 'actions');
+      card = el('div', 'live-ask'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Add this to your history?');
+      card.yes = function () { unask(); yes(); };
+      card.appendChild(el('div', 'dim', 'Add this to your history?')); card.appendChild(el('b', null, what));
+      line.appendChild(button('pill primary', 'Yes, add it', card.yes)); line.appendChild(no); card.appendChild(line); box.appendChild(card);
+      function tick() { no.textContent = 'Ignore  ' + left; if (left-- <= 0) unask(); }
+      tick(); card.timer = setInterval(tick, 1000);
+    }
+    function unask() { if (card) { clearInterval(card.timer); card.remove(); card = null; } }
     function leave() { if (pushed) history.back(); else end(); }
     function end() {
-      if (!watching) return; watching = null; stop(); clearTimeout(hide); window.removeEventListener('popstate', popped); document.removeEventListener('keydown', keys, true);
+      if (!watching) return; watching = null; clearInterval(counting); unask(); stop(); clearTimeout(hide); window.removeEventListener('popstate', popped); document.removeEventListener('keydown', keys, true);
       if (document.fullscreenElement) document.exitFullscreen(); box.remove(); redraw(); if (back && back.isConnected) back.focus({ preventScroll: true });
     }
     watching = { to: to, end: end, tell: tell };
@@ -964,11 +1036,12 @@ window.PhoneTVLive = function (kit) {
     return { playlists: mineToSend().map(function (p) { var o = JSON.parse(JSON.stringify(p)); ['loaded', 'channels', 'onDemand', 'films', 'shows', 'vodAt', 'error', 'blocked', 'guideError'].forEach(function (k) { delete o[k]; }); return o; }), settings: out };
   }
 
-  var vod = window.PhoneTVVod(kit, { store: function () { return store; }, keep: keep, put: put, get: get, drop: drop, ready: ready, ask: ask, only: only, playlist: playlist, javaHash: javaHash, fold: fold, locked: locked, shut: shut, askPin: askPin,
+  var vod = window.PhoneTVVod(kit, { store: function () { return store; }, keep: keep, put: put, get: get, drop: drop, ready: ready, ask: ask, only: only, playlist: playlist, javaHash: javaHash, addresses: addresses, fold: fold, locked: locked, shut: shut, askPin: askPin,
     lock: function (g, on) { store.locked = store.locked.filter(function (x) { return x !== g; }); store.unlocked = store.unlocked.filter(function (x) { return x !== g; }); (on ? store.locked : store.unlocked).push(g); if (on) opened = false; keep(true); } });
 
   return {
     vod: vod,
+    results: results,
     show: show,
     stop: function () { if (watching) watching.end(); rows = []; timesHead = null; },
     any: function () { return store.playlists.length > 0; },

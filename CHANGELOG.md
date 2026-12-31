@@ -3,6 +3,17 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 0.70.0 (2026-12-31)
+
+- **Live TV asks before it adds to History.** Watch a film or show on a channel long enough and Phone TV asks if you want it in your History. Press Yes, or Ignore, or leave it and it goes away in 15 seconds. In Settings, Live TV you can pick Yes, Ask me or Never.
+- **One search for everything.** The main search now finds your channels and what is on them, now and later, along with movies, shows and actors.
+- **Search channels no longer locks up.** With a very large playlist, typing in it could freeze or close the app. It now looks in the background while you type.
+- **Mark one episode, or a whole season.** A season has its own Mark watched button. On Android, hold an episode for its choices. On a computer and the web, each episode has a mark next to it.
+- **Continue watching stays cleaned up.** Something you took off the row could come back from another device. It stays off now. On the web, hold or right-click a title to take it off.
+- **Clear what you watched lately on Live TV.** Hold a channel to take it off the list, or clear the whole list.
+- **Smaller app tiles.** Seven sizes, from full down to 30%, in Settings under Size of my apps.
+- **Provider movies on iPhone.** The web version tries your provider's secure address and its iPhone copy before it offers another player. Some providers have neither, and those still need a player like VLC.
+
 ## 0.69.0 (2026-12-29)
 
 - **Movies and shows from your IPTV provider.** If your playlist or login comes with them, Live TV now has Movies and Shows beside the channels, in your provider's own categories, with search, sorting, and a PIN on locked ones.

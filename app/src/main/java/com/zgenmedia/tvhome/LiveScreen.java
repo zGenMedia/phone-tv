@@ -36,7 +36,10 @@ final class LiveScreen implements Overlay {
     private String query = "";
     /** What the page lists now; worked out again only when the search changes. */
     private List<Iptv.Channel> current = new ArrayList<>();
-    private final Runnable searchNow = () -> { shown = AT_ONCE; refill(); };
+    private final Runnable searchNow = this::look;
+    private int asked;
+    /** The page the last search finished for, or null while it is being worked out. */
+    private List<Iptv.Channel> found = new ArrayList<>();
 
     LiveScreen(HomeActivity activity, LiveTv live, int mode, String group) {
         a = activity;
@@ -140,9 +143,26 @@ final class LiveScreen implements Overlay {
         root.addView(back, blp);
     }
 
+    /** A provider can have tens of thousands of channels. Going through them on the screen's own thread froze the box while someone typed. */
+    private void look() {
+        final int ticket = ++asked;
+        final String q = query;
+        Thread t = new Thread(() -> {
+            final List<Iptv.Channel> got = Iptv.of(a).search(q, 300);
+            a.main.post(() -> {
+                if (ticket != asked) return; // more was typed since
+                found = got;
+                shown = AT_ONCE;
+                refill();
+            });
+        }, "phonetv-channel-search");
+        t.setDaemon(true);
+        t.start();
+    }
+
     private List<Iptv.Channel> channels() {
         Iptv tv = Iptv.of(a);
-        if (mode == SEARCH) return tv.search(query, 300);
+        if (mode == SEARCH) return found;
         if (mode == HIDDEN) {
             List<Iptv.Channel> out = new ArrayList<>();
             java.util.Set<String> hidden = new java.util.HashSet<>(tv.list("iptvHidden"));

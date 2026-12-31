@@ -17,6 +17,19 @@ import java.io.IOException;
 final class TraktSend {
     private TraktSend() { }
 
+    /** Episodes marked by hand, one or a whole season, each {season, episode}; or the marks taken back. */
+    static void episodes(Context c, final String id, final java.util.List<int[]> numbers, final boolean on) {
+        final Context app = c.getApplicationContext();
+        final Prefs prefs = new Prefs(app);
+        if (!prefs.traktSendWatched() || id == null || !id.startsWith("tt")) return;
+        new Thread(() -> {
+            TraktClient trakt = new TraktClient(app, prefs);
+            if (!trakt.signedIn()) return;
+            try { trakt.episodes(id, numbers, on, System.currentTimeMillis()); }
+            catch (IOException | JSONException failed) { /* Phone TV's own marks have it; Trakt missed this one */ }
+        }, "phonetv-trakt-marks").start();
+    }
+
     /** @param episodeId the catalog's id for an episode ("tt0944947:1:2"), or null or empty for a film or a whole show */
     static void watched(Context c, final String id, final String type, String episodeId) {
         final Context app = c.getApplicationContext();

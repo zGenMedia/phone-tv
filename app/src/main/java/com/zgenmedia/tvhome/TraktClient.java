@@ -152,16 +152,36 @@ final class TraktClient {
      * @return true if Trakt added it
      */
     boolean addToHistory(String imdb, boolean film, int season, int episode, long at) throws IOException, JSONException {
-        JSONObject body = historyBody(imdb, film, season, episode, at);
+        return sendHistory("/sync/history", historyBody(imdb, film, season, episode, at));
+    }
+
+    /** Several episodes of one show marked watched, or taken out of the history again. */
+    void episodes(String imdb, List<int[]> numbers, boolean on, long at) throws IOException, JSONException {
+        if (imdb == null || !imdb.startsWith("tt") || numbers.isEmpty()) return;
+        Map<Integer, JSONArray> by = new java.util.TreeMap<>();
+        for (int[] n : numbers) {
+            JSONObject e = historyBody(imdb, false, n[0], n[1], at);
+            if (e == null) continue;
+            JSONArray in = by.get(n[0]);
+            if (in == null) by.put(n[0], in = new JSONArray());
+            in.put(e.getJSONArray("shows").getJSONObject(0).getJSONArray("seasons").getJSONObject(0).getJSONArray("episodes").getJSONObject(0));
+        }
+        JSONArray seasons = new JSONArray();
+        for (Map.Entry<Integer, JSONArray> s : by.entrySet()) seasons.put(new JSONObject().put("number", s.getKey()).put("episodes", s.getValue()));
+        if (seasons.length() == 0) return;
+        sendHistory(on ? "/sync/history" : "/sync/history/remove", new JSONObject().put("shows", new JSONArray().put(new JSONObject().put("ids", new JSONObject().put("imdb", imdb)).put("seasons", seasons))));
+    }
+
+    private boolean sendHistory(String path, JSONObject body) throws IOException, JSONException {
         if (!signedIn() || body == null) return false;
         if (System.currentTimeMillis() > prefs.traktExpires() - 60_000) renew();
         String reply;
         try {
-            reply = new String(Http.post(API + "/sync/history", headers(prefs.traktAccess()), body.toString()), StandardCharsets.UTF_8);
+            reply = new String(Http.post(API + path, headers(prefs.traktAccess()), body.toString()), StandardCharsets.UTF_8);
         } catch (Http.StatusException e) {
             if (e.code != 401 && e.code != 403) throw e;
             renew();
-            reply = new String(Http.post(API + "/sync/history", headers(prefs.traktAccess()), body.toString()), StandardCharsets.UTF_8);
+            reply = new String(Http.post(API + path, headers(prefs.traktAccess()), body.toString()), StandardCharsets.UTF_8);
         }
         JSONObject added = new JSONObject(reply).optJSONObject("added");
         return added != null && added.optInt("movies") + added.optInt("episodes") > 0;

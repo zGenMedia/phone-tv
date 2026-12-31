@@ -37,7 +37,10 @@ import java.util.List;
  * like a TV remote here.
  */
 final class DesktopApps {
-    private static final double W = 186, H = 105;
+    /** The tiles, at the size picked under Settings. */
+    private double W = 186, H = 105;
+    private int size() { return Math.max(0, Math.min(Prefs.APP_SIZES.length - 1, own.getInt("appSize", 0))); }
+    private void measure() { W = Math.round(186 * Prefs.APP_SIZES[size()] / 100.0); H = Math.round(W * 105 / 186); }
     private final DesktopApp app;
     final PcApps apps;
     private final android.content.SharedPreferences own;
@@ -101,8 +104,8 @@ final class DesktopApps {
             face.getChildren().add(0, under); // seen until the picture is there, or when there is none
             app.images.load(iv, a.art, W * 2, H * 2);
         } else {
-            iv.setFitWidth(60);
-            iv.setFitHeight(60);
+            iv.setFitWidth(Math.min(60, H * 0.57));
+            iv.setFitHeight(Math.min(60, H * 0.57));
             iv.setPreserveRatio(true);
             File f = new File(a.icon);
             if (!a.icon.isEmpty() && f.isFile()) app.io.execute(() -> {
@@ -113,7 +116,7 @@ final class DesktopApps {
                 }
                 final boolean small = new Image(f.toURI().toString()).getWidth() <= 64; // drawn at its own size, not blown up
                 String tint = tint(img);
-                Platform.runLater(() -> { if (small) { iv.setFitWidth(46); iv.setFitHeight(46); } iv.setImage(img); face.setStyle("-fx-background-color: " + tint + ";"); });
+                Platform.runLater(() -> { if (small) { iv.setFitWidth(Math.min(46, H * 0.44)); iv.setFitHeight(Math.min(46, H * 0.44)); } iv.setImage(img); face.setStyle("-fx-background-color: " + tint + ";"); });
             });
             else {
                 face.setStyle("-fx-background-color: " + tint(a.name) + ";");
@@ -166,6 +169,7 @@ final class DesktopApps {
         VBox box = new VBox();
         column.getChildren().add(box);
         Runnable fill = () -> {
+            measure();
             HBox line = new HBox(8);
             line.setPadding(new Insets(6, 28, 10, 28));
             for (PcApps.App a : apps.picked()) line.getChildren().add(tile(a, true));
@@ -220,6 +224,7 @@ final class DesktopApps {
     private static Label note(String s) { Label l = text(s, "dim"); l.setPadding(new Insets(2, 28, 8, 28)); return l; }
 
     private void section(VBox into, String title, List<PcApps.App> list, boolean home) {
+        measure();
         if (list.isEmpty() && !title.startsWith("Nothing")) { if (home) into.getChildren().add(head(title)); return; }
         FlowPane g = new FlowPane(8, 8);
         g.setPadding(new Insets(6, 24, 6, 24));
@@ -409,6 +414,7 @@ final class DesktopApps {
             }))));
         });
         line.getChildren().add(app.pill("Power", this::power));
+        line.getChildren().add(app.pill("Size of my apps: " + Prefs.APP_SIZES[size()] + "%", () -> { own.edit().putInt("appSize", (size() + 1) % Prefs.APP_SIZES.length).apply(); again.run(); }));
     }
 
     // ------------------------------------------------------------------ controllers

@@ -68,7 +68,7 @@ public class DesktopApp extends Application {
 
     Stage stage;
     StackPane root;
-    private final StackPane toasts = new StackPane();
+    private final StackPane toasts = new StackPane(), asks = new StackPane();
     private BorderPane shell;
     private HBox bar;
     private final List<Button> tabs = new ArrayList<>();
@@ -137,7 +137,8 @@ public class DesktopApp extends Application {
         // Over everything, and not a page: Back never has to close it.
         toasts.setMouseTransparent(true);
         toasts.setPickOnBounds(false);
-        Scene scene = new Scene(new Frame(new StackPane(root, toasts)), 1280, 760);
+        asks.setPickOnBounds(false);
+        Scene scene = new Scene(new Frame(new StackPane(root, asks, toasts)), 1280, 760);
         scene.getStylesheets().add(DesktopApp.class.getResource("/desktop/app.css").toExternalForm());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::keys);
         scene.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, e -> { if (e.getButton() == MouseButton.BACK) { back(); e.consume(); } });
@@ -277,6 +278,7 @@ public class DesktopApp extends Application {
     private void keys(KeyEvent e) {
         boolean typing = e.getTarget() instanceof TextField;
         if (e.getCode() == KeyCode.F11) { stage.setFullScreen(!stage.isFullScreen()); e.consume(); return; }
+        if (answer != null && !typing && (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.ESCAPE)) { answer.accept(e.getCode() == KeyCode.ENTER); e.consume(); return; }
         if (e.getCode() == KeyCode.ESCAPE || (e.getCode() == KeyCode.BACK_SPACE && !typing)) { back(); e.consume(); return; }
         if (playerPage != null && !typing && !boxOverPlayer()) { playerKeys(e); return; }
         if (e.getCode().isArrowKey() && !e.isShortcutDown() && !e.isAltDown() && !e.isShiftDown() && arrow(e)) { e.consume(); return; }
@@ -505,6 +507,12 @@ public class DesktopApp extends Application {
             bar.setPrefHeight(5);
             box.getChildren().addAll(note, bar);
             b.setOnAction(x -> sources(m, episodeId, season, episode));
+            b.setOnContextMenuRequested(x -> {
+                javafx.scene.control.MenuItem open = new javafx.scene.control.MenuItem(ctx.getString(R.string.continue_details)), off = new javafx.scene.control.MenuItem(ctx.getString(R.string.continue_remove));
+                open.setOnAction(y -> push(details(m)));
+                off.setOnAction(y -> { Progress.of(ctx).remove(m.id); line.getChildren().remove(b); });
+                new javafx.scene.control.ContextMenu(open, off).show(b, x.getScreenX(), x.getScreenY());
+            });
             line.getChildren().add(b);
         }
         if (line.getChildren().isEmpty()) return;
@@ -837,7 +845,23 @@ public class DesktopApp extends Application {
             final List<MediaItem> items = found;
             final List<Vod.Entry> mine = Vod.of(ctx).search(false, typed, 15);
             mine.addAll(Vod.of(ctx).search(true, typed, 15));
+            final List<Iptv.Channel> channels = Iptv.of(ctx).any() ? Iptv.of(ctx).search(typed, 12) : new ArrayList<>();
+            final List<Iptv.Airing> airings = Iptv.of(ctx).any() ? Iptv.of(ctx).programmes(typed, 12, System.currentTimeMillis()) : new ArrayList<>();
             Platform.runLater(() -> {
+                if (!airings.isEmpty()) {
+                    FlowPane line = new FlowPane(10, 10);
+                    for (Iptv.Airing a : airings) {
+                        boolean on = a.show.on(System.currentTimeMillis());
+                        String when = on ? ctx.getString(R.string.search_on_now) : airs(a.show.start);
+                        line.getChildren().add(found(a.show.title, when + "  ·  " + a.channel.name, a.channel));
+                    }
+                    under(column, ctx.getString(R.string.search_airings), line);
+                }
+                if (!channels.isEmpty()) {
+                    FlowPane line = new FlowPane(10, 10);
+                    for (Iptv.Channel c : channels) line.getChildren().add(found(c.name, c.group, c));
+                    under(column, ctx.getString(R.string.search_channels), line);
+                }
                 if (!mine.isEmpty()) {
                     Label also = text(ctx.getString(R.string.vod_search_row), "h2");
                     also.setPadding(new Insets(6, 28, 0, 28));
@@ -846,12 +870,32 @@ public class DesktopApp extends Application {
                     line.setPadding(new Insets(10, 28, 8, 28));
                     column.getChildren().addAll(2, List.of(also, line));
                 }
-                none.setText(!items.isEmpty() || !mine.isEmpty() ? "" : items.isEmpty() ? "Nothing found. Check the spelling, or try fewer words." : "");
+                none.setText(!items.isEmpty() || !mine.isEmpty() || !channels.isEmpty() || !airings.isEmpty() ? "" : items.isEmpty() ? "Nothing found. Check the spelling, or try fewer words." : "");
                 for (MediaItem m : items) grid.getChildren().add(card(m, posterWidth()));
                 focusFirst(grid);
             });
         });
         return scroller(column);
+    }
+
+    /** A row of results under the heading, above the films. */
+    private static void under(VBox column, String name, FlowPane line) {
+        Label also = text(name, "h2");
+        also.setPadding(new Insets(6, 28, 0, 28));
+        line.setPadding(new Insets(10, 28, 8, 28));
+        column.getChildren().addAll(2, List.of(also, line));
+    }
+
+    /** A channel, or something on one, found by search: pressing it goes to the channel. */
+    private Button found(String name, String about, Iptv.Channel c) {
+        Label a = text(name, null), b = text(about, "dim");
+        for (Label l : new Label[]{a, b}) { l.setWrapText(false); l.setMaxWidth(240); }
+        Button line = watchFocus(new Button());
+        line.setGraphic(new VBox(2, a, b));
+        line.setPrefWidth(270);
+        line.getStyleClass().add("rowline");
+        line.setOnAction(e -> live.play(c));
+        return line;
     }
 
     private Node myList() {
@@ -945,30 +989,72 @@ public class DesktopApp extends Application {
         FlowPane seasons = new FlowPane(8, 8);
         VBox list = new VBox(8);
         List<Button> chips = new ArrayList<>();
+        Button whole = pill("", null);
+        final int[] at = {0};
+        final java.util.function.IntFunction<List<CatalogRepository.Episode>> aired = s -> {
+            List<CatalogRepository.Episode> out = new ArrayList<>();
+            for (CatalogRepository.Episode ep : d.season(s)) if (!ep.unaired(System.currentTimeMillis())) out.add(ep);
+            return out;
+        };
+        final java.util.function.Function<CatalogRepository.Episode, String> label = ep -> Library.episodeLabel(ep.season, ep.number);
+        final Runnable[] draw = {null};
+        final java.util.function.BiConsumer<List<CatalogRepository.Episode>, Boolean> tick = (some, on) -> {
+            List<String> names = new ArrayList<>();
+            for (CatalogRepository.Episode ep : some) { names.add(label.apply(ep)); if (on) Progress.of(ctx).finish(m.id, ep.id); }
+            library.tick(m, names, on);
+            draw[0].run();
+        };
+        draw[0] = () -> {
+            java.util.Set<String> seen = library.seenEpisodes(m, new ArrayList<>());
+            String name = at[0] == 0 ? "Specials" : "Season " + at[0];
+            boolean all = !aired.apply(at[0]).isEmpty();
+            for (CatalogRepository.Episode ep : aired.apply(at[0])) all &= seen.contains(label.apply(ep));
+            final boolean had = all;
+            whole.setText(ctx.getString(all ? R.string.season_unmark : R.string.season_mark, name));
+            whole.setOnAction(e -> tick.accept(aired.apply(at[0]), !had));
+            Node on = whole.getScene() == null ? null : whole.getScene().getFocusOwner();
+            int held = -1;
+            for (int i = 0; i < list.getChildren().size(); i++) if (((HBox) list.getChildren().get(i)).getChildren().contains(on)) held = i;
+            boolean onTick = on != null && on.getStyleClass().contains("small");
+            list.getChildren().clear();
+            for (CatalogRepository.Episode ep : d.season(at[0])) {
+                boolean watched = seen.contains(label.apply(ep));
+                Label called = text(ep.number + ". " + (ep.title == null || ep.title.isEmpty() ? "Episode " + ep.number : ep.title), null);
+                called.setWrapText(false); // or the line is as tall as if it had wrapped
+                VBox two = new VBox(2, called);
+                if (ep.overview != null && !ep.overview.isEmpty()) { Label o = text(ep.overview, "dim"); o.setWrapText(false); two.getChildren().add(o); }
+                Button line = watchFocus(new Button());
+                line.setGraphic(two);
+                line.setMaxWidth(Double.MAX_VALUE);
+                line.setMinWidth(0);
+                line.getStyleClass().add("rowline");
+                line.setOnAction(x -> sources(m, ep.id, ep.season, ep.number));
+                HBox.setHgrow(line, javafx.scene.layout.Priority.ALWAYS);
+                Button mark = watchFocus(new Button(watched ? "\u2713  Watched" : "Mark watched"));
+                mark.getStyleClass().add("small");
+                mark.setMinWidth(130);
+                mark.setOnAction(x -> tick.accept(List.of(ep), !watched));
+                HBox both = new HBox(8, line, mark);
+                both.setAlignment(Pos.CENTER_LEFT);
+                list.getChildren().add(both);
+            }
+            if (held >= 0 && held < list.getChildren().size()) ((HBox) list.getChildren().get(held)).getChildren().get(onTick ? 1 : 0).requestFocus();
+        };
         for (int s : d.seasons()) {
             Button chip = watchFocus(new Button(s == 0 ? "Specials" : "Season " + s));
             chip.getStyleClass().add("chip");
             chip.setOnAction(e -> {
                 for (Button c : chips) c.getStyleClass().remove("on");
                 chip.getStyleClass().add("on");
-                list.getChildren().clear();
-                for (CatalogRepository.Episode ep : d.season(s)) {
-                    Label called = text(ep.number + ". " + (ep.title == null || ep.title.isEmpty() ? "Episode " + ep.number : ep.title), null);
-                    called.setWrapText(false); // or the line is as tall as if it had wrapped
-                    VBox two = new VBox(2, called);
-                    if (ep.overview != null && !ep.overview.isEmpty()) { Label o = text(ep.overview, "dim"); o.setWrapText(false); two.getChildren().add(o); }
-                    Button line = watchFocus(new Button());
-                    line.setGraphic(two);
-                    line.setMaxWidth(Double.MAX_VALUE);
-                    line.getStyleClass().add("rowline");
-                    line.setOnAction(x -> sources(m, ep.id, ep.season, ep.number));
-                    list.getChildren().add(line);
-                }
+                at[0] = s;
+                draw[0].run();
             });
             chips.add(chip);
             seasons.getChildren().add(chip);
         }
-        into.getChildren().setAll(text("Episodes", "h2"), seasons, list);
+        HBox head = new HBox(14, text("Episodes", "h2"), whole);
+        head.setAlignment(Pos.CENTER_LEFT);
+        into.getChildren().setAll(head, seasons, list);
         if (!chips.isEmpty()) chips.get(0).fire();
     }
 
@@ -1298,10 +1384,54 @@ public class DesktopApp extends Application {
         player.close();
         if (playerPage != null) root.getChildren().remove(playerPage);
         playerPage = null;
+        stopAsking();
         if (stage.isFullScreen()) stage.setFullScreen(false);
         Node page = pages.peek();
         if (channel) live.focus();
         else if (page != null) Platform.runLater(() -> focusFirst(page));
+    }
+
+    /** Waiting for a yes or a no; null when nothing is being asked. */
+    private java.util.function.Consumer<Boolean> answer;
+    private javafx.animation.Timeline asking;
+
+    /** "9:30 PM" today, "Fri 9:30 PM" on another day. */
+    private static String airs(long at) {
+        String time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date(at));
+        java.time.LocalDate day = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+        return day.equals(java.time.LocalDate.now()) ? time : new java.text.SimpleDateFormat("EEE ").format(new java.util.Date(at)) + time;
+    }
+
+    /** "Add this to your history?", at the top of the picture. Enter is yes, Esc is no, and so is leaving it alone. */
+    void ask(String what, Runnable yes) {
+        stopAsking();
+        final int[] left = {LiveWatch.ASK_SECONDS};
+        Label name = text(what, "h2");
+        name.setMaxWidth(340);
+        final Button no = pill(ctx.getString(R.string.keep_ignore, left[0]), null);
+        answer = keep -> { stopAsking(); if (keep) yes.run(); };
+        no.setOnAction(e -> { if (answer != null) answer.accept(false); });
+        no.setMinWidth(110);
+        Button add = primary(ctx.getString(R.string.keep_add), () -> { if (answer != null) answer.accept(true); });
+        VBox box = new VBox(8, text(ctx.getString(R.string.keep_question), "dim"), name, new HBox(10, add, no));
+        box.setPadding(new Insets(14, 18, 14, 18));
+        box.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        box.setStyle("-fx-background-color: rgba(22,25,34,.95); -fx-background-radius: 14; -fx-border-color: rgba(255,255,255,.2); -fx-border-radius: 14;");
+        StackPane.setAlignment(box, Pos.TOP_RIGHT);
+        StackPane.setMargin(box, new Insets(64, 28, 0, 0));
+        asks.getChildren().setAll(box);
+        asking = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), e -> {
+            if (--left[0] <= 0) stopAsking(); else no.setText(ctx.getString(R.string.keep_ignore, left[0]));
+        }));
+        asking.setCycleCount(LiveWatch.ASK_SECONDS);
+        asking.play();
+    }
+
+    void stopAsking() {
+        if (asking != null) asking.stop();
+        asking = null;
+        answer = null;
+        asks.getChildren().clear();
     }
 
     /** A line at the foot of the window that goes away by itself. */

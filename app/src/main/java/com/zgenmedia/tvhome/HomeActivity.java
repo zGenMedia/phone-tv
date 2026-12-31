@@ -450,7 +450,7 @@ public class HomeActivity extends Activity {
             JSONObject mine = o.optJSONObject("private");
             prefs.importSettings(o.getJSONObject("settings"));
             if (mine != null) prefs.importPrivate(mine);
-            mergeData(o);
+            mergeData(o, false);
             Addons.of(this).importKept(o.optJSONArray("addonsFull"));
             Iptv.of(this).importKept(o.optJSONArray("playlists"));
             SetupGuide.markDone(this);
@@ -1719,7 +1719,7 @@ public class HomeActivity extends Activity {
             JSONObject o = new JSONObject(text);
             if (o.optInt("phoneTvSetup") != 1) { toast(getString(R.string.setup_not_ours)); return; }
             prefs.importSettings(o.getJSONObject("settings"));
-            added = mergeData(o);
+            added = mergeData(o, false);
             JSONArray links = o.optJSONArray("addons");
             if (links != null && links.length() > 0) {
                 List<String> list = new ArrayList<>();
@@ -1747,10 +1747,10 @@ public class HomeActivity extends Activity {
      *
      * @return how many things are new here
      */
-    private int mergeData(JSONObject o) throws JSONException {
-        int added = library.merge(o.getJSONObject("library").toString());
+    private int mergeData(JSONObject o, boolean kept) throws JSONException {
+        int added = taken(library, o.getJSONObject("library"), kept);
         JSONArray positions = o.optJSONArray("progress");
-        if (positions != null) Progress.of(this).merge(positions.toString());
+        if (positions != null) taken(Progress.of(this), positions, kept);
         JSONObject scenes = o.optJSONObject("scenes"); // absent from older versions' setups: nothing to add
         if (scenes != null) added += Scenes.of(this).merge(scenes.toString());
         JSONArray others = o.optJSONArray("profiles");
@@ -1763,16 +1763,30 @@ public class HomeActivity extends Activity {
             JSONArray theirProgress = p.optJSONArray("progress");
             JSONObject theirScenes = p.optJSONObject("scenes");
             if (id.equals(current)) {
-                if (theirLibrary != null) added += library.merge(theirLibrary.toString());
-                if (theirProgress != null) Progress.of(this).merge(theirProgress.toString());
+                if (theirLibrary != null) added += taken(library, theirLibrary, kept);
+                if (theirProgress != null) taken(Progress.of(this), theirProgress, kept);
                 if (theirScenes != null) added += Scenes.of(this).merge(theirScenes.toString());
             } else {
-                if (theirLibrary != null) added += new Library(this, id).merge(theirLibrary.toString());
-                if (theirProgress != null) Progress.forProfile(this, id).merge(theirProgress.toString());
+                if (theirLibrary != null) added += taken(new Library(this, id), theirLibrary, kept);
+                if (theirProgress != null) taken(Progress.forProfile(this, id), theirProgress, kept);
                 if (theirScenes != null) added += Scenes.forProfile(this, id).merge(theirScenes.toString());
             }
         }
         return added;
+    }
+
+    /**
+     * Devices that keep in step also pass on what was taken away. Only adding what the other had
+     * brought back everything removed here, a moment later: a show taken off Continue watching, a title
+     * taken out of the Library. A setup file being restored still only adds.
+     */
+    private static int taken(Library mine, JSONObject theirs, boolean kept) throws JSONException {
+        if (!kept) return mine.merge(theirs.toString());
+        mine.mergeAccount(theirs.toString());
+        return 0; // the caller compares before and after
+    }
+    private static void taken(Progress mine, JSONArray theirs, boolean kept) throws JSONException {
+        if (kept) mine.mergeAccount(theirs.toString()); else mine.merge(theirs.toString());
     }
 
     /** A household has just been started here: say what to do on the other devices, since nothing happens until one joins. */
@@ -1809,7 +1823,7 @@ public class HomeActivity extends Activity {
         try {
             String positionsBefore = Progress.of(this).export();
             if (changed) prefs.importSettings(settings);
-            changed |= mergeData(theirs) > 0;
+            changed |= mergeData(theirs, true) > 0;
             changed |= !positionsBefore.equals(Progress.of(this).export());
             changed |= !historyBefore.equals(library.export()); // history counts too, though it adds nothing "new"
         } catch (JSONException | RuntimeException garbled) {
@@ -3077,7 +3091,7 @@ public class HomeActivity extends Activity {
             items.add(m);
         }
         for (MediaItem m : traktPaused) {
-            if (actions.containsKey(m.id)) continue;
+            if (actions.containsKey(m.id) || Progress.of(this).removedSince(m.id, m.pausedAt)) continue;
             items.add(m);
             when.put(m.id, m.pausedAt);
             actions.put(m.id, () -> showDetails(m));
@@ -3707,8 +3721,8 @@ public class HomeActivity extends Activity {
     private View buildFavoritesRow() {
         LinearLayout row = rowContainer(null);
         View scroller = (View) row.getParent();
-        // The app tiles follow the Card size setting: as big as the wide cards under them, or the smaller tile for those who liked it.
-        int w = prefs.smallAppTiles() ? cardWidth(land() ? 168 : 150) : cardWidth(land() ? 280 : 236), h = w * 9 / 16;
+        // The app tiles follow the Card size setting, and are as big as the wide cards under them or some part of that.
+        int w = cardWidth((land() ? 280 : 236) * Prefs.APP_SIZES[prefs.appSize()] / 100f), h = w * 9 / 16;
         for (AppRepository.App a : apps.favorites()) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
             lp.rightMargin = ui.dp(10);
@@ -4022,6 +4036,8 @@ public class HomeActivity extends Activity {
     private List<Library.Person> foundActors = Collections.emptyList();
     private List<MediaItem> foundTitles = Collections.emptyList();
     private List<Vod.Entry> foundOwn = Collections.emptyList();
+    private List<Iptv.Channel> foundChannels = Collections.emptyList();
+    private List<Iptv.Airing> foundAirings = Collections.emptyList();
 
     /** How long typing must pause before the network is asked. */
     private static final int SEARCH_PAUSE_MS = 300;
@@ -4032,6 +4048,8 @@ public class HomeActivity extends Activity {
         List<MediaItem> films, shows;
         List<Library.Person> actors;
         List<Vod.Entry> own; // from the viewer's playlists
+        List<Iptv.Channel> channels;
+        List<Iptv.Airing> airings;
 
         boolean complete() { return films != null && shows != null && actors != null; }
 
@@ -4063,7 +4081,7 @@ public class HomeActivity extends Activity {
     private void searchElsewhere(String typed) {
         final String q = typed.trim();
         final int ticket = ++searchTicket;
-        if (q.length() < 3) { foundActors = Collections.emptyList(); foundTitles = Collections.emptyList(); foundOwn = Collections.emptyList(); shownSearch = ""; searchingFor = null; searchedFor = null; fillSearchResults(); return; }
+        if (q.length() < 3) { foundActors = Collections.emptyList(); foundTitles = Collections.emptyList(); foundOwn = Collections.emptyList(); foundChannels = Collections.emptyList(); foundAirings = Collections.emptyList(); shownSearch = ""; searchingFor = null; searchedFor = null; fillSearchResults(); return; }
         if (q.equalsIgnoreCase(shownSearch)) { fillSearchResults(); return; } // a rebuild of the tab, same words
         final String key = q.toLowerCase(Locale.ROOT);
         Found before = searched.get(key);
@@ -4088,6 +4106,12 @@ public class HomeActivity extends Activity {
                 final List<Vod.Entry> own = Vod.of(this).search(false, q, 15);
                 own.addAll(Vod.of(this).search(true, q, 15));
                 main.post(() -> { found.own = own; landed(ticket, q, key, found); });
+            });
+            if (Iptv.of(this).any() && !kidsNow()) lookups.execute(() -> {
+                final List<Iptv.Channel> channels = Iptv.of(this).search(q, 20);
+                main.post(() -> { found.channels = channels; landed(ticket, q, key, found); });
+                final List<Iptv.Airing> airings = Iptv.of(this).programmes(q, 20, System.currentTimeMillis());
+                main.post(() -> { found.airings = airings; landed(ticket, q, key, found); });
             });
             lookups.execute(() -> {
                 List<Library.Person> actors;
@@ -4115,6 +4139,8 @@ public class HomeActivity extends Activity {
     private void showFound(String q, Found found) {
         foundTitles = found.titles();
         foundOwn = found.own == null ? Collections.<Vod.Entry>emptyList() : found.own;
+        foundChannels = found.channels == null ? Collections.<Iptv.Channel>emptyList() : found.channels;
+        foundAirings = found.airings == null ? Collections.<Iptv.Airing>emptyList() : found.airings;
         foundActors = found.actors == null ? Collections.<Library.Person>emptyList() : found.actors;
         if (found.complete()) { shownSearch = q; searchingFor = null; searchedFor = q; }
         fillSearchResults();
@@ -4169,10 +4195,22 @@ public class HomeActivity extends Activity {
                 row.addView(cell, lp);
             }
         }
+        if (!foundChannels.isEmpty()) {
+            searchResults.addView(rowTitle(getString(R.string.search_channels)));
+            LinearLayout row = searchShelf(g);
+            int w = cardWidth(land() ? 150 : 128);
+            for (Iptv.Channel c : foundChannels) again = held(row, liveTv().channelCell(c, c.group, w, null), w, "channel:" + c.key, held, again);
+        }
+        if (!foundAirings.isEmpty()) {
+            searchResults.addView(rowTitle(getString(R.string.search_airings)));
+            LinearLayout row = searchShelf(g);
+            int w = cardWidth(land() ? 190 : 168);
+            for (Iptv.Airing one : foundAirings) again = held(row, liveTv().airingCell(one, w), w, "airing:" + one.channel.key + one.show.start, held, again);
+        }
         // Say what is happening: still looking, or looked and found nothing. Silence reads as broken.
         if (searchingFor != null) {
             searchResults.addView(Loading.line(this, getString(R.string.search_looking, searchingFor)), 0);
-        } else if (searchedFor != null && foundActors.isEmpty() && foundTitles.isEmpty() && foundOwn.isEmpty()) {
+        } else if (searchedFor != null && foundActors.isEmpty() && foundTitles.isEmpty() && foundOwn.isEmpty() && foundChannels.isEmpty() && foundAirings.isEmpty()) {
             searchResults.addView(emptyNote(getString(R.string.search_nothing, searchedFor)), 0);
         }
         if (searchResults.getChildCount() > 0) searchResults.addView(rowTitle(getString(R.string.search_apps)));
@@ -4181,6 +4219,15 @@ public class HomeActivity extends Activity {
             else if (searchResults.findFocus() == null) searchResults.requestFocus(View.FOCUS_DOWN);
         }
         searchResults.post(images::flush);
+    }
+
+    /** Adds one result to its row. @return it, when it is the one the remote was on; otherwise what was found before */
+    private View held(LinearLayout row, View cell, int w, String key, Object held, View again) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, -2);
+        lp.rightMargin = ui.dp(10);
+        cell.setTag(R.id.search_item, key);
+        row.addView(cell, lp);
+        return key.equals(held) ? cell : again;
     }
 
     private LinearLayout searchShelf(int g) {

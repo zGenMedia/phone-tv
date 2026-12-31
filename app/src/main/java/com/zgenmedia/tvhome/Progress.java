@@ -104,7 +104,7 @@ final class Progress {
     }
 
     synchronized void remove(String id) {
-        if (entries.remove(id) == null) return;
+        entries.remove(id); // it may only have been on the row because Trakt has it part-way
         gone.remove(id);
         gone.put(id, System.currentTimeMillis());
         while (gone.size() > 200) gone.remove(gone.keySet().iterator().next());
@@ -133,6 +133,19 @@ final class Progress {
         }
         merge(json);
         entries.values().removeIf(e -> { Long at = gone.get(e.id); return at != null && at >= e.updatedAt; });
+        save();
+    }
+
+    /** Taken off Continue watching here, and not watched since: another service that still has it part-way doesn't put it back. */
+    synchronized boolean removedSince(String id, long watchedAt) { Long at = gone.get(id); return at != null && at >= watchedAt; }
+
+    /** Marked watched by hand: an episode left part-way becomes a finished one, so the row offers the next. */
+    synchronized void finish(String id, String episodeId) {
+        Entry e = entries.get(id);
+        if (e == null || !e.episodeId.equals(episodeId) || e.finished()) return;
+        e.positionMs = e.durationMs = 1;
+        e.url = "";
+        e.updatedAt = System.currentTimeMillis();
         save();
     }
 

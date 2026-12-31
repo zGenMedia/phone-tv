@@ -127,7 +127,8 @@ final class Iptv {
         /** Headers a playlist asks for (a user agent, a referrer), as "Name: value" lines. */
         String headers = "";
         /** The name as search compares it; worked out the first time it's searched. */
-        String folded;
+        private String folded;
+        String folded() { String f = folded; return f == null ? folded = fold(name) : f; }
 
         String line() {
             return key + '\t' + clean(name) + '\t' + clean(group) + '\t' + clean(logo) + '\t' + clean(tvgId) + '\t' + url + '\t' + number + '\t' + archiveDays + '\t' + headers.replace('\n', '\u001f')
@@ -423,6 +424,13 @@ final class Iptv {
         putList("iptvRecent", r);
     }
 
+    /** Takes a channel off the ones watched lately; null takes them all off. */
+    synchronized void forgetRecent(Channel c) {
+        List<String> r = list("iptvRecent");
+        if (c == null) r.clear(); else r.remove(c.key);
+        putList("iptvRecent", r);
+    }
+
     synchronized void hide(Channel c, boolean hidden) {
         List<String> h = list("iptvHidden");
         h.remove(c.key);
@@ -481,23 +489,73 @@ final class Iptv {
      * Channels whose name matches what was typed, best first: the start of a word before the
      * middle of one, and a slip of a letter or two forgiven ("monstr" finds Monsters TV).
      */
-    synchronized List<Channel> search(String typed, int max) {
+    List<Channel> search(String typed, int max) {
         String q = fold(typed);
         List<Channel> out = new ArrayList<>();
         if (q.isEmpty()) return out;
-        Set<String> hiddenChannels = new HashSet<>(list("iptvHidden"));
+        final Set<String> hiddenChannels, hiddenGroups;
+        final List<Channel> all;
+        // Only the lists are taken under the lock. Going through tens of thousands of names is done
+        // outside it, or a screen that wants anything from here would stand still meanwhile.
+        synchronized (this) {
+            hiddenChannels = new HashSet<>(list("iptvHidden"));
+            hiddenGroups = new HashSet<>(list("iptvHiddenGroups"));
+            all = shown();
+        }
         List<int[]> scored = new ArrayList<>();
-        List<Channel> all = shown();
+        Map<String, Boolean> shut = new HashMap<>(); // asked once for each group, not once for each channel
         for (int i = 0; i < all.size(); i++) {
             Channel c = all.get(i);
-            if (hiddenChannels.contains(c.key) || locked(c.group)) continue;
-            if (c.folded == null) c.folded = fold(c.name);
-            int s = score(c.folded, q);
-            if (s > 0) scored.add(new int[]{s, i});
+            Boolean no = shut.get(c.group);
+            if (no == null) shut.put(c.group, no = locked(c.group));
+            if (no || hiddenChannels.contains(c.key)) continue;
+            int s = score(c.folded(), q);
+            // A group the viewer hid is still searched by name, as before, but after everything else.
+            if (s > 0) scored.add(new int[]{hiddenGroups.contains(c.group) ? Math.max(1, s - 50) : s, i});
         }
         Collections.sort(scored, (x, y) -> x[0] != y[0] ? Integer.compare(y[0], x[0]) : Integer.compare(x[1], y[1]));
         for (int[] s : scored) { out.add(all.get(s[1])); if (out.size() >= max) break; }
         return out;
+    }
+
+    /** Something in the guide that matches a search: what it is, and the channel it is on. */
+    static final class Airing { Channel channel; LiveGuide.Show show; }
+
+    /**
+     * What is on now or coming up with these words in its name, the soonest first. The same
+     * programme at the same time on several channels is listed once. Not for the main thread.
+     */
+    List<Airing> programmes(String typed, int max, long now) {
+        final String q = fold(typed);
+        List<Airing> out = new ArrayList<>();
+        if (q.isEmpty()) return out;
+        final Set<String> hiddenChannels, hiddenGroups;
+        final List<Channel> all;
+        synchronized (this) {
+            hiddenChannels = new HashSet<>(list("iptvHidden"));
+            hiddenGroups = new HashSet<>(list("iptvHiddenGroups"));
+            all = shown();
+        }
+        Map<String, Boolean> shut = new HashMap<>();
+        Set<String> had = new HashSet<>();
+        LiveGuide guide = LiveGuide.of(context);
+        if (!guide.any()) return out;
+        for (Channel c : all) {
+            Boolean no = shut.get(c.group);
+            if (no == null) shut.put(c.group, no = hiddenGroups.contains(c.group) || locked(c.group));
+            if (no || hiddenChannels.contains(c.key)) continue;
+            for (LiveGuide.Show s : guide.shows(c.key)) {
+                if (s.end <= now) continue;
+                int at = (" " + fold(s.title)).indexOf(" " + q);
+                if (at < 0 || !had.add(s.start + "|" + fold(s.title))) continue;
+                Airing a = new Airing();
+                a.channel = c;
+                a.show = s;
+                out.add(a);
+            }
+        }
+        Collections.sort(out, (x, y) -> Long.compare(x.show.start, y.show.start));
+        return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
     }
 
     static int score(String name, String q) {
@@ -515,10 +573,15 @@ final class Iptv {
         return 0;
     }
 
+    private static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}"), NOT_WORDS = java.util.regex.Pattern.compile("[^\\p{L}\\p{N}]+");
+
     /** Lower case, accents off, punctuation to spaces: "Canal+ Série" and "canal serie" match. */
     static String fold(String s) {
-        String n = Normalizer.normalize(s == null ? "" : s, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-        return n.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        String n = s == null ? "" : s;
+        boolean plain = true;
+        for (int i = 0; plain && i < n.length(); i++) plain = n.charAt(i) < 128;
+        if (!plain) n = MARKS.matcher(Normalizer.normalize(n, Normalizer.Form.NFD)).replaceAll("");
+        return NOT_WORDS.matcher(n.toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
     }
 
     static int distance(String a, String b) {

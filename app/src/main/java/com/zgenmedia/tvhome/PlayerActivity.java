@@ -199,7 +199,7 @@ public final class PlayerActivity extends Activity {
             @Override
             public boolean gatherTransparentRegion(android.graphics.Region region) {
                 boolean covered = super.gatherTransparentRegion(region);
-                if (region != null && cards != null && cards.showing()) region.setEmpty();
+                if (region != null && (cards != null && cards.showing() || keepCard != null && keepCard.showing())) region.setEmpty();
                 return covered;
             }
         };
@@ -1698,6 +1698,7 @@ public final class PlayerActivity extends Activity {
         if (e.getAction() == KeyEvent.ACTION_UP && live != null && live.onKeyUp(e)) return true;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e);
         if (code != KeyEvent.KEYCODE_BACK) remote = true;
+        if (keepCard != null && keepCard.showing() && !barUp && (live == null || !live.showing()) && keepCard.onKey(code)) return true;
         if (live != null && !barUp) {
             int used = live.onKey(e);
             if (used == LiveControls.USED) return true;
@@ -1785,6 +1786,23 @@ public final class PlayerActivity extends Activity {
         remote = false;
         if (swipedChannel(e)) return true;
         return super.dispatchTouchEvent(e);
+    }
+
+    /** "Add this to your history?", for viewers who asked to be asked. */
+    private KeepCard keepCard;
+    private final LiveWatch.Asker asker = this::askToKeep;
+
+    private boolean askToKeep(String what, Runnable yes) {
+        if (liveKey == null || past != null || isFinishing() || isInPictureInPictureMode()) return false;
+        // A menu or the guide is open: the question waits untill it has gone.
+        if (bar.getVisibility() == View.VISIBLE || live != null && live.showing()) {
+            final String on = liveKey;
+            main.postDelayed(() -> { if (on.equals(liveKey) && !isFinishing()) askToKeep(what, yes); }, 2000);
+            return true;
+        }
+        if (keepCard == null) keepCard = new KeepCard(this, ui, root);
+        keepCard.ask(what, yes);
+        return true;
     }
 
     private static final long LIVE_COUNT_MS = 30_000;
@@ -1894,6 +1912,7 @@ public final class PlayerActivity extends Activity {
 
     /** Changes channel without leaving the player. */
     private void tune(Iptv.Channel c) {
+        if (keepCard != null) keepCard.close();
         if (c == null || past == null && c.key.equals(liveKey) && player != null && player.isPlaying()) return;
         past = null;
         change(c, c.url);
@@ -2458,6 +2477,8 @@ public final class PlayerActivity extends Activity {
     protected void onPause() {
         super.onPause();
         main.removeCallbacks(liveCount);
+        LiveWatch.of(this).askNoLonger(asker);
+        if (keepCard != null) keepCard.close();
         saveProgress();
         if (player != null) player.pause();
         if (panorama != null) panorama.onPause();
@@ -2467,6 +2488,7 @@ public final class PlayerActivity extends Activity {
     protected void onResume() {
         super.onResume();
         liveCountedAt = 0;
+        LiveWatch.of(this).askThrough(asker);
         if (liveKey != null) main.post(liveCount);
         // Back from another app, it is paused: the controls say so for a moment.
         else if (hasPlayed && heldStill()) showBar();

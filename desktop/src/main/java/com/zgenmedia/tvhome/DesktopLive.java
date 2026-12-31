@@ -532,6 +532,10 @@ final class DesktopLive {
         if (s != null) item(m, "About \"" + (s.title.length() > 40 ? s.title.substring(0, 39) + "\u2026" : s.title) + "\"", () -> about(c, s));
         item(m, app.ctx.getString(favorites.contains(c.key) ? R.string.live_unfavorite : R.string.live_favorite), () -> star(c));
         item(m, "Open in another player", () -> elsewhere(c));
+        if (tv.list("iptvRecent").contains(c.key)) {
+            item(m, app.ctx.getString(R.string.live_forget_recent), () -> { tv.forgetRecent(c); rebuild(); });
+            item(m, app.ctx.getString(R.string.live_forget_all), () -> { tv.forgetRecent(null); rebuild(); });
+        }
         item(m, app.ctx.getString(R.string.live_hide_channel), () -> { tv.hide(c, true); app.say(c.name + " is hidden. Groups brings it back."); rebuild(); });
         if (!c.group.isEmpty()) {
             item(m, app.ctx.getString(R.string.live_hide_group), () -> hideGroup(c.group));
@@ -710,7 +714,7 @@ final class DesktopLive {
     void settings(VBox into, Runnable again) {
         Prefs p = app.prefs;
         int n = tv.sources().size();
-        HBox history = new HBox(10, app.pill("Add what I watch to History: " + (p.liveHistory() ? "on" : "off"), () -> { p.setLiveHistory(!p.liveHistory()); again.run(); }));
+        HBox history = new HBox(10, app.pill("Add what I watch to History: " + new String[]{"yes", "ask me", "never"}[p.liveKeep()], () -> { p.setLiveKeep((p.liveKeep() + 1) % 3); again.run(); }));
         if (p.liveHistory()) {
             history.getChildren().add(app.pill("After " + p.liveWatchedAfter() + " minutes", () -> {
                 int at = 0;
@@ -890,12 +894,20 @@ final class DesktopLive {
 
     private void louder(int by) { volume.setValue(volume.getValue() + by); wake(); app.say("Volume " + (int) volume.getValue()); }
 
+    private final LiveWatch.Asker asker = this::askToKeep;
+    private boolean askToKeep(String what, Runnable yes) {
+        if (!on() || past != null) return false;
+        app.ask(what, yes);
+        return true;
+    }
+
     /** Time really watched goes to the count that makes a programme part of the history. */
     private void count() {
         long t = now();
         if (!started || !app.player.isPlaying()) { countedAt = 0; return; }
         if (countedAt == 0) { countedAt = t; return; }
         if (t - countedAt < 10_000) return;
+        LiveWatch.of(app.ctx).askThrough(asker);
         if (past == null) LiveWatch.of(app.ctx).played(playing, Math.min(t - countedAt, 20_000));
         countedAt = t;
         describe();
@@ -908,7 +920,7 @@ final class DesktopLive {
         pastFrom = from;
         pastMs = 0;
         peek = null;
-        if (playing != null && !playing.key.equals(c.key)) before = playing;
+        if (playing != null && !playing.key.equals(c.key)) { before = playing; app.stopAsking(); }
         playing = c;
         tries = 0;
         again = 0;

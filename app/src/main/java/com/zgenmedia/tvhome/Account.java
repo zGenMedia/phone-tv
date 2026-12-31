@@ -168,6 +168,7 @@ final class Account {
     static JSONObject history(JSONObject library, JSONArray progress, String version) throws JSONException {
         JSONObject lib = new JSONObject();
         for (String shelf : SHELVES) lib.put(shelf, clean(library.optJSONArray(shelf), false));
+        if (library.optJSONObject("ticks") != null) lib.put("ticks", travels(library.getJSONObject("ticks")));
         if (library.optJSONObject("gone") != null) lib.put("gone", travels(library.getJSONObject("gone")));
         return new JSONObject().put("phoneTvSetup", 1).put("version", version).put("library", lib).put("progress", clean(progress, true));
     }
@@ -178,6 +179,7 @@ final class Account {
         if (lib != null) {
             JSONObject in = new JSONObject().put("gone", lib.optJSONObject("gone") == null ? new JSONObject() : travels(lib.getJSONObject("gone")));
             for (String shelf : SHELVES) in.put(shelf, lib.optJSONArray(shelf));
+            if (lib.optJSONObject("ticks") != null) in.put("ticks", travels(lib.getJSONObject("ticks")));
             Library.of(c).mergeAccount(in.toString());
         }
         if (theirs.optJSONArray("progress") != null) Progress.of(c).mergeAccount(theirs.getJSONArray("progress").toString());

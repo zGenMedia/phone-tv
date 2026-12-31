@@ -413,14 +413,19 @@ final class LiveControls {
         frame.addView(box);
         new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_search).setView(frame)
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
-                    final List<Iptv.Channel> found = Iptv.of(a).search(box.getText().toString().trim(), 40);
-                    if (found.isEmpty()) { android.widget.Toast.makeText(a, R.string.live_search_none, android.widget.Toast.LENGTH_SHORT).show(); return; }
-                    String[] names = new String[found.size()];
-                    for (int i = 0; i < names.length; i++) names[i] = numbered(found.get(i)) + called(found.get(i));
-                    new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_search)
-                            .setItems(names, (d2, which) -> { host.tune(found.get(which), found.get(which).group); show(BANNER); })
-                            .setNegativeButton(R.string.cancel, null).show();
+                    final String typed = box.getText().toString().trim();
+                    new Thread(() -> { final List<Iptv.Channel> got = Iptv.of(a).search(typed, 40); main.post(() -> found(got)); }, "phonetv-channel-search").start();
                 })
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void found(final List<Iptv.Channel> found) {
+        if (((android.app.Activity) a).isFinishing()) return;
+        if (found.isEmpty()) { android.widget.Toast.makeText(a, R.string.live_search_none, android.widget.Toast.LENGTH_SHORT).show(); return; }
+        String[] names = new String[found.size()];
+        for (int i = 0; i < names.length; i++) names[i] = numbered(found.get(i)) + called(found.get(i));
+        new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_search)
+                .setItems(names, (d2, which) -> { host.tune(found.get(which), found.get(which).group); show(BANNER); })
                 .setNegativeButton(R.string.cancel, null).show();
     }
 

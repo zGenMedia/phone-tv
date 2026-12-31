@@ -531,8 +531,9 @@ final class SettingsScreen implements Overlay {
                 () -> { prefs.setWideCards(!prefs.wideCards()); apply(HOME_SCREEN); });
         choice(shelves, "cardSize", R.string.set_card_size, 0, names(R.string.size_compact, R.string.size_standard, R.string.size_large),
                 prefs.cardSize(), i -> { prefs.setCardSize(i); apply(HOME_SCREEN); });
-        toggle(shelves, "smallApps", R.string.set_small_apps, R.string.set_small_apps_hint, prefs.smallAppTiles(),
-                () -> { prefs.setSmallAppTiles(!prefs.smallAppTiles()); apply(HOME_SCREEN); });
+        String[] sizes = new String[Prefs.APP_SIZES.length];
+        for (int i = 0; i < sizes.length; i++) sizes[i] = Prefs.APP_SIZES[i] + "%";
+        choice(shelves, "smallApps", R.string.set_app_size, R.string.set_app_size_hint, sizes, prefs.appSize(), i -> { prefs.setAppSize(i); apply(HOME_SCREEN); });
         String[] delays = new String[Prefs.EXPAND_DELAYS.length];
         int current = 0;
         for (int i = 0; i < delays.length; i++) {
@@ -1160,7 +1161,7 @@ final class SettingsScreen implements Overlay {
         action(panel, "live.menu", a.getString(R.string.set_live_menu), null, null, this::chooseMenu);
 
         LinearLayout keep = group(R.string.set_group_live_history);
-        toggle(keep, "liveHistory", R.string.set_live_history, R.string.set_live_history_hint, prefs.liveHistory(), () -> { prefs.setLiveHistory(!prefs.liveHistory()); apply(PANE); });
+        choice(keep, "liveHistory", R.string.set_live_history, R.string.set_live_history_hint, names(R.string.keep_yes, R.string.keep_ask, R.string.keep_no), prefs.liveKeep(), i -> { prefs.setLiveKeep(i); apply(PANE); });
         if (prefs.liveHistory()) {
             String[] marks = new String[LiveWatch.MARKS.length];
             int at = 1;

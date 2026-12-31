@@ -119,7 +119,7 @@ final class Library {
      * other devices too. Without it the next device to sync would put everything straight back.
      */
     private final Map<String, Long> gone = new LinkedHashMap<>();
-    private static final int GONE_KEPT = 400;
+    private static final int GONE_KEPT = 1500;
 
     private void note(String what) {
         gone.remove(what);
@@ -257,6 +257,41 @@ final class Library {
     }
 
     void clearHistory() { watched.clear(); note("h:*"); save(); }
+
+    // ------------------------------------------------------- episodes ticked by hand
+
+    /**
+     * Episodes marked watched by hand, and when: "tt0944947|S1 · E2". They are kept apart from the
+     * history, wich holds a few hundred lines: a whole show ticked off would push everything else out of it.
+     */
+    private final Map<String, Long> ticks = new LinkedHashMap<>();
+
+    private static String tick(MediaItem m, String label) { return key(m) + "|" + label; }
+
+    /** @param labels as {@link #episodeLabel} writes them */
+    void tick(MediaItem m, java.util.Collection<String> labels, boolean on) {
+        long now = System.currentTimeMillis();
+        for (String l : labels) {
+            String k = tick(m, l);
+            if (on) { ticks.put(k, now); gone.remove("k:" + k); }
+            else {
+                ticks.remove(k);
+                note("k:" + k);
+                watched.removeIf(w -> tick(w.item, w.episode).equals(k));
+            }
+        }
+        save();
+    }
+
+    /** The episodes of a show that count as watched: played here, reported by Trakt or Plex, or ticked; less any un-ticked since. */
+    java.util.Set<String> seenEpisodes(MediaItem m, List<Watch> elsewhere) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        String start = key(m) + "|";
+        for (String k : ticks.keySet()) if (k.startsWith(start)) out.add(k.substring(start.length()));
+        for (Watch w : history(elsewhere, HISTORY_RECENT))
+            if (w.item.id.equals(m.id) && !w.episode.isEmpty() && !wentAfter("k:" + tick(m, w.episode), w.at)) out.add(w.episode);
+        return out;
+    }
 
     int historyCount() { return watched.size(); }
 
@@ -396,8 +431,10 @@ final class Library {
                 entry.times = Math.max(1, j.optInt("times", 1));
                 watched.add(entry);
             }
+            JSONObject k = o.optJSONObject("ticks");
+            if (k != null) for (java.util.Iterator<String> it = k.keys(); it.hasNext(); ) { String one = it.next(); ticks.put(one, k.optLong(one)); }
             JSONObject g = o.optJSONObject("gone");
-            if (g != null) for (java.util.Iterator<String> it = g.keys(); it.hasNext(); ) { String k = it.next(); gone.put(k, g.optLong(k)); }
+            if (g != null) for (java.util.Iterator<String> it = g.keys(); it.hasNext(); ) { String one = it.next(); gone.put(one, g.optLong(one)); }
         }
     }
 
@@ -458,6 +495,7 @@ final class Library {
             if (w.at > mine.at) { mine.at = w.at; mine.via = w.via; }
         }
         while (watched.size() > HISTORY_KEPT) watched.remove(oldest());
+        for (Map.Entry<String, Long> e : incoming.ticks.entrySet()) { Long mine = ticks.get(e.getKey()); if (mine == null || mine < e.getValue()) ticks.put(e.getKey(), e.getValue()); }
         save();
         return added;
     }
@@ -474,10 +512,12 @@ final class Library {
         }
         while (gone.size() > GONE_KEPT) gone.remove(gone.keySet().iterator().next());
         merge(json);
+        ticks.entrySet().removeIf(e -> wentAfter("k:" + e.getKey(), e.getValue()));
         titles.entrySet().removeIf(e -> wentAfter("t:" + e.getKey(), e.getValue().savedAt));
         people.values().removeIf(p -> wentAfter("p:" + p.id, p.savedAt));
         companies.values().removeIf(c -> wentAfter("c:" + c.id, c.savedAt));
-        watched.removeIf(w -> wentAfter("h:*", w.at) || wentAfter("h:" + key(w.item), w.at));
+        watched.removeIf(w -> wentAfter("h:*", w.at) || wentAfter("h:" + key(w.item), w.at)
+                || !w.episode.isEmpty() && wentAfter("k:" + tick(w.item, w.episode), w.at));
         save();
     }
 
@@ -488,7 +528,7 @@ final class Library {
     void forgetSavedRemovals() { if (gone.keySet().removeIf(k -> !k.startsWith("h:"))) save(); }
 
     /** Empties the Library on this device only. Nothing is noted as removed, so no account loses it. */
-    void startOver() { titles.clear(); people.clear(); companies.clear(); watched.clear(); gone.clear(); save(); }
+    void startOver() { titles.clear(); people.clear(); companies.clear(); watched.clear(); ticks.clear(); gone.clear(); save(); }
 
     boolean isEmpty() { return watched.isEmpty() && titles.isEmpty() && people.isEmpty() && companies.isEmpty(); }
 
@@ -516,7 +556,7 @@ final class Library {
             c.put(new JSONObject().put("id", company.id).put("name", company.name).put("kind", company.kind)
                     .put("logo", company.logo).put("savedAt", company.savedAt));
         }
-        return new JSONObject().put("titles", t).put("people", p).put("companies", c).put("watched", w).put("gone", new JSONObject(gone)).toString();
+        return new JSONObject().put("titles", t).put("people", p).put("companies", c).put("watched", w).put("ticks", new JSONObject(ticks)).put("gone", new JSONObject(gone)).toString();
     }
 
     /** Snapshots on the calling thread, writes on the disk thread; the temp file makes the swap all-or-nothing. */

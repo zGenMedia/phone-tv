@@ -38,7 +38,7 @@
   "applicationSubCategory": "Launcher",
   "operatingSystem": "Android 7.1+; Android TV; Google TV; Fire OS 6+; Windows 10 and 11; macOS; any modern web browser",
   "screenshot": ["https://zgenmedia.github.io/phone-tv/assets/screens/pc-bluestacks-landscape.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/phone-portrait.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/details-page.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/settings-page.jpg"],
-  "softwareVersion": "0.69.0",
+  "softwareVersion": "0.70.0",
   "fileSize": "7MB",
   "downloadUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
   "url": "https://zgenmedia.github.io/phone-tv/",
@@ -396,7 +396,7 @@ footer .legal{margin-top:22px;color:var(--mute);font-size:13.5px;max-width:110ch
   <div class="hero">
     <div class="wrap">
       <div>
-        <span class="badge"><i></i>Free and open source, version 0.69.0</span>
+        <span class="badge"><i></i>Free and open source, version 0.70.0</span>
         <h1>One TV home screen. Every screen you own.</h1>
         <p class="lead">Phone TV is a lean-back launcher and media suite for the devices already in your house: an old Android phone, a Shield or Fire TV, a Windows PC, a Mac, or a browser tab. Your apps, your add-ons, Plex, Live TV and one library that follows you.</p>
         <div class="row">
@@ -598,7 +598,7 @@ footer .legal{margin-top:22px;color:var(--mute);font-size:13.5px;max-width:110ch
           <span class="kicker">Live TV</span>
           <h2>A real TV guide, from your own playlist.</h2>
           <p class="lead" style="margin-top:18px">Add an M3U link or an Xtream login and Phone TV builds the guide: every group down the left, the channel still playing in the corner, and what's on against the clock. It works with a remote on the TV and with a finger on a phone.</p>
-          <ul class="chips"><li>Groups and favorites</li><li>Search that forgives typos</li><li>Swipe or press to change channel</li><li>Catch-up, where your provider has it</li><li>Every button is yours to set</li><li>Reminders for shows to come</li><li>Your provider's movies and shows too</li><li>History, and Trakt if you use it</li></ul>
+          <ul class="chips"><li>Groups and favorites</li><li>Search that forgives typos</li><li>Swipe or press to change channel</li><li>Catch-up, where your provider has it</li><li>Every button is yours to set</li><li>Asks before adding to your History</li><li>Reminders for shows to come</li><li>Your provider's movies and shows too</li><li>History, and Trakt if you use it</li></ul>
         </div>
       </div>
       <div class="trio">
@@ -840,6 +840,16 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
       </div>
       <div class="box">
       <div class="log">
+<h3>v0.70.0 <span>December 2026</span></h3><ul>
+  <li><b>Live TV asks before it adds to History.</b> Watch a film or show on a channel long enough and Phone TV asks if you want it in your History. Press Yes, or Ignore, or leave it and it goes away in 15 seconds. In Settings, Live TV you can pick Yes, Ask me or Never.</li>
+  <li><b>One search for everything.</b> The main search now finds your channels and what is on them, now and later, along with movies, shows and actors.</li>
+  <li><b>Search channels no longer locks up.</b> With a very large playlist, typing in it could freeze or close the app. It now looks in the background while you type.</li>
+  <li><b>Mark one episode, or a whole season.</b> A season has its own Mark watched button. On Android, hold an episode for its choices. On a computer and the web, each episode has a mark next to it.</li>
+  <li><b>Continue watching stays cleaned up.</b> Something you took off the row could come back from another device. It stays off now. On the web, hold or right-click a title to take it off.</li>
+  <li><b>Clear what you watched lately on Live TV.</b> Hold a channel to take it off the list, or clear the whole list.</li>
+  <li><b>Smaller app tiles.</b> Seven sizes, from full down to 30%, in Settings under Size of my apps.</li>
+  <li><b>Provider movies on iPhone.</b> The web version tries your provider's secure address and its iPhone copy before it offers another player. Some providers have neither, and those still need a player like VLC.</li>
+</ul>
 <h3>v0.69.0 <span>December 2026</span></h3><ul>
   <li><b>Movies and shows from your IPTV provider.</b> If your playlist or login comes with them, Live TV now has Movies and Shows beside the channels, in your provider's own categories, with search, sorting, and a PIN on locked ones.</li>
   <li><b>The same page as any other film.</b> Open one and you get its usual page, with the cast, trailer and more like it. Films only your provider has get a page of their own.</li>

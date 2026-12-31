@@ -274,6 +274,41 @@ final class LiveTv {
         return cell;
     }
 
+    /** A programme found by search: its name, when it is on and where. On now, it plays; later, it can remind. */
+    View airingCell(final Iptv.Airing one, int w) {
+        final LiveGuide.Show s = one.show;
+        final boolean on = s.on(System.currentTimeMillis());
+        final String name = LiveSet.trimmed(one.channel.name, new LiveSet(a).trims());
+        String day = android.text.format.DateUtils.isToday(s.start) ? "" : android.text.format.DateFormat.format("EEE ", s.start).toString();
+        final String when = on ? a.getString(R.string.search_on_now) : day + android.text.format.DateFormat.getTimeFormat(a).format(new java.util.Date(s.start));
+        LinearLayout cell = new LinearLayout(a);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setClipChildren(false);
+        FrameLayout card = a.card();
+        card.setContentDescription(s.title + ", " + when + ", " + name);
+        TextView title = ui.label(s.title, 14, Ui.TEXT, Ui.BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(ui.dp(12), ui.dp(16), ui.dp(12), ui.dp(4));
+        title.setMaxLines(3);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(title, new FrameLayout.LayoutParams(-1, -1));
+        TextView at = ui.label(when, 10, on ? Ui.ON_ACCENT : Ui.TEXT, Ui.BOLD);
+        at.setPadding(ui.dp(7), ui.dp(2), ui.dp(7), ui.dp(2));
+        at.setBackground(ui.round(on ? Ui.ACCENT : 0x99000000, 7));
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        alp.setMargins(ui.dp(8), ui.dp(8), 0, 0);
+        card.addView(at, alp);
+        card.setOnClickListener(v -> {
+            if (on) { play(a, one.channel, one.channel.group); return; }
+            a.showNotice(s.title, when + "  ·  " + name + (s.about.isEmpty() ? "" : "\n\n" + s.about),
+                    new String[]{a.getString(R.string.search_watch_channel, name), a.getString(R.string.search_open_in_guide), a.getString(R.string.cancel)},
+                    new Runnable[]{() -> play(a, one.channel, one.channel.group), () -> play(a, one.channel, one.channel.group, true), null});
+        });
+        cell.addView(card, new LinearLayout.LayoutParams(w, w * 9 / 16));
+        cell.addView(a.caption(name, 12, Ui.TEXT_DIM, 8));
+        return cell;
+    }
+
     private static String initials(String name) {
         String n = Iptv.fold(name).toUpperCase(Locale.ROOT);
         return n.length() > 3 ? n.substring(0, 3) : n;
@@ -284,12 +319,18 @@ final class LiveTv {
     void channelOptions(final Iptv.Channel c, final Runnable changed) {
         final Iptv tv = Iptv.of(a);
         boolean fav = tv.favorite(c);
-        Runnable after = () -> { if (changed != null) changed.run(); a.renderPreservingScroll(); };
-        a.showNotice(c.name, c.group,
-                new String[]{a.getString(R.string.live_play), a.getString(fav ? R.string.live_unfavorite : R.string.live_favorite),
-                        a.getString(R.string.live_hide_channel), a.getString(R.string.cancel)},
-                new Runnable[]{() -> play(a, c, c.group), () -> { tv.setFavorite(c, !fav); after.run(); },
-                        () -> { tv.hide(c, true); a.toast(a.getString(R.string.live_hidden_one, c.name)); after.run(); }, null});
+        final Runnable after = () -> { if (changed != null) changed.run(); a.renderPreservingScroll(); };
+        List<String> says = new ArrayList<>();
+        List<Runnable> does = new ArrayList<>();
+        says.add(a.getString(R.string.live_play)); does.add(() -> play(a, c, c.group));
+        says.add(a.getString(fav ? R.string.live_unfavorite : R.string.live_favorite)); does.add(() -> { tv.setFavorite(c, !fav); after.run(); });
+        if (tv.list("iptvRecent").contains(c.key)) {
+            says.add(a.getString(R.string.live_forget_recent)); does.add(() -> { tv.forgetRecent(c); after.run(); });
+            says.add(a.getString(R.string.live_forget_all)); does.add(() -> { tv.forgetRecent(null); after.run(); });
+        }
+        says.add(a.getString(R.string.live_hide_channel)); does.add(() -> { tv.hide(c, true); a.toast(a.getString(R.string.live_hidden_one, c.name)); after.run(); });
+        says.add(a.getString(R.string.cancel)); does.add(null);
+        a.showNotice(c.name, c.group, says.toArray(new String[0]), does.toArray(new Runnable[0]));
     }
 
     private void groupOptions(final Iptv.Group g) {

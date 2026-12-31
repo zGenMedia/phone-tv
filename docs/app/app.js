@@ -19,7 +19,7 @@
   /** Copies times from one list of removals to another, the later one winning, and drops the oldest past 400. */
   function newer(into, from) {
     Object.keys(from || {}).forEach(function (k) { if (!(into[k] >= from[k])) into[k] = from[k]; });
-    Object.keys(into).sort(function (a, b) { return into[b] - into[a]; }).slice(400).forEach(function (k) { delete into[k]; });
+    Object.keys(into).sort(function (a, b) { return into[b] - into[a]; }).slice(1500).forEach(function (k) { delete into[k]; });
     return into;
   }
   function tidy(s) {
@@ -29,6 +29,7 @@
     if (!s.library || typeof s.library !== 'object') s.library = {};
     if (!Array.isArray(s.library.titles)) s.library.titles = [];
     if (!Array.isArray(s.library.watched)) s.library.watched = [];
+    if (!s.library.ticks) s.library.ticks = {};
     if (!Array.isArray(s.library.people)) s.library.people = [];
     if (!Array.isArray(s.library.companies)) s.library.companies = [];
     if (!Array.isArray(s.progress)) s.progress = []; // where things were stopped, in the TV app's own form
@@ -148,7 +149,7 @@
   var SHELVES = { titles: 't:', people: 'p:', companies: 'c:' };
   function shareable() { return setup.addons.map(baseOf).filter(function (b) { return !/^https?:\/\/(localhost|127\.)/.test(b); }); } // one on this computer is no use to another
   function accountCopy(theirs, tv) {
-    var lib = { watched: cleanList(setup.library.watched, false), gone: travels(setup.library.gone) };
+    var lib = { watched: cleanList(setup.library.watched, false), ticks: travels(setup.library.ticks), gone: travels(setup.library.gone) };
     Object.keys(SHELVES).forEach(function (k) { lib[k] = cleanList(setup.library[k], false); });
     var places = cleanList(setup.progress, true); if (Object.keys(setup.progressGone).length) places.push({ id: '', gone: travels(setup.progressGone) });
     var out = { phoneTvSetup: 1, version: 'web', library: lib, progress: places };
@@ -169,7 +170,9 @@
       if (!mine) setup.library.watched.push(w);
       else { mine.times = Math.max(mine.times || 1, w.times || 1); if ((w.at || 0) > (mine.at || 0)) { mine.at = w.at; mine.via = w.via; } }
     });
-    setup.library.watched = setup.library.watched.filter(function (w) { return !(gone['h:*'] >= (w.at || 0)) && !(gone['h:' + w.id] >= (w.at || 0)); });
+    setup.library.watched = setup.library.watched.filter(function (w) { return !(gone['h:*'] >= (w.at || 0)) && !(gone['h:' + w.id] >= (w.at || 0)) && !(w.episode && gone['k:' + w.id + '|' + w.episode] >= (w.at || 0)); });
+    var ticks = newer(setup.library.ticks, travels(lib.ticks));
+    Object.keys(ticks).forEach(function (k) { if (gone['k:' + k] >= ticks[k]) delete ticks[k]; });
     (theirs.progress || []).forEach(function (p) { // whichever side stopped later wins
       if (p && p.gone) { newer(setup.progressGone, p.gone); return; }
       var mine = setup.progress.filter(function (x) { return x.id === p.id; })[0];
@@ -221,7 +224,7 @@
     if (!someoneElses()) return accountSync();
     return new Promise(function (ok, fail) {
       function on(keepIt) {
-        if (!keepIt) { setup.library.titles = []; setup.library.people = []; setup.library.companies = []; setup.library.watched = []; setup.library.gone = {}; setup.progress = []; setup.progressGone = {}; setup.addons = []; live.forget(); }
+        if (!keepIt) { setup.library.titles = []; setup.library.people = []; setup.library.companies = []; setup.library.watched = []; setup.library.ticks = {}; setup.library.gone = {}; setup.progress = []; setup.progressGone = {}; setup.addons = []; live.forget(); }
         localStorage.setItem('phonetv.account.listOf', account.id); accountSync().then(ok, fail);
       }
       notice('Whose setup is this?', 'This browser has a Library, add-ons or playlists from another account. They haven\u2019t been added to ' + account.name + '. Using only yours takes them out of this browser.',
@@ -533,20 +536,29 @@
   function continueRow(into) {
     var list = setup.progress.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); }), box = el('section'), line = el('div', 'row');
     list.slice(0, 20).forEach(function (p) {
-      if (!p.id || !/^tt/.test(p.id)) return;
+      if (!p.id || !/^(tt|iptv-)/.test(p.id)) return;
       var done = p.duration > 0 && p.position / p.duration >= 0.9, ep = /^(tt\d+|iptv-[^:]+):(\d+):(\d+)$/.exec(p.episodeId || ''), to, under;
       if (done) {
         if (!ep) return; // a finished film is finished
-        to = ep[1] + ':' + ep[2] + ':' + (Number(ep[3]) + 1);
-        under = 'Next: S' + ep[2] + ' \u00b7 E' + (Number(ep[3]) + 1);
+        var has = seenEpisodes(p.id), n = Number(ep[3]) + 1;
+        while (has['S' + ep[2] + ' \u00b7 E' + n]) n++;
+        to = ep[1] + ':' + ep[2] + ':' + n;
+        under = 'Next: S' + ep[2] + ' \u00b7 E' + n;
       } else {
         to = ep ? p.episodeId : p.id;
         under = (ep ? 'S' + ep[2] + ' \u00b7 E' + ep[3] + '  \u00b7  ' : '') + Math.max(1, Math.round((p.duration - p.position) / 60000)) + ' min left';
       }
       var m = item({ id: p.id, type: p.type, name: p.title, poster: p.poster, background: p.backdrop }, p.type);
-      var b = card(m), fresh = b.cloneNode(true); // the copy drops the card's own "open the title page" press
-      fresh.querySelector('img').onerror = function () { this.removeAttribute('src'); };
-      fresh.addEventListener('click', function () { go('#/watch/' + (ep ? 'series' : p.type || 'movie') + '/' + encodeURIComponent(to)); });
+      var held = false, fresh = card(m, function () { if (!held) go('#/watch/' + (ep ? 'series' : p.type || 'movie') + '/' + encodeURIComponent(to)); held = false; });
+      function off() {
+        notice(p.title || 'Continue watching', under, [
+          ['Take it off this row', function () { setup.progress = setup.progress.filter(function (x) { return x.id !== p.id; }); var o = {}; o[p.id] = Date.now(); newer(setup.progressGone, o); keep(); fresh.remove(); if (!line.children.length) box.remove(); }],
+          ['Open its page', function () { go('#/title/' + (ep ? 'series' : p.type || 'movie') + '/' + encodeURIComponent(p.id)); }]]);
+      }
+      fresh.addEventListener('contextmenu', function (e) { e.preventDefault(); off(); });
+      var press = 0; fresh.addEventListener('touchstart', function () { held = false; press = setTimeout(function () { held = true; off(); }, 600); }, { passive: true });
+      ['touchend', 'touchmove', 'touchcancel'].forEach(function (k) { fresh.addEventListener(k, function () { clearTimeout(press); }, { passive: true }); });
+      fresh.addEventListener('keydown', function (e) { if (e.key === 'Delete' || e.key === 'm') { e.preventDefault(); off(); } });
       fresh.appendChild(el('span', 'dim one', under));
       if (!done && p.duration > 0) { var bar = el('span', 'bar'), fill = el('span'); fill.style.width = Math.round(100 * p.position / p.duration) + '%'; bar.appendChild(fill); fresh.appendChild(bar); }
       line.appendChild(fresh);
@@ -646,9 +658,10 @@
     var head = el('div', 'pad'); head.appendChild(el('h2', null, 'Results for \u201c' + q + '\u201d'));
     var note = el('div', 'dim', 'Looking\u2026'); head.appendChild(note);
     var grid = el('div', 'grid'), own = el('div'); page.appendChild(head); page.appendChild(own); page.appendChild(grid);
-    var extra = 'search=' + encodeURIComponent(q), n = 0, left = 3;
+    var extra = 'search=' + encodeURIComponent(q), n = 0, left = 4, tv = el('div'); page.insertBefore(tv, own);
     function said() { if (!--left) note.textContent = n ? '' : 'Nothing found. Check the spelling, or try fewer words.'; }
     live.vod.results(q, own).then(function (k) { n += k; }).then(said, said);
+    live.results(q, tv).then(function (k) { n += k; }).then(said, said);
     ['movie', 'series'].forEach(function (t) {
       catalog(CINEMETA, t, 'top', extra).then(function (items) { items.forEach(function (m) { grid.appendChild(card(m)); n++; }); })
         .catch(function () { }).then(said);
@@ -758,7 +771,7 @@
 
   /** A title has been watched: written into the history here, and on Trakt for someone signed in. */
   function watchedNow(t, episodeId, toTrakt) {
-    var ep = /^tt\d+:(\d+):(\d+)$/.exec(episodeId || '');
+    var ep = /^(?:tt\d+|iptv-[^:]+):(\d+):(\d+)$/.exec(episodeId || '');
     var w = { id: t.id, type: ep ? 'series' : t.type, title: t.title, year: t.year || '', episode: ep ? 'S' + ep[1] + ' \u00b7 E' + ep[2] : '', via: 'Phone TV web', at: Date.now(), times: 1 };
     setup.library.watched.push(w);
     if (setup.library.watched.length > 500) setup.library.watched.splice(0, setup.library.watched.length - 500);
@@ -768,6 +781,29 @@
   }
   /** Notes that something was taken off a list, and when, so it goes from the person's other devices too. */
   function removed(kind, id) { var o = {}; o[kind + ':' + id] = Date.now(); newer(setup.library.gone, o); }
+  // ---- episodes ticked by hand. Kept apart from the history: a whole show would push everything else out of it.
+  function epLabel(v) { return 'S' + v.season + ' \u00b7 E' + (v.episode || v.number); }
+  function seenEpisodes(id) {
+    var out = {}, start = id + '|', gone = setup.library.gone;
+    Object.keys(setup.library.ticks).forEach(function (k) { if (k.indexOf(start) === 0) out[k.slice(start.length)] = 1; });
+    setup.library.watched.concat(trakt ? traktData.history : []).forEach(function (w) { if (w.id === id && w.episode && !(gone['k:' + start + w.episode] >= (w.at || 0))) out[w.episode] = 1; });
+    return out;
+  }
+  function tickEpisodes(id, list, on) {
+    var now = Date.now(), sent = [];
+    list.forEach(function (v) {
+      var l = epLabel(v), k = id + '|' + l; sent.push({ id: id, type: 'series', episode: l, at: on ? now : 0 });
+      if (on) {
+        setup.library.ticks[k] = now; delete setup.library.gone['k:' + k];
+        var p = setup.progress.filter(function (x) { return x.id === id && x.episodeId === v.id; })[0];
+        if (p) { p.position = p.duration = 1; p.updated = now; } // left part-way: Continue watching goes on to the next one
+      } else {
+        delete setup.library.ticks[k]; removed('k', k);
+        setup.library.watched = setup.library.watched.filter(function (w) { return w.id !== id || w.episode !== l; });
+      }
+    });
+    keep(); traktSend(on ? '/sync/history' : '/sync/history/remove', sent).catch(function () { });
+  }
   function saveTitle(t) {
     setup.library.titles.push(t); keep();
     traktSend('/sync/watchlist', [t]).then(function () { if (trakt) traktData.watchlist.push(t); }, function () { });
@@ -907,23 +943,37 @@
   }
 
   function episodes(into, showId, videos) {
-    var seasons = [], chips = el('div', 'chips'), list = el('div'); chips.style.padding = '10px 0';
+    var open = null, whole = button('pill', '', null), head = el('div', 'eps-head');
+    function aired(s) { return videos.filter(function (v) { return v.season === s && !(v.released && Date.parse(v.released) > Date.now()); }); }
+    function wholeSays() {
+      var has = seenEpisodes(showId), all = aired(open), done = all.length > 0 && all.every(function (v) { return has[epLabel(v)]; });
+      whole.textContent = 'Mark ' + (open ? 'season ' + open : 'specials') + (done ? ' not watched' : ' watched');
+      whole.onclick = function () { tickEpisodes(showId, all, !done); fill(); };
+    }
+    var list = el('div');
+    function fill() {
+      var has = seenEpisodes(showId); list.textContent = ''; wholeSays();
+      videos.filter(function (v) { return v.season === open; }).sort(function (a, b) { return (a.episode || a.number || 0) - (b.episode || b.number || 0); }).forEach(function (v) {
+        var n = v.episode || v.number, row = el('div', 'ep-row'), b = button('line', null, function () { go('#/watch/series/' + encodeURIComponent(v.id)); }), tick = button('tick', '', function () {
+          tickEpisodes(showId, [v], !has[epLabel(v)]); has = seenEpisodes(showId); mark(); wholeSays();
+        });
+        function mark() { var on = !!has[epLabel(v)]; tick.textContent = on ? '\u2713' : ''; tick.classList.toggle('on', on); tick.setAttribute('aria-pressed', on); tick.title = on ? 'Watched. Press to take the mark off' : 'Mark watched'; tick.setAttribute('aria-label', (on ? 'Watched: ' : 'Mark watched: ') + 'episode ' + n); }
+        b.appendChild(el('div', null, n + '. ' + (v.name || v.title || 'Episode ' + n)));
+        if (v.overview || v.description) b.appendChild(el('div', 'dim one', v.overview || v.description));
+        mark(); row.appendChild(b); row.appendChild(tick); list.appendChild(row);
+      });
+    }
+    var seasons = [], chips = el('div', 'chips'); chips.style.padding = '10px 0';
     videos.forEach(function (v) { if (seasons.indexOf(v.season) < 0) seasons.push(v.season); });
     seasons.sort(function (a, b) { return (a || 999) - (b || 999); });
     seasons.forEach(function (s) {
       var c = button('chip', s ? 'Season ' + s : 'Specials', function () {
         Array.prototype.forEach.call(chips.children, function (x) { x.classList.remove('on'); });
-        c.classList.add('on'); list.textContent = '';
-        videos.filter(function (v) { return v.season === s; }).sort(function (a, b) { return (a.episode || a.number || 0) - (b.episode || b.number || 0); }).forEach(function (v) {
-          var n = v.episode || v.number, b = button('line', null, function () { go('#/watch/series/' + encodeURIComponent(v.id)); });
-          b.appendChild(el('div', null, n + '. ' + (v.name || v.title || 'Episode ' + n)));
-          if (v.overview || v.description) b.appendChild(el('div', 'dim one', v.overview || v.description));
-          list.appendChild(b);
-        });
+        c.classList.add('on'); open = s; fill();
       });
       chips.appendChild(c);
     });
-    into.appendChild(el('h2', null, 'Episodes')); into.appendChild(chips); into.appendChild(list);
+    head.appendChild(el('h2', null, 'Episodes')); head.appendChild(whole); into.appendChild(head); into.appendChild(chips); into.appendChild(list);
     if (chips.firstChild) chips.firstChild.click();
   }
 
@@ -1370,13 +1420,24 @@
     }, true);
     var failed = false;
     function say(words, ms) { note.textContent = words; note.hidden = !words; if (ms) setTimeout(function () { if (note.textContent === words) note.hidden = true; }, ms); }
-    function fail(why) { if (failed || closed) return; failed = true; close(); elsewhere(why); }
+    // The same file at other addresses, for a provider whose plain (http) one a web page may not open. Each gets its turn before giving up.
+    var others = (s.others || []).slice(), waiting = 0;
+    function another() {
+      clearTimeout(waiting); if (closed || tried || !others.length) return false;
+      video.src = others.shift(); video.play().catch(function () { }); patience(); return true;
+    }
+    function patience() { clearTimeout(waiting); if (others.length) waiting = setTimeout(function () { if (video.readyState < 1) another(); }, 12000); }
+    video.addEventListener('loadedmetadata', function () { clearTimeout(waiting); others = []; });
+    function fail(why) {
+      if (failed || closed) return; failed = true; close();
+      elsewhere(s.others && location.protocol === 'https:' && /^http:/i.test(url) ? 'Your provider sends this over a plain (http) address, and browsers only let a web page play secure ones. A player like VLC has no such rule, and so does Phone TV on a phone, TV or computer.' : why);
+    }
     // What the browser can't open by itself (MKV on most of them), or plays without its Dolby sound, goes through film.js.
     function ourWay(forSound) {
       if (tried || closed || hls) { if (!forSound) fail(); return; }
       tried = true; say(forSound ? 'Getting the sound ready\u2026' : 'Getting this file ready for the browser\u2026');
       var at = video.currentTime;
-      filmPlayer().then(function (player) { return closed ? null : player.open(url, video, at, forSound); }).then(function (got) {
+      filmPlayer().then(function (player) { return closed ? null : player.open((s.others || [])[0] || url, video, at, forSound); }).then(function (got) {
         if (!got) return;
         if (closed) { got.close(); return; }
         film = got; say(''); video.play().catch(function () { });
@@ -1391,7 +1452,7 @@
       });
     }
     video.addEventListener('filmbroken', function () { fail(); });
-    video.addEventListener('error', function () { if (tried) fail(); else ourWay(false); });
+    video.addEventListener('error', function () { if (tried) fail(); else if (!another()) ourWay(false); });
     video.addEventListener('timeupdate', function hear() {
       if (tried || video.currentTime < 1) return;
       if (video.played.length && video.played.end(video.played.length - 1) - video.played.start(video.played.length - 1) < 2) return;
@@ -1400,7 +1461,7 @@
     });
     if (/\.m3u8(\?|$)/i.test(url) && window.Hls && window.Hls.isSupported() && !video.canPlayType('application/vnd.apple.mpegurl')) {
       hls = new window.Hls(); hls.on(window.Hls.Events.ERROR, function (e, d) { if (d.fatal) fail(); }); hls.loadSource(url); hls.attachMedia(video);
-    } else video.src = url;
+    } else { video.src = others.length ? others.shift() : url; patience(); }
     var mark = function () { if (video.currentTime > 120 && seen[idOf()]) { video.removeEventListener('timeupdate', mark); lastWatch = watchedNow(seen[idOf()], isEp ? whole : '', false); } };
     // In this browser's history after two minutes; on to Trakt once it is nearly through, the same rule the TV app uses.
     var lastWatch = null, sentUp = false;
@@ -1575,6 +1636,7 @@
     el: el, button: button, notice: notice, page: page, go: go, render: render, handOver: handOver,
     card: card, item: item, meta: function (type, id) { return getJson(CINEMETA + '/meta/' + type + '/' + encodeURIComponent(id) + '.json'); },
     search: function (type, q) { return catalog(CINEMETA, type, 'top', 'search=' + encodeURIComponent(q)); },
+    watched: function (id, type, title, ep) { return watchedNow({ id: id, type: type, title: title }, ep ? id + ':' + ep[0] + ':' + ep[1] : ''); },
     changed: accountSoon, signedIn: function () { return !!account; },
     noticeOpen: function () { return !!layer.firstChild; }, closeNotice: function () { layer.textContent = ''; },
     closePlayer: function () { if (shutFilm) shutFilm(); }
