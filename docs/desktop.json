@@ -1,24 +1,24 @@
 {
-  "version": "0.69.0",
+  "version": "0.70.0",
   "page": "https://zgenmedia.github.io/phone-tv/download.html",
-  "notes": "Movies and shows from your IPTV provider, reminders for Live TV, posters for films that have none, and pause shows the whole picture after three seconds.",
+  "notes": "Live TV asks before it adds to History. One search for everything. Mark an episode or a whole season as watched. Smaller app tiles. Search channels no longer locks up.",
   "files": {
-    "PhoneTV-0.69.0-mac-arm64.dmg": {
-      "sha256": "28983cb5ddf260ec96786bb357d3e227679819c974d3f86535e069e637bbd9da",
-      "size": 106658823
+    "PhoneTV-0.70.0-mac-arm64.dmg": {
+      "sha256": "2a9bab77432bd7dfb05af4128bb3acd2c4ca8c0a99c8c0a48d433d5066f4c3d9",
+      "size": 106662979
     },
-    "PhoneTV-0.69.0-mac-intel.dmg": {
-      "sha256": "a65102c92ec2fb6bcdb3e4a09ec1f306afd720c4f0b60eb2e87aa33aa9f3eaa7",
-      "size": 115418492
+    "PhoneTV-0.70.0-mac-intel.dmg": {
+      "sha256": "89d34833add348862ded5a07f67532f4cd23b5e112c6ac05f2934b324db160cd",
+      "size": 115419268
     },
-    "PhoneTV-0.69.0-windows-portable.zip": {
-      "sha256": "79897f2f4e413750bc2b7c9dfdb6c3dfc5dfe94a56bd31169756796bbb70b71f",
-      "size": 121199490
+    "PhoneTV-0.70.0-windows-portable.zip": {
+      "sha256": "014ebbe5e4b0a162208bacdc3a636111ad9bd457a17032d66d706e80d189e2fa",
+      "size": 121209982
     },
-    "PhoneTV-0.69.0-windows.msi": {
-      "sha256": "4f2e9ee8f57dd15d7d95cc06e9c00bbea4464cdfdba9c778cb2438537c883dee",
-      "size": 124867030
+    "PhoneTV-0.70.0-windows.msi": {
+      "sha256": "db77ac6b3c15d090b48f697ac161ac56bd261c1650d404e1d70743c66944494b",
+      "size": 124879318
     }
   },
-  "previous": "0.67.0"
+  "previous": "0.69.0"
 }
