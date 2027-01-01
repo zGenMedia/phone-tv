@@ -277,6 +277,16 @@ final class Prefs {
     /** Automatic: only when a stream keeps stopping to load. */
     // ---- the viewer's download service, and torrents
 
+    /** Serving the web version to other screens in the house: off until switched on, and the key it asks for. */
+    boolean homeServer() { return sp.getBoolean("homeServer", false); }
+    void setHomeServer(boolean on) { sp.edit().putBoolean("homeServer", on).apply(); }
+    synchronized String homeKey() {
+        String k = sp.getString("homeKey", "");
+        if (k.length() < 16) { k = new java.math.BigInteger(100, new java.security.SecureRandom()).toString(36); while (k.length() < 16) k += "0"; sp.edit().putString("homeKey", k).apply(); }
+        return k;
+    }
+    void newHomeKey() { sp.edit().remove("homeKey").apply(); }
+
     String debridKey(String service) { return sp.getString("debrid." + service, ""); }
     void setDebridKey(String service, String key) { sp.edit().putString("debrid." + service, key == null ? "" : key.trim()).apply(); }
     String debridAccount(String service) { return sp.getString("debrid." + service + ".who", ""); }

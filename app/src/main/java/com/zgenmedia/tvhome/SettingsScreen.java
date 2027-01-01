@@ -1131,6 +1131,10 @@ final class SettingsScreen implements Overlay {
             });
         }
 
+        LinearLayout house = group(R.string.home_server);
+        toggle(house, "live.home", R.string.home_server, R.string.home_server_hint, a.prefs.homeServer(), () -> { a.prefs.setHomeServer(!a.prefs.homeServer()); HomeServer.follow(a); apply(PANE); });
+        if (HomeServer.on()) action(house, "live.home.open", a.getString(R.string.home_server_open), null, null, a::showHomeServer);
+
         LinearLayout lists = group(R.string.set_group_live_channels);
         choice(lists, "live.sort", R.string.set_live_sort, 0, names(R.string.live_sort_listed, R.string.live_sort_name, R.string.live_sort_number, R.string.live_sort_watched),
                 set.num("sort"), i -> { set.set("sort", i); apply(PANE); });

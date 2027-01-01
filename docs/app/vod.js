@@ -159,6 +159,7 @@ window.PhoneTVVod = function (kit, tv) {
   }
   /** Other addresses for the same file: secure ones, and on an iPhone the provider's HLS copy, wich Safari can play whatever the file is. */
   function others(url, p) {
+    if (tv.home) { var all = [url]; if (p.kind === 'xtream' && /iPhone|iPad|iPod/.test(navigator.userAgent)) all.push(url.replace(/\.[a-z0-9]+$/i, '.m3u8')); return all.map(function (u) { return tv.addresses(u)[0]; }); }
     var out = tv.addresses(url), apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
     if (apple && p.kind === 'xtream') out = out.concat(out.map(function (u) { return u.replace(/\.[a-z0-9]+$/i, '.m3u8'); }).filter(function (u) { return out.indexOf(u) < 0; }));
     return out;

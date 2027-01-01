@@ -391,6 +391,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        HomeServer.follow(this);
         accountSyncQuietly();
         applySystemBars();
         keepKeeperOn();
@@ -2221,6 +2222,19 @@ public class HomeActivity extends Activity {
     }
 
     /** A picture to scan, black on white with room around it. */
+    /** The picture and the address that open Phone TV on another screen in the house. */
+    void showHomeServer() {
+        final String at = HomeServer.address(SetupTransfer.localAddress());
+        if (at.isEmpty()) { toast(getString(R.string.home_server_none)); return; }
+        LinearLayout picture = qrPicture();
+        ((ImageView) picture.findViewById(R.id.qr_picture)).setImageBitmap(QrCode.of(at, ui.dp(200)));
+        TextView where = dialogText(at);
+        where.setGravity(Gravity.CENTER);
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.home_server_open).setView(dialogForm(dialogText(getString(R.string.home_server_how)), picture, where))
+                .setPositiveButton(R.string.close, null)
+                .setNeutralButton(R.string.home_server_new, (d, w) -> { prefs.setHomeServer(false); HomeServer.follow(this); prefs.newHomeKey(); prefs.setHomeServer(true); HomeServer.follow(this); showHomeServer(); }).show();
+    }
+
     private LinearLayout qrPicture() {
         ImageView qr = new ImageView(this);
         qr.setId(R.id.qr_picture);

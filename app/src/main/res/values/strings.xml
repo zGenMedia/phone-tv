@@ -740,6 +740,13 @@
     <string name="live_hide_group">Hide this group</string>
     <string name="live_lock">Lock with a PIN</string>
     <string name="live_unlock">Unlock</string>
+    <string name="home_server">Phone TV for your other screens</string>
+    <string name="home_server_hint">This device gives the web version to phones and computers on your Wi-Fi and fetches your channels for them, so an iPhone or a laptop can play providers that refuse web pages. It works while Phone TV is open here.</string>
+    <string name="home_server_open">Open it on another screen</string>
+    <string name="home_server_how">Scan this with a phone on the same Wi-Fi, or type the address in a browser. Anyone who has it can use your playlists.</string>
+    <string name="home_server_new">New address</string>
+    <string name="home_server_locked">This address needs the key. Scan the picture again on the device Phone TV is running on.</string>
+    <string name="home_server_none">This device has no address on a home network right now.</string>
     <string name="live_ends">Ends %1$s</string>
     <string name="live_ends_soon">Ends %1$s, %2$d days left</string>
     <string name="live_ended">Ended %1$s</string>

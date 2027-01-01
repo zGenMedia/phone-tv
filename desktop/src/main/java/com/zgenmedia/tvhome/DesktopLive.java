@@ -95,6 +95,7 @@ final class DesktopLive {
         guide = LiveGuide.of(app.ctx);
         own = app.ctx.getSharedPreferences("desktop", 0);
         set = new LiveSet(app.ctx);
+        HomeServer.follow(app.ctx);
         reminders = new Reminders(app.ctx);
         Vod.of(app.ctx).changed = () -> Platform.runLater(() -> { if (showing()) besides(); });
         shelf = own.getString("liveShelf", ALL);
@@ -596,6 +597,63 @@ final class DesktopLive {
         shade[0] = app.sheet(text(app.ctx.getString(R.string.live_only_title), "h2"), choices);
     }
 
+    /** The rest of Live TV's choices: the same ones, by the same names, as on the TV. */
+    private void moreSettings() {
+        VBox lines = new VBox(8);
+        Runnable[] draw = {null};
+        draw[0] = () -> {
+            lines.getChildren().clear();
+            pick(lines, "vod", R.string.set_live_vod, 0, draw[0], 1, 0);
+            pick(lines, "listsAtStart", R.string.set_live_lists_start, 0, draw[0], 1, 0);
+            pick(lines, "listsEvery", R.string.set_live_lists_every, R.string.short_hours, draw[0], 6, 12, 24, 72);
+            pick(lines, "guideAtStart", R.string.set_live_guide_start, 0, draw[0], 1, 0);
+            pick(lines, "guideEvery", R.string.set_live_guide_every, R.string.short_hours, draw[0], 3, 6, 12, 24);
+            pick(lines, "past", R.string.set_live_past, R.string.short_days, draw[0], 0, 1, 2, 3, 7);
+            pick(lines, "catchIcon", R.string.set_live_catch_icon, 0, draw[0], 1, 0);
+            pick(lines, "skip", R.string.set_live_skip, R.string.short_seconds, draw[0], 5, 10, 15, 30, 60);
+            pick(lines, "listStay", R.string.set_live_list_stay, 0, draw[0], 1, 0);
+            pick(lines, "recentCount", R.string.set_live_recent_count, -1, draw[0], 5, 10, 20, 30);
+        };
+        draw[0].run();
+        StackPane shade = app.sheet(text("More Live TV settings", "h2"), lines);
+        shade.parentProperty().addListener((o, was, is) -> { if (is == null) Platform.runLater(this::rebuild); });
+        Platform.runLater(() -> lines.getChildren().get(0).requestFocus());
+    }
+
+    /** One choice: pressed, it moves on to its next value. {@code unit} of 0 is on and off, -1 a plain number. */
+    private void pick(VBox in, String key, int title, int unit, Runnable draw, int... values) {
+        int at = 0;
+        for (int i = 0; i < values.length; i++) if (values[i] == set.num(key)) at = i;
+        int next = values[(at + 1) % values.length], place = in.getChildren().size(), now = values[at];
+        String says = unit == 0 ? now != 0 ? "on" : "off" : unit < 0 ? String.valueOf(now) : now == 0 ? app.ctx.getString(R.string.live_none) : app.ctx.getString(unit, now);
+        Button b = app.pill(app.ctx.getString(title) + ": " + says, () -> { set.set(key, next); draw.run(); Platform.runLater(() -> in.getChildren().get(place).requestFocus()); });
+        b.setMaxWidth(Double.MAX_VALUE);
+        in.getChildren().add(b);
+    }
+
+    /** Serving the web version to the phones and laptops in the house, with this computer fetching the channels. */
+    private void house(Prefs p, Runnable again) {
+        if (!p.homeServer()) { p.setHomeServer(true); HomeServer.follow(app.ctx); again.run(); }
+        String at = HomeServer.address(DesktopSetup.localAddress());
+        StackPane[] shade = new StackPane[1];
+        Button off = app.pill("Turn it off", () -> { app.root.getChildren().remove(shade[0]); p.setHomeServer(false); HomeServer.follow(app.ctx); again.run(); });
+        if (at.isEmpty()) { shade[0] = app.sheet(text(app.ctx.getString(R.string.home_server), "h2"), text(app.ctx.getString(R.string.home_server_none), "dim"), off); return; }
+        javafx.scene.control.TextField address = new javafx.scene.control.TextField(at);
+        address.setEditable(false);
+        address.getStyleClass().add("field");
+        shade[0] = app.sheet(text(app.ctx.getString(R.string.home_server), "h2"), text(app.ctx.getString(R.string.home_server_how), "dim"), qr(at, 200), address,
+                new HBox(8, app.pill(app.ctx.getString(R.string.home_server_new), () -> { app.root.getChildren().remove(shade[0]); p.setHomeServer(false); HomeServer.follow(app.ctx); p.newHomeKey(); house(p, again); }), off));
+    }
+
+    private static Node qr(String words, int size) {
+        javafx.scene.image.WritableImage img = new javafx.scene.image.WritableImage(size, size);
+        try {
+            com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter().encode(words, com.google.zxing.BarcodeFormat.QR_CODE, size, size);
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) img.getPixelWriter().setColor(x, y, m.get(x, y) ? javafx.scene.paint.Color.BLACK : javafx.scene.paint.Color.WHITE);
+        } catch (com.google.zxing.WriterException tooLong) { /* the address is there to type */ }
+        return new javafx.scene.image.ImageView(img);
+    }
+
     /** Up, down or to the top, as often as it takes: the box stays until it is closed. */
     private void mover(String name, java.util.function.IntConsumer move, Runnable own) {
         HBox ways = new HBox(8);
@@ -742,10 +800,12 @@ final class DesktopLive {
                 new HBox(10, app.pill(n == 0 ? app.ctx.getString(R.string.live_add) : app.ctx.getString(R.string.live_playlists), () -> { if (tv.any()) playlists(); else edit(null); })),
                 history);
         String[] orders = {app.ctx.getString(R.string.live_sort_listed), app.ctx.getString(R.string.live_sort_name), app.ctx.getString(R.string.live_sort_number), app.ctx.getString(R.string.live_sort_watched)};
-        into.getChildren().add(new HBox(10,
+        into.getChildren().add(new FlowPane(10, 10,
                 app.pill("Keys while watching: " + app.ctx.getString(set.box() ? R.string.live_buttons_box : R.string.live_buttons_earlier), () -> { set.set("style", set.box() ? LiveSet.EARLIER : LiveSet.BOX); again.run(); }),
                 app.pill(app.ctx.getString(R.string.set_live_sort) + ": " + orders[set.num("sort")], () -> { set.set("sort", (set.num("sort") + 1) % orders.length); again.run(); }),
-                app.pill(app.ctx.getString(R.string.set_live_last) + ": " + (set.on("last") ? "on" : "off"), () -> { set.set("last", set.on("last") ? 0 : 1); again.run(); })));
+                app.pill(app.ctx.getString(R.string.set_live_last) + ": " + (set.on("last") ? "on" : "off"), () -> { set.set("last", set.on("last") ? 0 : 1); again.run(); }),
+                app.pill("More Live TV settings", this::moreSettings),
+                app.pill("Phone TV for your other screens: " + (p.homeServer() ? "on" : "off"), () -> house(p, again))));
         int[] before = {0, 2, 5, 10};
         int lead = 0;
         for (int i = 0; i < before.length; i++) if (before[i] == set.num("remind")) lead = i;

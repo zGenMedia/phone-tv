@@ -54,6 +54,10 @@ window.PhoneTVLive = function (kit) {
 
   var readied = null;
   function ready() { // the kept channels and guides, read once
+    // First time on this screen: the playlists of the Phone TV that serves it, so there is nothing to type.
+    if (home && !store.playlists.length && !store.fromHome) { store.fromHome = 1; return fetch('/home.json').then(function (r) { return r.json(); }).then(function (o) {
+      (o.playlists || []).forEach(function (p) { p.loaded = 0; p.error = ''; store.playlists.push(p); }); keep(true); return ready();
+    }, function () { return ready(); }); }
     return readied || (readied = Promise.all(store.playlists.map(function (p) {
       return Promise.all([get('ch:' + p.id), get('tv:' + p.id)]).then(function (two) {
         if (channels[p.id]) return;
@@ -65,10 +69,13 @@ window.PhoneTVLive = function (kit) {
 
   // ---------------------------------------------------------------- fetching
 
+  /** Opened from a Phone TV at home, which fetches for this page what a web page isn't allowed to. */
+  var home = location.protocol === 'http:' && /(^|; )phonetv_home=1/.test(document.cookie);
   function secure() { return location.protocol === 'https:'; }
   function own(url) { return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(url); }
   /** The addresses worth trying for one: a secure page can't open http, but many providers answer on https too. */
   function addresses(url) {
+    if (home && /^https?:\/\//i.test(url) && url.indexOf(location.origin + '/') !== 0) return ['/relay?u=' + encodeURIComponent(url)];
     if (!secure() || !/^http:\/\//i.test(url) || own(url)) return [url];
     var safe = url.replace(/^http:/i, 'https:'), bare = safe.replace(/^(https:\/\/[^\/:]+):\d+/i, '$1');
     return safe === bare ? [safe] : [safe, bare];
@@ -78,7 +85,7 @@ window.PhoneTVLive = function (kit) {
     var tries = addresses(url);
     function next() {
       var at = tries.shift(), stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 25000);
-      return fetch(at, { signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) {
+      return fetch(at, { signal: stop.signal, credentials: home ? 'same-origin' : 'omit', referrerPolicy: 'no-referrer' }).then(function (r) {
         clearTimeout(timer);
         if (r.ok) return r;
         if (tries.length) return next();
@@ -493,6 +500,7 @@ window.PhoneTVLive = function (kit) {
   var group = null, view = 0, typed = '', watching = null;
 
   function show(part) {
+    if (home && !store.playlists.length && !store.fromHome) { ready().then(function () { if (here()) { page.textContent = ''; show(part); } }); return; }
     if (part === 'playlists' || !store.playlists.length) { playlistsPage(); return; }
     if (part === 'movies' || part === 'shows') { vod.show(part === 'shows'); return; }
     var box = el('div', 'live'); page.appendChild(box);
@@ -1068,7 +1076,7 @@ window.PhoneTVLive = function (kit) {
     return { playlists: mineToSend().map(function (p) { var o = JSON.parse(JSON.stringify(p)); ['loaded', 'channels', 'onDemand', 'films', 'shows', 'vodAt', 'error', 'blocked', 'guideError'].forEach(function (k) { delete o[k]; }); return o; }), settings: out };
   }
 
-  var vod = window.PhoneTVVod(kit, { store: function () { return store; }, keep: keep, put: put, get: get, drop: drop, ready: ready, ask: ask, only: only, playlist: playlist, javaHash: javaHash, addresses: addresses, fold: fold, locked: locked, shut: shut, askPin: askPin,
+  var vod = window.PhoneTVVod(kit, { store: function () { return store; }, keep: keep, put: put, get: get, drop: drop, ready: ready, ask: ask, only: only, playlist: playlist, javaHash: javaHash, addresses: addresses, home: home, fold: fold, locked: locked, shut: shut, askPin: askPin,
     lock: function (g, on) { store.locked = store.locked.filter(function (x) { return x !== g; }); store.unlocked = store.unlocked.filter(function (x) { return x !== g; }); (on ? store.locked : store.unlocked).push(g); if (on) opened = false; keep(true); } });
 
   return {
