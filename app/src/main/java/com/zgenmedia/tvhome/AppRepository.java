@@ -63,7 +63,7 @@ final class AppRepository {
         for (ResolveInfo r : pm.queryIntentActivities(query, 0)) {
             String pkg = r.activityInfo.packageName;
             if (pkg.equals(ctx.getPackageName()) || into.containsKey(pkg)) continue;
-            into.put(pkg, new App(r, r.loadLabel(pm).toString(), tvEdition));
+            into.put(pkg, new App(r, prefs.appName(pkg).isEmpty() ? r.loadLabel(pm).toString() : prefs.appName(pkg), tvEdition));
         }
     }
 

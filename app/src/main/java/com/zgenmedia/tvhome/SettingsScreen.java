@@ -453,6 +453,10 @@ final class SettingsScreen implements Overlay {
         LinearLayout screen = group(R.string.set_group_screen);
         toggle(screen, "bars", R.string.set_bars, R.string.set_bars_hint, prefs.hideSystemBars(),
                 () -> { prefs.setHideSystemBars(!prefs.hideSystemBars()); a.applySystemBars(); apply(PANE); });
+        LinearLayout air = group(R.string.set_group_weather);
+        action(air, "weather", a.getString(R.string.weather_place), a.getString(R.string.weather_hint), prefs.weatherPlace().isEmpty() ? a.getString(R.string.weather_off) : prefs.weatherPlace(), () -> a.pickTown(() -> apply(PANE)));
+        if (!prefs.weatherPlace().isEmpty()) choice(air, "weatherUnit", R.string.weather_unit, 0, new String[]{"\u00b0C", "\u00b0F"}, prefs.weatherFahrenheit() ? 1 : 0, i -> { prefs.setWeatherFahrenheit(i == 1); apply(PANE); });
+        buttons();
         LinearLayout phone = group(R.string.set_group_phone_screen);
         if (!a.tvDevice) {
             // Takes effect when Settings closes, so this page isn't swapped out from under the user.
@@ -549,6 +553,7 @@ final class SettingsScreen implements Overlay {
         for (String key : prefs.rowOrder(HomeActivity.ROW_ORDER)) {
             boolean plexRow = key.equals(HomeActivity.ROW_PLEX_CONTINUE) || key.equals(HomeActivity.ROW_PLEX_RECENT);
             if (plexRow && !a.plex.isLinked()) continue;
+            if ((key.equals(HomeActivity.ROW_MEDIA_CONTINUE) || key.equals(HomeActivity.ROW_MEDIA_RECENT)) && !MediaServer.of(a).on()) continue;
             boolean guideRow = key.equals(HomeActivity.ROW_TV_CHANNELS) || key.equals(HomeActivity.ROW_TV_FILMS);
             if (guideRow && !a.guide.configured()) continue;
             action(rows, "row:" + key, a.getString(HomeActivity.rowLabel(key)), null,
@@ -740,6 +745,7 @@ final class SettingsScreen implements Overlay {
                 i -> { prefs.setAudioLanguage2(i == 0 ? "" : langs[i - 1]); apply(PANE); });
         String[] boosts = new String[Prefs.BOOSTS_DB.length];
         for (int i = 0; i < boosts.length; i++) boosts[i] = Prefs.BOOSTS_DB[i] == 0 ? a.getString(R.string.off) : "+" + Prefs.BOOSTS_DB[i] + " dB";
+        tones(sound);
         choice(sound, "soundBoost", R.string.set_sound_boost, R.string.set_sound_boost_hint, boosts, prefs.soundBoost(), i -> { prefs.setSoundBoost(i); apply(PANE); });
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             toggle(sound, "nightMode", R.string.set_night_mode, R.string.set_night_mode_hint, prefs.nightMode(),
@@ -872,6 +878,8 @@ final class SettingsScreen implements Overlay {
         if (partOff(Features.MOVIES)) return;
         LinearLayout plexGroup = group(R.string.set_group_plex);
         action(plexGroup, "localVideos", a.getString(R.string.local_title), a.getString(R.string.local_hint), null, a::localVideos);
+        action(plexGroup, "mediaServer", a.getString(R.string.media_server), a.getString(R.string.media_server_hint),
+                MediaServer.of(a).on() ? MediaServer.of(a).name() : null, () -> a.mediaServer(() -> apply(PANE)));
         if (a.plex.isLinked()) {
             String profile = prefs.plexProfileName().isEmpty() ? a.getString(R.string.plex_profile_owner) : prefs.plexProfileName();
             action(plexGroup, "plexProfile", a.getString(R.string.set_plex_profile), a.getString(R.string.set_plex_profile_hint), profile, a::choosePlexProfile);
@@ -1041,6 +1049,27 @@ final class SettingsScreen implements Overlay {
             R.string.does_recent, R.string.does_info, R.string.does_buttons, R.string.does_menu, R.string.does_options, R.string.does_fav, R.string.does_pause,
             R.string.does_subs, R.string.does_sound, R.string.does_picture, R.string.does_search, R.string.does_back, R.string.does_on, R.string.does_peek_up,
             R.string.does_peek_down, R.string.does_leave, R.string.does_none};
+
+    /** Bass, voices and treble. */
+    private void tones(LinearLayout in) {
+        String[] which = {"low", "mid", "high"}, db = new String[Prefs.TONES_DB.length];
+        int[] titles = {R.string.set_tone_low, R.string.set_tone_mid, R.string.set_tone_high};
+        for (int i = 0; i < db.length; i++) db[i] = Prefs.TONES_DB[i] == 0 ? a.getString(R.string.set_tone_flat) : (Prefs.TONES_DB[i] > 0 ? "+" : "") + Prefs.TONES_DB[i] + " dB";
+        for (int t = 0; t < 3; t++) {
+            final String key = which[t];
+            int at = 3;
+            for (int i = 0; i < db.length; i++) if (Prefs.TONES_DB[i] == prefs.tone(key)) at = i;
+            choice(in, "tone." + key, titles[t], t == 0 ? R.string.set_tone_hint : 0, db, at, i -> { prefs.setTone(key, Prefs.TONES_DB[i]); apply(PANE); });
+        }
+    }
+
+    /** The remote's spare buttons: the ones with a job, and a way to give one to another. */
+    private void buttons() {
+        LinearLayout g = group(R.string.set_group_buttons);
+        for (java.util.Map.Entry<Integer, String> e : RemoteButtons.all(prefs.raw()).entrySet())
+            action(g, "button." + e.getKey(), RemoteButtons.name(e.getKey()), null, a.buttonJob(e.getValue()), () -> a.pickJob(e.getKey(), () -> apply(PANE)));
+        action(g, "button.new", a.getString(R.string.button_add), a.getString(R.string.button_add_hint), null, () -> a.learnButton(() -> apply(PANE)));
+    }
 
     /** One of Live TV's on and off choices. */
     private void flip(LinearLayout in, String key, int title, int hint) {

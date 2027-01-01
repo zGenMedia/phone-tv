@@ -99,6 +99,12 @@ final class Addons {
         playlists.types.add("series");
         playlists.idPrefixes.add("tt");
         playlists.idPrefixes.add("iptv-");
+        server.base = server.id = "media-server";
+        server.name = MediaServer.NAME;
+        server.resources.add("stream");
+        server.types.add("movie");
+        server.types.add("series");
+        server.idPrefixes.add("tt");
         file = new File(c.getFilesDir(), "addons.json");
         load();
     }
@@ -107,12 +113,13 @@ final class Addons {
 
     /** What the movies and shows in the viewer's own playlists are listed under, beside the add-ons. */
     static final String IPTV = "IPTV";
-    private final Addon playlists = new Addon();
+    private final Addon playlists = new Addon(), server = new Addon();
 
     /** Everything that can be asked for sources: the add-ons, then the viewer's own playlists when they have movies or shows. */
     List<Addon> askable() {
         List<Addon> out = new ArrayList<>(installed);
         if (Vod.of(context).any()) out.add(playlists);
+        if (MediaServer.of(context).on()) out.add(server);
         return out;
     }
 
@@ -298,7 +305,8 @@ final class Addons {
                 List<Stream> mine = new ArrayList<>();
                 try {
                     if (a == playlists) mine.addAll(Vod.of(context).streams(type, id));
-                    JSONArray arr = a == playlists ? null : new JSONObject(get(a.base + "/stream/" + type + "/" + Uri.encode(id) + ".json")).optJSONArray("streams");
+                    if (a == server) mine.addAll(MediaServer.of(context).streams(type, id));
+                    JSONArray arr = a == playlists || a == server ? null : new JSONObject(get(a.base + "/stream/" + type + "/" + Uri.encode(id) + ".json")).optJSONArray("streams");
                     if (arr != null) for (int k = 0; k < arr.length(); k++) { if (!chore(arr.getJSONObject(k))) mine.add(stream(arr.getJSONObject(k), a.name)); }
                 } catch (IOException | JSONException | RuntimeException nothing) { /* this add-on had nothing or failed */ }
                 List<Stream> soFar = new ArrayList<>();

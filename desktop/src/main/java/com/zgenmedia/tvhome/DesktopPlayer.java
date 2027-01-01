@@ -118,9 +118,21 @@ final class DesktopPlayer {
             if ("user-agent".equalsIgnoreCase(h.getKey())) options.add(":http-user-agent=" + h.getValue());
             if ("referer".equalsIgnoreCase(h.getKey())) options.add(":http-referrer=" + h.getValue());
         }
+        player.audio().setEqualizer(equalizer());
         if (startMs > 0) options.add(":start-time=" + (startMs / 1000));
         player.media().play(url, options.toArray(new String[0]));
     }
+
+    /** What the bass, voices and treble settings come to on VLC's ten bands; null leaves the sound alone. */
+    Prefs tones;
+    private uk.co.caprica.vlcj.player.base.Equalizer equalizer() {
+        if (tones == null || !tones.toned()) return null;
+        uk.co.caprica.vlcj.player.base.Equalizer e = factory.equalizer().newEqualizer();
+        List<Float> at = factory.equalizer().bands();
+        for (int i = 0; i < at.size() && i < e.bandCount(); i++) e.setAmp(i, tones.toneAt(at.get(i)));
+        return e;
+    }
+    void retune() { if (player != null) player.audio().setEqualizer(equalizer()); }
 
     boolean isOpen() { return player != null; }
     void toggle() { if (player != null) player.controls().pause(); }

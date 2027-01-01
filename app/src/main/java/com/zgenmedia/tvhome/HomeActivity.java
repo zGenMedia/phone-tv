@@ -19,6 +19,7 @@ import android.os.Looper;
 import android.os.Process;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
 import android.text.TextWatcher;
@@ -107,12 +108,12 @@ public class HomeActivity extends Activity {
     private static final int REQUEST_TILE_IMAGE = 41, REQUEST_BACKUP_SAVE = 42, REQUEST_BACKUP_OPEN = 43, REQUEST_VOICE = 44, REQUEST_PLAYER = 45;
 
     // Rows on "For you" that can be switched off in Settings. Keys are stored; don't rename.
-    static final String ROW_PLEX_CONTINUE = "plexContinue", ROW_PLEX_RECENT = "plexRecent",
+    static final String ROW_PLEX_CONTINUE = "plexContinue", ROW_PLEX_RECENT = "plexRecent", ROW_MEDIA_CONTINUE = "mediaContinue", ROW_MEDIA_RECENT = "mediaRecent",
             ROW_LIBRARY = "library", ROW_CONTINUE = "continue", ROW_TOP_PICKS = "topPicks", ROW_SHOWS = "popularShows", ROW_MOVIES = "popularMovies", ROW_TOP_RATED = "topRated",
             ROW_TRAKT = "trakt", ROW_TV_CHANNELS = "tvChannels", ROW_TV_FILMS = "tvFilms", ROW_UPCOMING = "upcoming",
             ROW_SAVED_PEOPLE = "savedPeople", ROW_SERVICES = "myServices", ROW_MORE = "more";
     /** The For you rows in their starting order; Settings › Home screen can rearrange and hide them. */
-    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_UPCOMING, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_SAVED_PEOPLE, ROW_TOP_PICKS, ROW_SERVICES, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED, ROW_MORE};
+    static final String[] ROW_ORDER = {ROW_CONTINUE, ROW_UPCOMING, ROW_TV_CHANNELS, ROW_TV_FILMS, ROW_LIBRARY, ROW_SAVED_PEOPLE, ROW_TOP_PICKS, ROW_SERVICES, ROW_PLEX_CONTINUE, ROW_PLEX_RECENT, ROW_MEDIA_CONTINUE, ROW_MEDIA_RECENT, ROW_TRAKT, ROW_SHOWS, ROW_MOVIES, ROW_TOP_RATED, ROW_MORE};
 
     /**
      * More rows, one for each part of Phone TV that had no place on For you. They sit
@@ -139,6 +140,8 @@ public class HomeActivity extends Activity {
             case ROW_TOP_PICKS: return R.string.row_top_picks;
             case ROW_PLEX_CONTINUE: return R.string.row_plex_continue;
             case ROW_PLEX_RECENT: return R.string.row_plex_recent;
+            case ROW_MEDIA_CONTINUE: return R.string.row_media_continue;
+            case ROW_MEDIA_RECENT: return R.string.row_media_recent;
             case ROW_TRAKT: return R.string.row_trakt_lists;
             case ROW_SHOWS: return R.string.row_popular_shows;
             case ROW_MOVIES: return R.string.row_popular_movies;
@@ -154,6 +157,7 @@ public class HomeActivity extends Activity {
     /** Rows that can't be on the page at the moment aren't counted when one is moved, or a step past them would look like nothing. */
     private boolean rowPossible(String key) {
         if (key.equals(ROW_PLEX_CONTINUE) || key.equals(ROW_PLEX_RECENT)) return plex.isLinked();
+        if (key.equals(ROW_MEDIA_CONTINUE) || key.equals(ROW_MEDIA_RECENT)) return MediaServer.of(this).on();
         if (key.equals(ROW_TV_CHANNELS) || key.equals(ROW_TV_FILMS)) return guide.configured();
         return true;
     }
@@ -392,6 +396,7 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         HomeServer.follow(this);
+        refreshMedia(false);
         accountSyncQuietly();
         applySystemBars();
         keepKeeperOn();
@@ -630,6 +635,13 @@ public class HomeActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         e = Pad.asRemote(e);
+        if (!(overlay instanceof CaseScreen) && RemoteButtons.free(e)) {
+            String job = RemoteButtons.does(prefs.raw(), e.getKeyCode());
+            if (!job.isEmpty()) {
+                if (e.getAction() == android.view.KeyEvent.ACTION_UP && !e.isCanceled()) doJob(job);
+                return true;
+            }
+        }
         if (overlay instanceof CaseScreen && !e.isSystem()) {
             // Volume, Back and Home pass through; anything else is for the case screen to answer.
             if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) ((CaseScreen) overlay).onInput(false);
@@ -2740,6 +2752,49 @@ public class HomeActivity extends Activity {
 
     private long plexRefreshedAt;
 
+    private List<MediaItem> mediaContinue = Collections.emptyList(), mediaRecent = Collections.emptyList();
+    private long mediaAt;
+
+    /** What the viewer's Jellyfin or Emby server has to go on with, and what is new on it. */
+    void refreshMedia(boolean now) {
+        final MediaServer server = MediaServer.of(this);
+        if (!server.on()) { mediaContinue = mediaRecent = Collections.emptyList(); return; }
+        if (!now && System.currentTimeMillis() - mediaAt < 5 * 60_000L) return;
+        mediaAt = System.currentTimeMillis();
+        io.execute(() -> {
+            try {
+                final List<MediaItem> c = server.row(true), r = server.row(false);
+                main.post(() -> { mediaContinue = c; mediaRecent = r; renderPreservingScroll(); });
+            } catch (IOException | JSONException | RuntimeException away) { /* the rows stay as they were until it answers */ }
+        });
+    }
+
+    /** Signing in to it: the address, a name and a password. The password is used once and not kept. */
+    void mediaServer(final Runnable done) {
+        final MediaServer server = MediaServer.of(this);
+        if (server.on()) {
+            showNotice(server.name(), prefs.mediaServer("url"), new String[]{getString(R.string.close), getString(R.string.media_sign_out)},
+                    new Runnable[]{null, () -> { server.signOut(); mediaContinue = mediaRecent = Collections.emptyList(); Addons.of(this).askAgain(); done.run(); }});
+            return;
+        }
+        final EditText at = new EditText(this), name = new EditText(this), word = new EditText(this);
+        at.setHint(R.string.media_address); name.setHint(R.string.live_field_user); word.setHint(R.string.live_field_pass);
+        at.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        word.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        for (EditText e : new EditText[]{at, name, word}) { e.setSingleLine(true); keyboardOnSelect(e); }
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.media_server).setView(dialogForm(dialogText(getString(R.string.media_server_how)), at, name, word))
+                .setPositiveButton(R.string.media_sign_in, (d, w) -> io.execute(() -> {
+                    try {
+                        final String who = server.signIn(at.getText().toString(), name.getText().toString(), word.getText().toString());
+                        main.post(() -> { toast(getString(R.string.media_signed_in, who)); Addons.of(this).askAgain(); refreshMedia(true); done.run(); });
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        final String why = e instanceof Http.StatusException && (((Http.StatusException) e).code == 401 || ((Http.StatusException) e).code == 403) ? getString(R.string.media_refused) : CatalogRepository.describe(e);
+                        main.post(() -> toast(getString(R.string.media_failed, why)));
+                    }
+                })).setNegativeButton(R.string.cancel, null).show();
+    }
+
     void refreshPlex() {
         if (!plex.isLinked()) return;
         plexRefreshedAt = System.currentTimeMillis();
@@ -2951,6 +3006,8 @@ public class HomeActivity extends Activity {
                     case ROW_SERVICES: servicesRows(column); break;
                     case ROW_TOP_PICKS: if (!catalog.isEmpty()) backdropRow(column, getString(R.string.row_top_picks), byTaste(slice(movies, 4, 20))); break;
                     case ROW_PLEX_CONTINUE: if (plex.isLinked()) backdropRow(column, getString(R.string.row_plex_continue), plexContinue); break;
+                    case ROW_MEDIA_CONTINUE: if (!mediaContinue.isEmpty()) posterRow(column, getString(R.string.row_media_continue), mediaContinue); break;
+                    case ROW_MEDIA_RECENT: if (!mediaRecent.isEmpty()) posterRow(column, getString(R.string.row_media_recent), mediaRecent); break;
                     case ROW_PLEX_RECENT: if (plex.isLinked()) posterRow(column, getString(R.string.row_plex_recent), plexRecent); break;
                     case ROW_TRAKT: for (TraktClient.TraktRow row : traktRows) posterRow(column, row.title, row.items); break;
                     case ROW_SHOWS: if (!catalog.isEmpty()) posterRow(column, getString(R.string.row_popular_shows), slice(shows, 4, 40)); break;
@@ -3370,6 +3427,15 @@ public class HomeActivity extends Activity {
         ui.text(clock, 14);
         clock.setPadding(ui.dp(8), 0, ui.dp(10), 0);
         bar.addView(clock);
+        if (!prefs.weatherPlace().isEmpty()) {
+            final TextView air = ui.label(Weather.known(prefs), 14, Ui.TEXT_DIM, Ui.MEDIUM);
+            air.setContentDescription(getString(R.string.set_group_weather));
+            air.setPadding(0, 0, ui.dp(10), 0);
+            bar.addView(air);
+            if (Weather.old(prefs)) io.execute(() -> {
+                try { Weather.refresh(prefs); main.post(() -> air.setText(Weather.known(prefs))); } catch (IOException | JSONException | RuntimeException noAnswer) { /* the clock stands alone until it answers */ }
+            });
+        }
 
         if (Profiles.several(this)) {
             TextView me = ProfileScreen.avatar(this, Profiles.current(this), 30, 13);
@@ -6081,6 +6147,8 @@ public class HomeActivity extends Activity {
             boolean added = apps.toggleFavorite(app.pkg);
             toast(getString(added ? R.string.toast_fav_added : R.string.toast_fav_removed, app.label));
         });
+        labels.add(getString(R.string.menu_rename));
+        actions.add(() -> renameApp(app));
         labels.add(getString(R.string.menu_tile_image));
         actions.add(() -> pickTileImage(app.pkg));
         if (tileArt.hasCustomImage(app.pkg)) { labels.add(getString(R.string.menu_tile_reset)); actions.add(() -> tileArt.resetCustomImage(app.pkg)); }
@@ -6096,6 +6164,99 @@ public class HomeActivity extends Activity {
                 .setTitle(app.label)
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> { actions.get(which).run(); renderPreservingScroll(); })
                 .show();
+    }
+
+    private void renameApp(final AppRepository.App app) {
+        final EditText box = new EditText(this);
+        box.setText(app.label);
+        box.setSingleLine(true);
+        box.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        keyboardOnSelect(box);
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.menu_rename).setView(dialogForm(box))
+                .setPositiveButton(R.string.save, (d, w) -> { prefs.setAppName(app.pkg, box.getText().toString()); apps.reload(); renderPreservingScroll(); })
+                .setNeutralButton(R.string.menu_rename_own, (d, w) -> { prefs.setAppName(app.pkg, ""); apps.reload(); renderPreservingScroll(); })
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    // ------------------------------------------------------ the town for the weather, and the remote's spare buttons
+
+    void pickTown(final Runnable done) {
+        final EditText box = new EditText(this);
+        box.setHint(R.string.weather_type);
+        box.setSingleLine(true);
+        box.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        keyboardOnSelect(box);
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.weather_place).setView(dialogForm(box))
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    final String typed = box.getText().toString().trim();
+                    if (typed.isEmpty()) return;
+                    io.execute(() -> {
+                        try {
+                            final List<Weather.Place> found = Weather.find(typed);
+                            main.post(() -> {
+                                if (found.isEmpty()) { toast(getString(R.string.weather_none, typed)); return; }
+                                String[] names = new String[found.size()];
+                                for (int i = 0; i < names.length; i++) names[i] = found.get(i).name;
+                                new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.weather_place)
+                                        .setItems(names, (x, i) -> { prefs.setWeather(found.get(i).name, found.get(i).lat + "," + found.get(i).lon); done.run(); renderPreservingScroll(); }).show();
+                            });
+                        } catch (IOException | JSONException | RuntimeException e) { main.post(() -> toast(CatalogRepository.describe(e instanceof RuntimeException ? new IOException(e) : e))); }
+                    });
+                })
+                .setNeutralButton(R.string.weather_turn_off, (d, w) -> { prefs.setWeather("", ""); done.run(); renderPreservingScroll(); })
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    /** Waits for a button to be pressed, then asks what it should do. */
+    void learnButton(final Runnable done) {
+        final int[] got = {0};
+        final AlertDialog d = new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.button_add).setMessage(R.string.button_press)
+                .setNegativeButton(R.string.cancel, null).create();
+        Pad.answer(d, (x, code, e) -> {
+            if (!RemoteButtons.free(e)) return false;
+            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) got[0] = code;
+            else if (got[0] == code) { d.dismiss(); pickJob(code, done); }
+            return true;
+        });
+        d.show();
+    }
+
+    void pickJob(final int key, final Runnable done) {
+        final List<String> says = new ArrayList<>(), jobs = new ArrayList<>();
+        for (int i = 0; i < RemoteButtons.ACTIONS.length; i++) { says.add(getString(RemoteButtons.NAMES[i])); jobs.add(RemoteButtons.ACTIONS[i]); }
+        says.add(getString(R.string.button_app)); jobs.add(RemoteButtons.APP);
+        if (!RemoteButtons.does(prefs.raw(), key).isEmpty()) { says.add(getString(R.string.button_usual)); jobs.add(""); }
+        new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(RemoteButtons.name(key)).setItems(says.toArray(new String[0]), (d, which) -> {
+            if (!RemoteButtons.APP.equals(jobs.get(which))) { RemoteButtons.set(prefs.raw(), key, jobs.get(which)); done.run(); return; }
+            final List<AppRepository.App> all = apps.all();
+            String[] names = new String[all.size()];
+            for (int i = 0; i < names.length; i++) names[i] = all.get(i).label;
+            new Pad.Builder(this, R.style.PhoneTvDialog).setTitle(R.string.button_app)
+                    .setItems(names, (x, i) -> { RemoteButtons.set(prefs.raw(), key, RemoteButtons.APP + all.get(i).pkg); done.run(); }).show();
+        }).show();
+    }
+
+    String buttonJob(String job) {
+        if (job.startsWith(RemoteButtons.APP)) { AppRepository.App app = apps.byPackage(job.substring(4)); return app == null ? job.substring(4) : app.label; }
+        for (int i = 0; i < RemoteButtons.ACTIONS.length; i++) if (RemoteButtons.ACTIONS[i].equals(job)) return getString(RemoteButtons.NAMES[i]);
+        return job;
+    }
+
+    private void doJob(String job) {
+        if (job.startsWith(RemoteButtons.APP)) {
+            AppRepository.App app = apps.byPackage(job.substring(4));
+            if (app == null) toast(getString(R.string.button_gone)); else launch(app);
+            return;
+        }
+        if (RemoteButtons.VOICE.equals(job)) { startVoiceSearch(); return; }
+        if (RemoteButtons.SETTINGS.equals(job)) { showSettings(); return; }
+        if (RemoteButtons.GUIDE.equals(job)) { liveTv().openGuide(null); return; }
+        if (RemoteButtons.SAVER.equals(job)) { previewScreenSaver(); return; }
+        int to = RemoteButtons.LIVE.equals(job) ? TAB_CHANNELS : RemoteButtons.SEARCH.equals(job) ? TAB_DISCOVER : RemoteButtons.LIBRARY.equals(job) ? TAB_LIBRARY : RemoteButtons.APPS.equals(job) ? TAB_APPS : TAB_FOR_YOU;
+        if (!tabShown(to)) return;
+        while (overlay != null) closeOverlay();
+        tab = to;
+        render();
     }
 
     private void pickTileImage(String pkg) {

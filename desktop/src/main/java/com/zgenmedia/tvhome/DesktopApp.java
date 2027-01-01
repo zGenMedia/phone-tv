@@ -103,6 +103,7 @@ public class DesktopApp extends Application {
         images = new DesktopImages(ctx.getCacheDir());
         people = new DesktopPeople(this);
         live = new DesktopLive(this);
+        player.tones = prefs;
         launcher = new DesktopApps(this);
         android.widget.Toast.shown = this::say;
 
@@ -1588,6 +1589,44 @@ public class DesktopApp extends Application {
             HBox line = new HBox(10, name, key, pill("Save", save), pill("Get a key", () -> getHostServices().showDocument(Debrid.keyPage(service))));
             line.setAlignment(Pos.CENTER_LEFT);
             column.getChildren().addAll(line, state);
+        }
+        HBox tones = new HBox(10);
+        String[] which = {"low", "mid", "high"};
+        int[] named = {R.string.set_tone_low, R.string.set_tone_mid, R.string.set_tone_high};
+        for (int i = 0; i < 3; i++) {
+            final String key = which[i], title = ctx.getString(named[i]);
+            Button b = pill("", null);
+            Runnable says = () -> { int db = prefs.tone(key); b.setText(title + ": " + (db == 0 ? ctx.getString(R.string.set_tone_flat) : (db > 0 ? "+" : "") + db + " dB")); };
+            b.setOnAction(e -> {
+                int at = 3;
+                for (int k = 0; k < Prefs.TONES_DB.length; k++) if (Prefs.TONES_DB[k] == prefs.tone(key)) at = k;
+                prefs.setTone(key, Prefs.TONES_DB[(at + 1) % Prefs.TONES_DB.length]);
+                says.run();
+                player.retune();
+            });
+            says.run();
+            tones.getChildren().add(b);
+        }
+        column.getChildren().addAll(text("Sound", "h2"), tones);
+        MediaServer server = MediaServer.of(ctx);
+        column.getChildren().addAll(text(ctx.getString(R.string.media_server), "h2"), text(ctx.getString(R.string.media_server_hint).replace(", and what you are part-way through is a row on For you", ""), "dim"));
+        if (server.on()) column.getChildren().add(new HBox(10, text(server.name() + "  \u00b7  " + prefs.mediaServer("url"), null), pill(ctx.getString(R.string.media_sign_out), () -> { server.signOut(); Addons.of(ctx).askAgain(); go("Settings"); })));
+        else {
+            TextField at = new TextField(), name = new TextField(), word = new javafx.scene.control.PasswordField();
+            at.setPromptText(ctx.getString(R.string.media_address)); name.setPromptText(ctx.getString(R.string.live_field_user)); word.setPromptText(ctx.getString(R.string.live_field_pass));
+            for (TextField f : new TextField[]{at, name, word}) f.getStyleClass().add("field");
+            HBox.setHgrow(at, Priority.ALWAYS);
+            Label state = text("", "dim");
+            Runnable in = () -> {
+                String a = at.getText(), n = name.getText(), w = word.getText();
+                state.setText("Checking\u2026");
+                io.execute(() -> {
+                    try { server.signIn(a, n, w); Platform.runLater(() -> { Addons.of(ctx).askAgain(); say(ctx.getString(R.string.media_signed_in, server.name())); go("Settings"); }); }
+                    catch (Exception e) { String why = e instanceof Http.StatusException && ((Http.StatusException) e).code == 401 ? ctx.getString(R.string.media_refused) : CatalogRepository.describe(e); Platform.runLater(() -> state.setText(ctx.getString(R.string.media_failed, why))); }
+                });
+            };
+            word.setOnAction(e -> in.run());
+            column.getChildren().addAll(new HBox(10, at, name, word, pill(ctx.getString(R.string.media_sign_in), in)), state);
         }
         File vlc = DesktopPlayer.bundled();
         column.getChildren().addAll(text("About", "h2"),

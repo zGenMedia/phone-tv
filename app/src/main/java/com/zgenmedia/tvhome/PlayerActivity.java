@@ -2382,6 +2382,7 @@ public final class PlayerActivity extends Activity {
 
     private android.media.audiofx.LoudnessEnhancer louder;
     private android.media.audiofx.DynamicsProcessing evener;
+    private android.media.audiofx.Equalizer tone;
 
     /** Volume boost and night mode, on the player's own sound. A device without the effect just plays normally. */
     private void shapeSound(int session) {
@@ -2395,6 +2396,14 @@ public final class PlayerActivity extends Activity {
                 louder.setEnabled(true);
             }
         } catch (RuntimeException unsupported) { louder = null; }
+        if (prefs.toned()) {
+            try {
+                tone = new android.media.audiofx.Equalizer(0, session);
+                short[] most = tone.getBandLevelRange();
+                for (short b = 0; b < tone.getNumberOfBands(); b++) tone.setBandLevel(b, (short) Math.max(most[0], Math.min(most[1], prefs.toneAt(tone.getCenterFreq(b) / 1000f) * 100)));
+                tone.setEnabled(true);
+            } catch (RuntimeException unsupported) { tone = null; }
+        }
         if (prefs.nightMode() && android.os.Build.VERSION.SDK_INT >= 28) {
             try {
                 // Night: loud parts pressed down, quiet speech brought up, so nothing has to be turned up and down.
@@ -2412,6 +2421,7 @@ public final class PlayerActivity extends Activity {
 
     private void releaseSound() {
         if (louder != null) { try { louder.release(); } catch (RuntimeException ignored) { } louder = null; }
+        if (tone != null) { try { tone.release(); } catch (RuntimeException ignored) { } tone = null; }
         if (evener != null) { try { evener.release(); } catch (RuntimeException ignored) { } evener = null; }
     }
 

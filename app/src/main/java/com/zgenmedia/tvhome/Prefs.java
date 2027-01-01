@@ -287,6 +287,12 @@ final class Prefs {
     }
     void newHomeKey() { sp.edit().remove("homeKey").apply(); }
 
+    /** The viewer's own Jellyfin or Emby server: "url", "token", "user" and "name". */
+    String mediaServer(String what) { return sp.getString("media_" + what, ""); }
+    void setMediaServer(String url, String token, String user, String name) {
+        sp.edit().putString("media_url", url).putString("media_token", token).putString("media_user", user).putString("media_name", name).apply();
+    }
+
     String debridKey(String service) { return sp.getString("debrid." + service, ""); }
     void setDebridKey(String service, String key) { sp.edit().putString("debrid." + service, key == null ? "" : key.trim()).apply(); }
     String debridAccount(String service) { return sp.getString("debrid." + service + ".who", ""); }
@@ -578,6 +584,25 @@ final class Prefs {
 
     /** Sound: louder (dB of boost), evened out for night, quiet parts skipped. */
     static final int[] BOOSTS_DB = {0, 3, 6, 9, 12};
+    /** Bass, voices and treble, in decibels up or down: "low", "mid" and "high". */
+    static final int[] TONES_DB = {-9, -6, -3, 0, 3, 6, 9};
+    int tone(String which) { return sp.getInt("tone_" + which, 0); }
+    void setTone(String which, int db) { sp.edit().putInt("tone_" + which, db).apply(); }
+    boolean toned() { return tone("low") != 0 || tone("mid") != 0 || tone("high") != 0; }
+    /** How much a frequency is turned up or down: bass below 250 Hz, voices up to 4 kHz, treble above. */
+    int toneAt(float hz) { return tone(hz < 250 ? "low" : hz <= 4_000 ? "mid" : "high"); }
+
+    String weatherPlace() { return sp.getString("weatherPlace", ""); }
+    String weatherAt() { return sp.getString("weatherAt", ""); }
+    void setWeather(String name, String at) { sp.edit().putString("weatherPlace", name).putString("weatherAt", at).apply(); }
+    boolean weatherFahrenheit() { return sp.getBoolean("weatherF", "US".equals(java.util.Locale.getDefault().getCountry())); }
+    void setWeatherFahrenheit(boolean on) { sp.edit().putBoolean("weatherF", on).apply(); }
+
+    /** A name of the viewer's own for an app, or empty. */
+    String appName(String pkg) { return sp.getString("appName_" + pkg, ""); }
+    void setAppName(String pkg, String name) { if (name.trim().isEmpty()) sp.edit().remove("appName_" + pkg).apply(); else sp.edit().putString("appName_" + pkg, name.trim()).apply(); }
+    android.content.SharedPreferences raw() { return sp; }
+
     int soundBoost() { return sp.getInt("soundBoost", 0); }
     void setSoundBoost(int i) { sp.edit().putInt("soundBoost", i).apply(); }
     boolean nightMode() { return sp.getBoolean("nightMode", false); }
@@ -745,7 +770,7 @@ final class Prefs {
         while (keys.hasNext()) {
             String k = keys.next();
             boolean ha = k.startsWith("ha") && k.length() > 2 && Character.isUpperCase(k.charAt(2));
-            if (k.startsWith("debrid.") || ha || k.startsWith("lights") || k.startsWith("iptvPin") || k.equals("scenesDeviceKey") || GoogleDrive.mine(k) || k.equals("ai.key")) out.add(k);
+            if (k.startsWith("debrid.") || k.startsWith("media_") || k.equals("homeKey") || ha || k.startsWith("lights") || k.startsWith("iptvPin") || k.equals("scenesDeviceKey") || GoogleDrive.mine(k) || k.equals("ai.key")) out.add(k);
         }
         return out;
     }
