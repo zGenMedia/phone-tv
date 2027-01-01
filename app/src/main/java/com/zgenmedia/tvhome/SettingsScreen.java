@@ -761,6 +761,7 @@ final class SettingsScreen implements Overlay {
         toggle(screen, "pauseDetails", R.string.set_pause_details, R.string.set_pause_details_hint, prefs.pauseDetails(),
                 () -> { prefs.setPauseDetails(!prefs.pauseDetails()); apply(PANE); });
 
+        toggle(screen, "skipPictures", R.string.set_skip_pictures, R.string.set_skip_pictures_hint, prefs.skipPictures(), () -> { prefs.setSkipPictures(!prefs.skipPictures()); apply(PANE); });
         LinearLayout next = group(R.string.set_group_next);
         String[] whens = new String[Prefs.END_CARD_SECONDS.length];
         int when = 0;

@@ -592,6 +592,17 @@ final class Prefs {
     /** How much a frequency is turned up or down: bass below 250 Hz, voices up to 4 kHz, treble above. */
     int toneAt(float hz) { return tone(hz < 250 ? "low" : hz <= 4_000 ? "mid" : "high"); }
 
+    /** Teams the viewer follows, as typed; the Sports page lists theirs first. */
+    java.util.List<String> teams() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String t : sp.getString("teams", "").split(",")) if (!t.trim().isEmpty()) out.add(t.trim());
+        return out;
+    }
+    void setTeams(String typed) { sp.edit().putString("teams", typed.trim()).apply(); }
+    /** Little pictures while skipping through a film. */
+    boolean skipPictures() { return sp.getBoolean("skipPictures", false); }
+    void setSkipPictures(boolean on) { sp.edit().putBoolean("skipPictures", on).apply(); }
+
     String weatherPlace() { return sp.getString("weatherPlace", ""); }
     String weatherAt() { return sp.getString("weatherAt", ""); }
     void setWeather(String name, String at) { sp.edit().putString("weatherPlace", name).putString("weatherAt", at).apply(); }

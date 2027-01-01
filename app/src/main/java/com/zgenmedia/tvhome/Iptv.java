@@ -595,8 +595,25 @@ final class Iptv {
      */
     List<Airing> programmes(String typed, int max, long now) {
         final String q = fold(typed);
+        if (q.isEmpty()) return new ArrayList<>();
+        return airings((c, s) -> (" " + fold(s.title)).contains(" " + q), max, now);
+    }
+
+    /** Sport on now and later: what the guide files as sport, and everything on a channel in a group called that. */
+    List<Airing> sport(int max, long now) {
+        final Map<String, Boolean> groups = new HashMap<>();
+        return airings((c, s) -> {
+            if (s.sport) return true;
+            Boolean is = groups.get(c.group);
+            if (is == null) groups.put(c.group, is = (" " + fold(c.group)).contains(" sport"));
+            return is;
+        }, max, now);
+    }
+
+    interface Wanted { boolean it(Channel c, LiveGuide.Show s); }
+
+    private List<Airing> airings(Wanted wanted, int max, long now) {
         List<Airing> out = new ArrayList<>();
-        if (q.isEmpty()) return out;
         final Set<String> hiddenChannels, hiddenGroups;
         final List<Channel> all;
         synchronized (this) {
@@ -614,8 +631,7 @@ final class Iptv {
             if (no || hiddenChannels.contains(c.key)) continue;
             for (LiveGuide.Show s : guide.shows(c.key)) {
                 if (s.end <= now) continue;
-                int at = (" " + fold(s.title)).indexOf(" " + q);
-                if (at < 0 || !had.add(s.start + "|" + fold(s.title))) continue;
+                if (!wanted.it(c, s) || !had.add(s.start + "|" + fold(s.title))) continue;
                 Airing a = new Airing();
                 a.channel = c;
                 a.show = s;

@@ -87,6 +87,8 @@ final class LiveTv {
         int films = Vod.of(a).count(false), shows = Vod.of(a).count(true);
         if (films > 0) addChip(bar, a.getString(R.string.vod_movies, String.format(Locale.getDefault(), "%,d", films)), "live:movies", () -> a.showPage(new VodScreen(a, this, false)));
         if (shows > 0) addChip(bar, a.getString(R.string.vod_shows, String.format(Locale.getDefault(), "%,d", shows)), "live:shows", () -> a.showPage(new VodScreen(a, this, true)));
+        if (LiveGuide.of(a).any()) addChip(bar, a.getString(R.string.sports), "live:sports", () -> a.showPage(new SportsScreen(a, this)));
+        addChip(bar, a.getString(R.string.wall), "live:wall", () -> WallActivity.open(a, null));
         int hidden = tv.hiddenCount();
         if (hidden > 0) addChip(bar, a.getString(R.string.live_hidden, hidden), "live:hidden", () -> a.showPage(new LiveScreen(a, this, LiveScreen.HIDDEN, "")));
 
@@ -329,6 +331,7 @@ final class LiveTv {
         List<Runnable> does = new ArrayList<>();
         says.add(a.getString(R.string.live_play)); does.add(() -> play(a, c, c.group));
         says.add(a.getString(fav ? R.string.live_unfavorite : R.string.live_favorite)); does.add(() -> { tv.setFavorite(c, !fav); after.run(); });
+        says.add(a.getString(R.string.wall)); does.add(() -> WallActivity.open(a, c));
         if (tv.list("iptvRecent").contains(c.key)) {
             says.add(a.getString(R.string.live_forget_recent)); does.add(() -> { tv.forgetRecent(c); after.run(); });
             says.add(a.getString(R.string.live_forget_all)); does.add(() -> { tv.forgetRecent(null); after.run(); });

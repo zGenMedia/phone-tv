@@ -199,7 +199,7 @@ public final class PlayerActivity extends Activity {
             @Override
             public boolean gatherTransparentRegion(android.graphics.Region region) {
                 boolean covered = super.gatherTransparentRegion(region);
-                if (region != null && (cards != null && cards.showing() || keepCard != null && keepCard.showing() || Said.on(this))) region.setEmpty();
+                if (region != null && (cards != null && cards.showing() || keepCard != null && keepCard.showing() || Said.on(this) || glance != null && glance.getVisibility() == View.VISIBLE)) region.setEmpty();
                 return covered;
             }
         };
@@ -281,6 +281,7 @@ public final class PlayerActivity extends Activity {
                 if (fromUser && player != null && player.getDuration() > 0) {
                     player.seekTo(player.getDuration() * p / 1000);
                     keepBar();
+                    glance(player.getDuration() * p / 1000, p);
                 }
             }
             @Override public void onStartTrackingTouch(SeekBar s) { seeking = true; }
@@ -2380,6 +2381,38 @@ public final class PlayerActivity extends Activity {
                 .build();
     }
 
+    private SkipPictures glances;
+    private android.widget.ImageView glance;
+    private final Runnable glanceOff = () -> { if (glance != null) glance.setVisibility(View.GONE); };
+
+    /** A small picture of where the film is going, above the line, for those who switched it on. */
+    private void glance(long toMs, int thousandths) {
+        if (!prefs.skipPictures() || liveKey != null || url == null || TorrentEngine.serves(url)) return;
+        if (glances == null) glances = new SkipPictures(this, url, headers);
+        if (glance == null) {
+            glance = new android.widget.ImageView(this);
+            glance.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            glance.setBackground(ui.round(0xFF161922, 10));
+            glance.setClipToOutline(true);
+            glance.setVisibility(View.GONE);
+            root.addView(glance, new FrameLayout.LayoutParams(ui.dp(192), ui.dp(108)));
+        }
+        final int at = thousandths;
+        glances.want(toMs, picture -> {
+            if (isFinishing() || glance == null || bar.getVisibility() != View.VISIBLE) return;
+            glance.setImageBitmap(picture);
+            int[] line = new int[2], page = new int[2];
+            seek.getLocationInWindow(line);
+            root.getLocationInWindow(page);
+            float x = line[0] - page[0] + seek.getWidth() * at / 1000f - ui.dp(96);
+            glance.setX(Math.max(ui.dp(16), Math.min(root.getWidth() - ui.dp(208), x)));
+            glance.setY(bar.getTop() - ui.dp(114));
+            glance.setVisibility(View.VISIBLE);
+            main.removeCallbacks(glanceOff);
+            main.postDelayed(glanceOff, 1600);
+        });
+    }
+
     private android.media.audiofx.LoudnessEnhancer louder;
     private android.media.audiofx.DynamicsProcessing evener;
     private android.media.audiofx.Equalizer tone;
@@ -2508,6 +2541,7 @@ public final class PlayerActivity extends Activity {
     @Override
     protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
+        if (glances != null) glances.stop();
         if (player != null) { player.release(); player = null; }
         releaseSound();
         Lights.of(this).stopped();

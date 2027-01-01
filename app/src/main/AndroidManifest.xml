@@ -191,6 +191,13 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="false" />
+        <!-- Two to four channels at once. -->
+        <activity
+            android:name=".WallActivity"
+            android:exported="false"
+            android:theme="@style/PlayerTheme"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
         <activity
             android:name=".EnginePlayer"
             android:exported="false"

@@ -953,7 +953,7 @@ public class DesktopApp extends Application {
             if (grid.getChildren().isEmpty()) none.setText("None saved yet. Open a title, pick who made it, and choose Save.");
         });
         part.accept("History", () -> {
-            for (MediaItem m : seen()) grid.getChildren().add(card(m, posterWidth()));
+            for (MediaItem m : seen(new ArrayList<>())) grid.getChildren().add(card(m, posterWidth()));
             if (grid.getChildren().isEmpty()) none.setText("Nothing watched yet.");
         });
         column.getChildren().addAll(chips, none, grid);

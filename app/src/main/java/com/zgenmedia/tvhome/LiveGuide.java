@@ -55,13 +55,15 @@ final class LiveGuide {
         boolean film;
         /** News, sport and the like: never a title the catalog would know, so not for the watched history. */
         boolean skip;
+        /** Sport, as the guide files it. */
+        boolean sport;
 
         boolean on(long t) { return start <= t && t < end; }
 
         /** Older kept guides stop after the sixth field; the rest was added later and is read only when there. */
         String line() {
             return start + "\t" + end + "\t" + clean(title) + "\t" + clean(about) + "\t" + (fresh ? "n" : "") + (live ? "l" : "")
-                    + "\t" + season + "\t" + episode + "\t" + clean(year) + "\t" + (film ? "f" : "") + (skip ? "s" : "") + "\t" + clean(part);
+                    + "\t" + season + "\t" + episode + "\t" + clean(year) + "\t" + (film ? "f" : "") + (skip ? "s" : "") + (sport ? "p" : "") + "\t" + clean(part);
         }
     }
 
@@ -315,6 +317,7 @@ final class LiveGuide {
                             String c = x.nextText().toLowerCase(Locale.ROOT);
                             if (c.contains("movie") || c.contains("film") || c.contains("cine")) s.film = true;
                             if (c.contains("news") || c.contains("sport") || c.contains("weather")) s.skip = true;
+                            if (c.contains("sport") || c.contains("football") || c.contains("soccer") || c.contains("basketball") || c.contains("hockey") || c.contains("baseball")) s.sport = true;
                             break;
                         }
                         case "episode-num": readEpisode(nz(x.getAttributeValue(null, "system")), x.nextText().trim(), s); break;
@@ -449,6 +452,7 @@ final class LiveGuide {
                         s.year = p[8];
                         s.film = p[9].contains("f");
                         s.skip = p[9].contains("s");
+                        s.sport = p[9].contains("p");
                         if (p.length >= 11) s.part = p[10];
                     }
                     List<Show> list = byChannel.get(p[0]);
