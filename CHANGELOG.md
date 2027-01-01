@@ -3,6 +3,13 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 1.0.1 (2027-01-01)
+
+- **The remote stays where you left it.** A few seconds after a start, and now and then after that, the page could flash and the remote jumped back: to the section list in Settings, or to the start of the home screen. It now stays on what it was on.
+- **The page is only drawn again when there is something new.** Another of your devices playing a film, a Bluetooth remote waking up, or the same rows arriving again from the network no longer redraw the screen, and news that arrives together is shown in one go.
+- **Devices that share settings settle down.** Two devices that were both set to follow the other could swap the same setting back and forth every minute. The newest choice now wins.
+- **The web version keeps your place too.** Coming back to the tab no longer sends a signed-in page back to the top.
+
 ## 1.0.0 (2027-01-01)
 
 - **Everything that turns up comes in from the right.** Questions, messages, menus and notices all slide in from the right edge and go back out the same way, on every version. On a TV or computer they stay on that side, so you can still see the page behind.

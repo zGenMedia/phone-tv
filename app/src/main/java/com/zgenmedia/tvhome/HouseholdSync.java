@@ -353,7 +353,7 @@ final class HouseholdSync {
         // Who else this device knows, so that a newcomer introduced to one member soon knows them all.
         org.json.JSONArray known = new org.json.JSONArray(peers());
         if (listening > 0) known.put(SetupTransfer.localAddress() + (listening == PORT ? "" : ":" + listening));
-        return o.put("changedAt", changed).put("members", known).toString();
+        return o.put("rule", rule()).put("changedAt", changed).put("members", known).toString();
     }
 
     private final Runnable soon = this::swapWithAll;
@@ -375,7 +375,7 @@ final class HouseholdSync {
         if (theirs.optInt("phoneTvSetup") != 1) return;
         org.json.JSONArray members = theirs.optJSONArray("members");
         for (int i = 0; members != null && i < members.length() && i < 16; i++) remember(members.optString(i));
-        final JSONObject wanted = settingsToTake(theirs.optJSONObject("settings"), theirs.optJSONObject("changedAt"));
+        final JSONObject wanted = settingsToTake(theirs.optJSONObject("settings"), theirs.optJSONObject("changedAt"), theirs.optInt("rule") == THEIRS);
         main.post(() -> {
             applying = true;
             try { host.merge(theirs, wanted); }
@@ -395,7 +395,10 @@ final class HouseholdSync {
      * The settings to take from another device, by the viewer's rule. A setting only one
      * side has ever touched isn't a disagreement: the side that set it simply shares it.
      */
-    JSONObject settingsToTake(JSONObject theirs, JSONObject theirChanges) throws JSONException {
+    JSONObject settingsToTake(JSONObject theirs, JSONObject theirChanges) throws JSONException { return settingsToTake(theirs, theirChanges, false); }
+
+    /** @param bothGiveWay the other device is set to take this one's as well: then the newest wins, or they would trade places every minute */
+    JSONObject settingsToTake(JSONObject theirs, JSONObject theirChanges, boolean bothGiveWay) throws JSONException {
         JSONObject take = new JSONObject();
         if (theirs == null) return take;
         JSONObject mine = new Prefs(context).exportSettings();
@@ -406,6 +409,7 @@ final class HouseholdSync {
             JSONObject value = theirs.getJSONObject(key);
             JSONObject here = mine.optJSONObject(key);
             if (here != null && String.valueOf(here.opt("v")).equals(String.valueOf(value.opt("v")))) continue; // already the same
+            if (here != null && here.opt("v") instanceof Number && value.opt("v") instanceof Number && Math.abs(here.optDouble("v") - value.optDouble("v")) < 0.0001) continue; // 1 and 1.0
             long changedThere = theirChanges == null ? 0 : theirChanges.optLong(key, 0), changedHere = sp.getLong("at:" + key, 0);
             boolean setHere = changedHere > 0, setThere = changedThere > 0;
             boolean theirsWins;
@@ -413,7 +417,7 @@ final class HouseholdSync {
             else if (!setHere && setThere) theirsWins = true;     // only they have chosen
             else if (setHere && !setThere) theirsWins = false;    // only this device has
             else if (rule == MINE) theirsWins = false;
-            else if (rule == THEIRS) theirsWins = true;
+            else if (rule == THEIRS && !bothGiveWay) theirsWins = true;
             else theirsWins = changedThere > changedHere;
             if (theirsWins) take.put(key, value);
         }

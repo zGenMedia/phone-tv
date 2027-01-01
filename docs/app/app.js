@@ -210,6 +210,27 @@
       });
     }).then(function (changed) { accountBusy = false; return changed; }, function (err) { accountBusy = false; throw err; });
   }
+  // Everything the account can change that a page shows. How far along something is stays out: another device saves that every few seconds.
+  function shown() {
+    function ids(l) { return l.map(function (x) { return x.id; }); }
+    var lib = setup.library;
+    return JSON.stringify([setup.addons, ids(lib.titles), ids(lib.people), ids(lib.companies), Object.keys(lib.ticks),
+      lib.watched.map(function (w) { return [w.id, w.episode, w.at, w.times]; }),
+      setup.progress.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); }).map(function (p) { return [p.id, p.episodeId]; }), localStorage.getItem('phonetv.live')]);
+  }
+  // In the background: the page is only drawn again for something new to see, and the viewer stays where they were on it.
+  function accountFresh() {
+    var was = setup ? shown() : '';
+    function stops() { return Array.prototype.slice.call(document.querySelectorAll('a[href],button,input,select,[tabindex]')); }
+    accountSync().then(function (changed) {
+      if (!changed || was === shown() || document.getElementById('player')) return;
+      var at = window.scrollY, on = stops().indexOf(document.activeElement);
+      render();
+      var now = on < 0 ? null : stops()[on];
+      if (now) now.focus({ preventScroll: true });
+      window.scrollTo(0, at);
+    }, function () { });
+  }
   // A change here goes up a little later, so a run of changes is one trip.
   function accountSoon() {
     if (!account || accountBusy || accountTimer) return;
@@ -217,7 +238,7 @@
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden && account && accountTimer) accountSync().catch(function () { });
-    if (!document.hidden && account && Date.now() - (account.synced || 0) > 5 * 60000) accountSync().then(function (changed) { if (changed && !document.getElementById('player')) render(); }, function () { });
+    if (!document.hidden && account && Date.now() - (account.synced || 0) > 5 * 60000) accountFresh();
   });
   function signedIn(o, typed) {
     account = sessionOf(o, typed); account.logins = true; accountKeep(); // the form said add-on links go with it
@@ -1668,5 +1689,5 @@
   });
   if (setup) tidy(setup);
   render();
-  if (account && setup) accountSync().then(function (changed) { if (changed && !document.getElementById('player')) render(); }, function () { });
+  if (account && setup) accountFresh();
 })();

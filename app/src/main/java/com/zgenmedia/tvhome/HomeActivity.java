@@ -6,6 +6,7 @@ import android.app.Dialog;
 import android.app.SearchManager;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -252,8 +253,8 @@ public class HomeActivity extends Activity {
     private volatile boolean plexLinking;
 
     // Screen state. "home" holds the launcher; pages (details, settings) are added to root above it.
-    private FrameLayout root, home;
-    private Overlay overlay; // the page on top, if any
+    FrameLayout root, home;
+    Overlay overlay; // the page on top, if any
     private FocusGlide focusGlide;
     GuideRows guide; // the viewer's own TV guide, when they've given its address
     HouseholdSync household;
@@ -548,8 +549,62 @@ public class HomeActivity extends Activity {
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        render();
-        for (Overlay page : pages) page.rebuild();
+        int what = drawnFor == null ? ~0 : drawnFor.diff(c);
+        drawnFor = new Configuration(c);
+        // A Bluetooth remote or keyboard waking up or going to sleep changes nothing on the page.
+        int remote = ActivityInfo.CONFIG_KEYBOARD | ActivityInfo.CONFIG_KEYBOARD_HIDDEN | ActivityInfo.CONFIG_NAVIGATION | ActivityInfo.CONFIG_TOUCHSCREEN;
+        if ((what & ~remote) == 0) return;
+        renderPreservingScroll();
+        rebuildPages(true);
+    }
+
+    /** What the page was last drawn for. */
+    private Configuration drawnFor;
+
+    /** Draws the open pages again, with the remote left where it was on each. */
+    private void rebuildPages(boolean settingsToo) {
+        for (Overlay page : pages) {
+            if (page instanceof SettingsScreen) { if (settingsToo) page.rebuild(); continue; } // it keeps its own place
+            final Place was = page == overlay ? placeIn((ViewGroup) page.view()) : null;
+            page.rebuild();
+            if (was != null) page.view().post(() -> { if (page == overlay) was.back(); });
+        }
+    }
+
+    /** Where the remote is on a page, by position, for anything that has no name to find it by after a redraw. */
+    private static final class Place {
+        ViewGroup page;
+        int at, of, x, y;
+
+        void back() {
+            List<View> now = page.getFocusables(View.FOCUS_DOWN);
+            View best = now.size() == of && at >= 0 && at < of ? now.get(at) : null;
+            if (best == null) {
+                long nearest = Long.MAX_VALUE;
+                int[] p = new int[2];
+                for (View v : now) {
+                    v.getLocationInWindow(p);
+                    long dx = p[0] + v.getWidth() / 2 - x, dy = p[1] + v.getHeight() / 2 - y, far = dx * dx + 4 * dy * dy; // the same row before the same column
+                    if (far < nearest) { nearest = far; best = v; }
+                }
+            }
+            if (best != null) best.requestFocus();
+        }
+    }
+
+    private Place placeIn(ViewGroup page) {
+        View had = focused();
+        if (had == null || !usingRemote() || !isInside(had, page)) return null;
+        Place p = new Place();
+        List<View> all = page.getFocusables(View.FOCUS_DOWN);
+        int[] at = new int[2];
+        had.getLocationInWindow(at);
+        p.page = page;
+        p.at = all.indexOf(had);
+        p.of = all.size();
+        p.x = at[0] + had.getWidth() / 2;
+        p.y = at[1] + had.getHeight() / 2;
+        return p;
     }
 
     /** Home pressed while already home: go back to the top of "For you", like a TV. */
@@ -1470,6 +1525,7 @@ public class HomeActivity extends Activity {
         if (said) account.agree();
         accountBusy = true;
         accountTried = System.currentTimeMillis();
+        final String shownBefore = accountShows();
         new Thread(() -> {
             String problem = null;
             try {
@@ -1482,7 +1538,12 @@ public class HomeActivity extends Activity {
                     main.post(t);
                     t.get(20, java.util.concurrent.TimeUnit.SECONDS);
                 });
-                if (news) main.post(() -> { if (!isFinishing() && !isDestroyed()) { render(); for (Overlay page : pages) if (!(page instanceof SettingsScreen)) page.rebuild(); } });
+                // The other device writes to the account often, mostly with nothing this page shows any different.
+                if (news) main.post(() -> {
+                    if (isFinishing() || isDestroyed() || shownBefore.equals(accountShows())) return;
+                    renderPreservingScroll();
+                    rebuildPages(false);
+                });
             } catch (Account.Refused e) {
                 problem = e.status == 401 || e.status == 400 || e.status == 403 ? getString(R.string.account_ended) : getString(R.string.account_sync_failed, e.getMessage());
             } catch (IOException | JSONException e) {
@@ -1515,6 +1576,16 @@ public class HomeActivity extends Activity {
                     render();
                     accountSync(true);
                 }, () -> { library.forgetRemovals(); Progress.of(this).forgetRemovals(); account.listIsOurs(); accountSync(true); }});
+    }
+
+    /** Everything an account can change that is on show here. */
+    private String accountShows() {
+        StringBuilder s = new StringBuilder(library.face()).append(Progress.of(this).face());
+        for (Addons.Addon a : Addons.of(this).all()) s.append(a.base).append('\n');
+        Iptv tv = Iptv.of(this);
+        for (Iptv.Source one : tv.sources()) s.append(one.id).append('\n');
+        try { s.append(prefs.exportForAccount()); } catch (JSONException e) { /* then only the rest is compared */ }
+        return s.toString();
     }
 
     /** In the background, and not more then once every few minutes. */
@@ -1829,25 +1900,24 @@ public class HomeActivity extends Activity {
      *                 chosen by the viewer's rule for disagreements
      */
     void mergeFromHousehold(JSONObject theirs, JSONObject settings) {
-        boolean changed = settings.length() > 0;
-        String historyBefore = library.export();
+        boolean set = settings.length() > 0, changed;
+        String before = library.face() + Progress.of(this).face();
         String guideBefore = prefs.epgUrl() + "|" + prefs.epgGroup() + "|" + prefs.epgFavourites();
         try {
-            String positionsBefore = Progress.of(this).export();
-            if (changed) prefs.importSettings(settings);
-            changed |= mergeData(theirs, true) > 0;
-            changed |= !positionsBefore.equals(Progress.of(this).export());
-            changed |= !historyBefore.equals(library.export()); // history counts too, though it adds nothing "new"
+            if (set) prefs.importSettings(settings);
+            changed = mergeData(theirs, true) > 0;
+            // History counts too, though it adds nothing "new". How far into a film somebody is on
+            // another device doesn't: that is saved every few seconds while they watch.
+            changed |= !before.equals(library.face() + Progress.of(this).face());
         } catch (JSONException | RuntimeException garbled) {
             return;
         }
         adoptAddons(theirs.optJSONArray("addons"));
-        changed |= followAddonSwitches(theirs);
-        if (!changed) return;
-        if (settings.length() > 0) { Ui.applyTheme(prefs); applyLook(); }
-        libraryChanged(false);
+        boolean switched = followAddonSwitches(theirs);
+        if (!set && !changed && !switched) return;
+        if (set) { Ui.applyTheme(prefs); applyLook(); }
         renderPreservingScroll();
-        for (Overlay page : pages) page.rebuild();
+        rebuildPages(set || switched);
         if (!guideBefore.equals(prefs.epgUrl() + "|" + prefs.epgGroup() + "|" + prefs.epgFavourites())) guide.changedElsewhere();
     }
 
@@ -1859,7 +1929,7 @@ public class HomeActivity extends Activity {
      * @return true if a switch was changed
      */
     private boolean followAddonSwitches(JSONObject theirs) {
-        if (household.rule() != HouseholdSync.THEIRS) return false;
+        if (household.rule() != HouseholdSync.THEIRS || theirs.optInt("rule") == HouseholdSync.THEIRS) return false; // both giving way would swap them back and forth for ever
         JSONArray has = theirs.optJSONArray("addons"), off = theirs.optJSONArray("addonsOff");
         if (has == null || off == null) return false; // an older version on the other device: nothing said about switches
         Set<String> theirsAll = new HashSet<>(), theirsOff = new HashSet<>();
@@ -1896,7 +1966,7 @@ public class HomeActivity extends Activity {
                 try { Addons.of(this).install(link); any = true; }
                 catch (IOException | JSONException | RuntimeException unreachable) { /* tried again at the next swap */ }
             }
-            if (any) main.post(() -> { renderPreservingScroll(); for (Overlay page : pages) page.rebuild(); });
+            if (any) main.post(() -> { renderPreservingScroll(); rebuildPages(overlay instanceof SettingsScreen); });
         }, "phonetv-home-addons").start();
     }
 
@@ -2386,7 +2456,7 @@ public class HomeActivity extends Activity {
                 insetsWaiting = false;
                 insetTop = t; insetBottom = b; insetLeft = l; insetRight = r;
                 // Rebuild after the insets pass finishes rather than mutating the tree mid-dispatch.
-                main.post(() -> { render(); for (Overlay page : pages) page.rebuild(); });
+                main.post(() -> { renderPreservingScroll(); rebuildPages(true); });
             }
             return in;
         });
@@ -2442,7 +2512,7 @@ public class HomeActivity extends Activity {
         if (!Features.on(this, Features.MOVIES)) return; // nothing to fetch for a launcher by itself
         catalog.refresh((error, usedCacheOnly) -> {
             if (usedCacheOnly) toast(getString(R.string.offline_cached));
-            renderPreservingScroll();
+            news();
         });
         refreshPlex();
         refreshTrakt();
@@ -2764,7 +2834,7 @@ public class HomeActivity extends Activity {
         io.execute(() -> {
             try {
                 final List<MediaItem> c = server.row(true), r = server.row(false);
-                main.post(() -> { mediaContinue = c; mediaRecent = r; renderPreservingScroll(); });
+                main.post(() -> { mediaContinue = c; mediaRecent = r; news(); });
             } catch (IOException | JSONException | RuntimeException away) { /* the rows stay as they were until it answers */ }
         });
     }
@@ -2805,11 +2875,11 @@ public class HomeActivity extends Activity {
                 recent = plex.recentlyAdded();
             } catch (IOException | JSONException e) {
                 final String reason = CatalogRepository.describe(e);
-                main.post(() -> { plexError = reason; renderPreservingScroll(); });
+                main.post(() -> { plexError = reason; news(); });
                 return;
             }
             final List<MediaItem> c = cont, r = recent;
-            main.post(() -> { plexContinue = c; plexRecent = r; plexError = null; renderPreservingScroll(); });
+            main.post(() -> { plexContinue = c; plexRecent = r; plexError = null; news(); });
         });
     }
 
@@ -2845,7 +2915,7 @@ public class HomeActivity extends Activity {
             List<String> errors = new ArrayList<>();
             List<TraktClient.TraktRow> rows = trakt.isConfigured() ? trakt.fetchAll(errors) : new ArrayList<>();
             rows.addAll(simkl.rows(errors));
-            main.post(() -> { traktRows = rows; traktErrors = errors; renderPreservingScroll(); });
+            main.post(() -> { traktRows = rows; traktErrors = errors; news(); });
         });
     }
 
@@ -2857,6 +2927,39 @@ public class HomeActivity extends Activity {
     // ====================================================================== render
 
     private final Runnable restedRender = this::renderPreservingScroll;
+
+    /** What the page on screen was drawn from. */
+    private String drawnFrom = "";
+
+    /**
+     * Something came back from the network. At a start that happens half a dozen times within a few
+     * seconds, and usualy with what was already on show, so the page is only drawn again for a
+     * real difference, and once for all that arrive together.
+     */
+    void news() {
+        main.removeCallbacks(newsDraw);
+        main.postDelayed(newsDraw, 400);
+    }
+
+    private final Runnable newsDraw = () -> { if (!drawnFrom.equals(pageIsFrom())) renderPreservingScroll(); };
+
+    private String pageIsFrom() {
+        StringBuilder s = new StringBuilder(4096);
+        for (String key : new String[]{CatalogRepository.MOVIES, CatalogRepository.SHOWS, CatalogRepository.TOP_RATED}) faces(s, catalog.get(key));
+        faces(s, moodItems); faces(s, plexContinue); faces(s, plexRecent); faces(s, mediaContinue); faces(s, mediaRecent); faces(s, traktPaused);
+        for (TraktClient.TraktRow row : traktRows) faces(s.append(row.title), row.items);
+        for (Map.Entry<String, List<MediaItem>> row : addonRows.entrySet()) faces(s.append(row.getKey()), row.getValue());
+        for (Map.Entry<String, List<MediaItem>> row : serviceRows.entrySet()) faces(s.append(row.getKey()), row.getValue());
+        return s.append(traktErrors).append(plexError).append(moodLoading).append(catalog.lastError()).toString();
+    }
+
+    private static void faces(StringBuilder s, List<MediaItem> items) {
+        for (MediaItem m : items) {
+            s.append(m.id).append('|').append(m.title).append('|').append(m.subtitle).append('|').append(m.rating).append('|')
+                    .append(m.posterRef).append('|').append(m.backdropRef).append('|').append(m.progressPercent).append('\n');
+        }
+        s.append('#');
+    }
 
     void renderPreservingScroll() {
         // Rebuilding the page while someone is moving along it drops frames and can steal the card
@@ -2894,6 +2997,10 @@ public class HomeActivity extends Activity {
         View had = focused();
         Object key = had == null ? null : had.getTag(R.id.focus_key);
         restoreFocusKey = key instanceof String ? (String) key : null;
+        final Place stood = placeIn(home);
+        placeKept = stood != null;
+        drawnFrom = pageIsFrom();
+        if (drawnFor == null) drawnFor = new Configuration(getResources().getConfiguration());
         focusTargets.clear();
         guide.forgetCards();
         rowSeq = 0;
@@ -2961,7 +3068,11 @@ public class HomeActivity extends Activity {
         if (restoreFocusKey != null && restoreFocusKey.startsWith("tab:") && !restoreFocusKey.equals("tab:" + tab)) restoreFocusKey = "tab:" + tab;
         View target = restoreFocusKey == null ? null : focusTarget(restoreFocusKey);
         if (target != null) target.post(target::requestFocus);
+        else if (stood != null) home.post(() -> { if (overlay == null) stood.back(); }); // what it was on is gone or has no name: what stands there now
     }
+
+    /** The remote was somewhere on the page being replaced, so the banner doesn't claim it. */
+    private boolean placeKept;
 
     private void buildMediaTab(LinearLayout column) {
         List<MediaItem> movies = catalog.get(CatalogRepository.MOVIES);
@@ -3243,7 +3354,7 @@ public class HomeActivity extends Activity {
             List<MediaItem> found = new ArrayList<>();
             try { if (trakt.signedIn()) found.addAll(trakt.paused()); } catch (IOException | JSONException | RuntimeException ignored) { }
             try { found.addAll(simkl.paused()); } catch (IOException | JSONException | RuntimeException ignored) { }
-            main.post(() -> { traktPaused = found; if (tab == TAB_FOR_YOU) renderPreservingScroll(); });
+            main.post(() -> { traktPaused = found; if (tab == TAB_FOR_YOU) news(); });
         });
     }
 
@@ -3276,8 +3387,8 @@ public class HomeActivity extends Activity {
                 addonRowsLoading = false;
                 addonRows.clear();
                 addonRows.putAll(found);
-                if (tab == TAB_MOVIES || tab == TAB_SHOWS) renderPreservingScroll();
-                else if (tab == TAB_FOR_YOU && prefs.rowShown(ROW_SERVICES) && !Services.mine(prefs, this::hasApp).isEmpty()) renderPreservingScroll();
+                if (tab == TAB_MOVIES || tab == TAB_SHOWS) news();
+                else if (tab == TAB_FOR_YOU && prefs.rowShown(ROW_SERVICES) && !Services.mine(prefs, this::hasApp).isEmpty()) news();
             });
         });
     }
@@ -3334,7 +3445,7 @@ public class HomeActivity extends Activity {
             }
             main.post(() -> {
                 serviceRows.put(o.name, both);
-                if (!both.isEmpty() && tab == TAB_FOR_YOU) renderPreservingScroll();
+                if (!both.isEmpty() && tab == TAB_FOR_YOU) news();
             });
         });
     }
@@ -3584,7 +3695,7 @@ public class HomeActivity extends Activity {
         focusKey(details, "hero:details");
         focusKey(tune, "hero:tune");
         for (View b : new View[]{watch, details, tune}) b.setNextFocusUpId(selectedChipId);
-        if (!heroItems.isEmpty() && restoreFocusKey == null && autoFocusHero && (tvDevice || !root.isInTouchMode())) watch.post(watch::requestFocus);
+        if (!heroItems.isEmpty() && restoreFocusKey == null && !placeKept && autoFocusHero && (tvDevice || !root.isInTouchMode())) watch.post(watch::requestFocus);
 
         // Dots with previous/next arrows for mouse users (BlueStacks, Chromebooks).
         LinearLayout pager = new LinearLayout(this);

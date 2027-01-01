@@ -119,6 +119,10 @@ final class SettingsScreen implements Overlay {
         redrawing = true;
         // A rebuild (a new colour, a new size) replaces the page; it should come back where it was.
         if (paneScroll != null) keepAt = paneScroll.getScrollY();
+        // So should the remote, on a section or on an option, pressed before or only passed over.
+        View on = a.focused();
+        boolean onTab = on != null && tabs.contains(on);
+        noteFocus(on);
         root.removeAllViews();
         root.setBackgroundColor(Ui.BG);
         tabs.clear();
@@ -152,6 +156,12 @@ final class SettingsScreen implements Overlay {
 
         styleTabs();
         fillPane();
+        if (onTab && a.usingRemote()) { redrawing = true; tabs.get(section).requestFocus(); redrawing = false; }
+    }
+
+    /** The option the remote is on is the one to come back to. */
+    private void noteFocus(View on) {
+        for (Map.Entry<String, View> c : controls.entrySet()) if (on != null && HomeActivity.isInside(on, c.getValue())) { lastUsed = c.getKey(); return; }
     }
 
     /** Sideways: title, the sections, and Done at the bottom. */
@@ -269,6 +279,7 @@ final class SettingsScreen implements Overlay {
         View focused = a.focused();
         boolean hadFocus = focused != null && HomeActivity.isInside(focused, root);
         boolean inTabs = hadFocus && tabs.contains(focused);
+        if (hadFocus) noteFocus(focused);
         // Emptying the page drops it to the top; remember where it was, so a choice made
         // half-way down doesn't send the viewer back up to find their place.
         if (keepAt < 0) keepAt = paneScroll.getScrollY();

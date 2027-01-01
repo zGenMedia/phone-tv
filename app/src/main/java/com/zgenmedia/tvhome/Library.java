@@ -476,6 +476,13 @@ final class Library {
     /** Everything kept here, as written to disk; used for a setup backup. */
     String export() { try { return snapshot(); } catch (JSONException e) { return "{}"; } }
 
+    /** What a page shows of it. Notes on what was removed are left out: they change without anything to see. */
+    String face() {
+        StringBuilder s = new StringBuilder().append(titles.keySet()).append(people.keySet()).append(companies.keySet()).append(ticks.keySet());
+        for (Watch w : watched) s.append(w.key()).append('@').append(w.at).append('x').append(w.times).append('\n');
+        return s.toString();
+    }
+
     /**
      * Folds in a library from a setup backup. Nothing already here is lost: titles and actors
      * are added, and a play both sides know keeps the larger count and the later date.

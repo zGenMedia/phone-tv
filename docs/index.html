@@ -38,7 +38,7 @@
   "applicationSubCategory": "Launcher",
   "operatingSystem": "Android 7.1+; Android TV; Google TV; Fire OS 6+; Windows 10 and 11; macOS; any modern web browser",
   "screenshot": ["https://zgenmedia.github.io/phone-tv/assets/screens/pc-bluestacks-landscape.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/phone-portrait.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/details-page.jpg", "https://zgenmedia.github.io/phone-tv/assets/screens/settings-page.jpg"],
-  "softwareVersion": "1.0.0",
+  "softwareVersion": "1.0.1",
   "fileSize": "7MB",
   "downloadUrl": "https://zgenmedia.github.io/phone-tv/downloads/PhoneTV.apk",
   "url": "https://zgenmedia.github.io/phone-tv/",
@@ -396,7 +396,7 @@ footer .legal{margin-top:22px;color:var(--mute);font-size:13.5px;max-width:110ch
   <div class="hero">
     <div class="wrap">
       <div>
-        <span class="badge"><i></i>Free and open source, version 1.0.0</span>
+        <span class="badge"><i></i>Free and open source, version 1.0.1</span>
         <h1>One TV home screen. Every screen you own.</h1>
         <p class="lead">Phone TV is a lean-back launcher and media suite for the devices already in your house: an old Android phone, a Shield or Fire TV, a Windows PC, a Mac, or a browser tab. Your apps, your add-ons, Plex, Live TV and one library that follows you.</p>
         <div class="row">
@@ -840,6 +840,12 @@ $ cd phone-tv && ./gradlew assembleRelease</pre>
       </div>
       <div class="box">
       <div class="log">
+<h3>v1.0.1 <span>January 2027</span></h3><ul>
+  <li><b>The remote stays where you left it.</b> A few seconds after a start, and now and then after that, the page could flash and the remote jumped back: to the section list in Settings, or to the start of the home screen. It now stays on what it was on.</li>
+  <li><b>The page is only drawn again when there is something new.</b> Another of your devices playing a film, a Bluetooth remote waking up, or the same rows arriving again from the network no longer redraw the screen, and news that arrives together is shown in one go.</li>
+  <li><b>Devices that share settings settle down.</b> Two devices that were both set to follow the other could swap the same setting back and forth every minute. The newest choice now wins.</li>
+  <li><b>The web version keeps your place too.</b> Coming back to the tab no longer sends a signed-in page back to the top.</li>
+</ul>
 <h3>v1.0.0 <span>January 2027</span></h3><ul>
   <li><b>Everything that turns up comes in from the right.</b> Questions, messages, menus and notices all slide in from the right edge and go back out the same way, on every version. On a TV or computer they stay on that side, so you can still see the page behind.</li>
   <li><b>Phone TV for your other screens.</b> Switch it on under Settings, Live TV, and your TV box, phone or computer gives the web version to the other screens on your Wi-Fi and fetches the channels for them. An iPhone or laptop can then play providers that refuse web pages. Scan the picture to open it.</li>

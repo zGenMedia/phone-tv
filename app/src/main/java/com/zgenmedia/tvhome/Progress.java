@@ -207,6 +207,13 @@ final class Progress {
         try { return snapshot(); } catch (JSONException e) { return "[]"; }
     }
 
+    /** What is part-way and in wich order, without how far along each is. */
+    synchronized String face() {
+        StringBuilder s = new StringBuilder();
+        for (Entry e : recent()) s.append(e.id).append('|').append(e.episodeId).append('|').append(e.finished()).append('\n');
+        return s.toString();
+    }
+
     /**
      * Adds another device's positions to this one. Nothing here is removed: a title both
      * sides know keeps whichever position was saved more recently.
