@@ -40,7 +40,7 @@ Phone TV is a free, open-source suite that brings a TV-style launcher, a media l
 | **TV box or stick** (Shield, Google TV, Fire TV) | The same app with full remote support, in front of the stock home screen | Sideload the same APK |
 | **Windows PC** | A full-screen launcher for your programs and games, with the library, player and Live TV. No emulator. Installer or portable zip. Updates from inside the app | [Download page](https://zgenmedia.github.io/phone-tv/download.html) |
 | **Mac** (Apple chip or Intel) | The same for your Mac apps and games. No emulator. Updates from inside the app | [Download page](https://zgenmedia.github.io/phone-tv/download.html) |
-| **Any browser** | Catalog, library and Trakt, with Watch opening Netflix, Prime Video and the other services you have, plus your own add-ons. Live TV from your own playlists, where the provider allows web pages. Laid out for phones, tablets and desktops. Nothing to install | [Open the web version](https://zgenmedia.github.io/phone-tv/app/) |
+| **Any browser** | Catalog, library and Trakt, with Watch opening Netflix, Prime Video and the other services you have, plus your own add-ons. Live TV from your own playlists, straight from providers that allow web pages, or through another Phone TV at home. Laid out for phones, tablets and desktops. Nothing to install | [Open the web version](https://zgenmedia.github.io/phone-tv/app/) |
 
 Three ways people use it:
 
