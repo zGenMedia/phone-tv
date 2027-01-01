@@ -90,6 +90,11 @@ final class LiveTv {
         int hidden = tv.hiddenCount();
         if (hidden > 0) addChip(bar, a.getString(R.string.live_hidden, hidden), "live:hidden", () -> a.showPage(new LiveScreen(a, this, LiveScreen.HIDDEN, "")));
 
+        for (Iptv.Source s : tv.sources()) if (Iptv.endsSoon(s)) {
+            TextView end = ui.label(s.name + "  ·  " + Iptv.endsLine(a, s), 13, 0xFFFFC46B, Ui.MEDIUM);
+            end.setPadding(a.gutter(), ui.dp(6), ui.dp(20), ui.dp(4));
+            column.addView(end);
+        }
         for (Iptv.Source s : tv.sources()) {
             if (tv.isLoading(s.id)) column.addView(loadingLine(s));
             else if (!s.error.isEmpty()) column.addView(problem(s));
@@ -328,6 +333,8 @@ final class LiveTv {
             says.add(a.getString(R.string.live_forget_recent)); does.add(() -> { tv.forgetRecent(c); after.run(); });
             says.add(a.getString(R.string.live_forget_all)); does.add(() -> { tv.forgetRecent(null); after.run(); });
         }
+        if (fav) { says.add(a.getString(R.string.live_move_fav)); does.add(() -> mover(c.name, by -> tv.moveFavorite(c, by), null, after)); }
+        says.add(a.getString(R.string.live_move)); does.add(() -> mover(c.name, by -> tv.move(c, by), tv.isMoved(c.group) ? () -> tv.ownOrder(c.group) : null, after));
         says.add(a.getString(R.string.live_hide_channel)); does.add(() -> { tv.hide(c, true); a.toast(a.getString(R.string.live_hidden_one, c.name)); after.run(); });
         says.add(a.getString(R.string.cancel)); does.add(null);
         a.showNotice(c.name, c.group, says.toArray(new String[0]), does.toArray(new Runnable[0]));
@@ -392,13 +399,29 @@ final class LiveTv {
                     final Iptv.Group g = groups.get(which);
                     a.showNotice(g.name, a.getResources().getQuantityString(R.plurals.live_channels, g.channels.size(), g.channels.size()),
                             new String[]{a.getString(R.string.live_open_guide), a.getString(R.string.live_hide_group), a.getString(g.locked ? R.string.live_unlock : R.string.live_lock),
-                                    a.getString(R.string.live_keep_only), a.getString(R.string.cancel)},
+                                    a.getString(R.string.live_move_group), a.getString(R.string.live_keep_only), a.getString(R.string.cancel)},
                             new Runnable[]{() -> { if (g.locked) withPin(() -> openGuide(g.name)); else openGuide(g.name); },
                                     () -> { Iptv.of(a).hideGroup(g.name, true); a.renderPreservingScroll(); },
                                     () -> withPin(() -> { Iptv.of(a).lock(g.name, !g.locked); a.renderPreservingScroll(); }),
+                                    () -> mover(g.name, by -> Iptv.of(a).moveGroup(g.name, by), Iptv.of(a).isMoved(g.name) ? () -> Iptv.of(a).ownOrder(g.name) : null, a::renderPreservingScroll),
                                     this::keepOnly, null});
                 })
                 .setNegativeButton(R.string.close, null).show();
+    }
+
+    /** Up, down or to the top, as often as it takes: the box stays until it is closed. */
+    void mover(String name, java.util.function.IntConsumer move, Runnable own, Runnable after) {
+        List<String> says = new ArrayList<>();
+        says.add(a.getString(R.string.live_move_up)); says.add(a.getString(R.string.live_move_down)); says.add(a.getString(R.string.live_move_top));
+        if (own != null) says.add(a.getString(R.string.live_move_own));
+        final android.app.AlertDialog d = new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(a.getString(R.string.live_move_title, name))
+                .setItems(says.toArray(new String[0]), null).setNegativeButton(R.string.close, null).create();
+        d.show();
+        d.getListView().setOnItemClickListener((l, v, which, id) -> {
+            new LiveSet(a).set("sort", Iptv.AS_LISTED); // an order of one's own needs the list as it is kept
+            if (which == 3) { own.run(); d.dismiss(); } else move.accept(which == 0 ? -1 : which == 1 ? 1 : 0);
+            after.run();
+        });
     }
 
     void openGroup(String name, boolean locked) {
@@ -522,7 +545,7 @@ final class LiveTv {
         for (int i = 0; i < all.size(); i++) {
             Iptv.Source s = all.get(i);
             String when = s.loaded == 0 ? a.getString(R.string.live_never) : android.text.format.DateUtils.getRelativeTimeSpanString(s.loaded).toString();
-            names[i] = s.name + "\n" + a.getResources().getQuantityString(R.plurals.live_channels, s.channels, s.channels) + "  ·  " + when;
+            names[i] = s.name + "\n" + a.getResources().getQuantityString(R.plurals.live_channels, s.channels, s.channels) + "  ·  " + when + (s.ends > 0 ? "  ·  " + Iptv.endsLine(a, s) : "");
         }
         names[all.size()] = a.getString(R.string.live_add);
         new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_playlists)

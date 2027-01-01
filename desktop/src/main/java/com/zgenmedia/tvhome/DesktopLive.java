@@ -364,6 +364,7 @@ final class DesktopLive {
                 if (s == null || s.key.startsWith("*")) return;
                 ContextMenu m = new ContextMenu();
                 item(m, app.ctx.getString(R.string.live_hide_group), () -> hideGroup(s.name));
+                item(m, app.ctx.getString(R.string.live_move_group), () -> mover(s.name, by -> tv.moveGroup(s.name, by), tv.isMoved(s.name) ? () -> tv.ownOrder(s.name) : null));
                 lockItem(m, s.name);
                 m.show(this, e.getScreenX(), e.getScreenY());
             });
@@ -536,6 +537,8 @@ final class DesktopLive {
             item(m, app.ctx.getString(R.string.live_forget_recent), () -> { tv.forgetRecent(c); rebuild(); });
             item(m, app.ctx.getString(R.string.live_forget_all), () -> { tv.forgetRecent(null); rebuild(); });
         }
+        if (favorites.contains(c.key)) item(m, app.ctx.getString(R.string.live_move_fav), () -> mover(c.name, by -> tv.moveFavorite(c, by), null));
+        item(m, app.ctx.getString(R.string.live_move), () -> mover(c.name, by -> tv.move(c, by), tv.isMoved(c.group) ? () -> tv.ownOrder(c.group) : null));
         item(m, app.ctx.getString(R.string.live_hide_channel), () -> { tv.hide(c, true); app.say(c.name + " is hidden. Groups brings it back."); rebuild(); });
         if (!c.group.isEmpty()) {
             item(m, app.ctx.getString(R.string.live_hide_group), () -> hideGroup(c.group));
@@ -593,12 +596,22 @@ final class DesktopLive {
         shade[0] = app.sheet(text(app.ctx.getString(R.string.live_only_title), "h2"), choices);
     }
 
+    /** Up, down or to the top, as often as it takes: the box stays until it is closed. */
+    private void mover(String name, java.util.function.IntConsumer move, Runnable own) {
+        HBox ways = new HBox(8);
+        int[] by = {-1, 1, 0}, said = {R.string.live_move_up, R.string.live_move_down, R.string.live_move_top};
+        for (int i = 0; i < 3; i++) { final int to = by[i]; ways.getChildren().add(app.pill(app.ctx.getString(said[i]), () -> { new LiveSet(app.ctx).set("sort", Iptv.AS_LISTED); move.accept(to); rebuild(); })); }
+        if (own != null) ways.getChildren().add(app.pill(app.ctx.getString(R.string.live_move_own), () -> { own.run(); rebuild(); }));
+        app.sheet(text(app.ctx.getString(R.string.live_move_title, name), "h2"), ways);
+        Platform.runLater(() -> ways.getChildren().get(0).requestFocus());
+    }
+
     private void playlists() {
         VBox lines = new VBox(14);
         StackPane[] shade = new StackPane[1];
         for (Iptv.Source s : tv.sources()) {
             String state = !s.error.isEmpty() ? s.error : s.loaded == 0 ? app.ctx.getString(R.string.live_never)
-                    : String.format("%,d channels, loaded %s", s.channels, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(new Date(s.loaded)));
+                    : String.format("%,d channels, loaded %s", s.channels, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(new Date(s.loaded))) + (s.ends > 0 ? "\n" + Iptv.endsLine(app.ctx, s) : "");
             lines.getChildren().add(new VBox(8, text(s.name, null), text(state, "dim"), new HBox(8,
                     app.pill(app.ctx.getString(R.string.live_edit), () -> { app.root.getChildren().remove(shade[0]); edit(s); }),
                     app.pill("Remove", () -> {

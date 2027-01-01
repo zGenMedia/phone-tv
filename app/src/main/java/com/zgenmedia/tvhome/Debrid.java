@@ -23,7 +23,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * The viewer's own download service: Real-Debrid, TorBox or Premiumize.
+ * The viewer's own download service: Real-Debrid, TorBox, Premiumize, AllDebrid or Debrid-Link.
  *
  * An add-on that finds a torrent hands over only its hash. With a service signed in, the
  * hash goes to the service, which already holds the file if anyone has asked for it before,
@@ -38,8 +38,8 @@ import org.json.JSONObject;
  */
 final class Debrid {
 
-    static final String REAL_DEBRID = "realdebrid", TORBOX = "torbox", PREMIUMIZE = "premiumize";
-    static final String[] SERVICES = {REAL_DEBRID, TORBOX, PREMIUMIZE};
+    static final String REAL_DEBRID = "realdebrid", TORBOX = "torbox", PREMIUMIZE = "premiumize", ALLDEBRID = "alldebrid", DEBRIDLINK = "debridlink";
+    static final String[] SERVICES = {REAL_DEBRID, TORBOX, PREMIUMIZE, ALLDEBRID, DEBRIDLINK};
 
     // Not final: the tests stand a pretend service in for each of these.
     static String RD = "https://api.real-debrid.com/rest/1.0/", RD_AUTH = "https://api.real-debrid.com/oauth/v2/";
@@ -47,6 +47,7 @@ final class Debrid {
     private static final String RD_OPEN_CLIENT = "X245A4XAIBGVM";
     static String TB = "https://api.torbox.app/v1/api/";
     static String PM = "https://www.premiumize.me/api/";
+    static String AD = "https://api.alldebrid.com/v4/", DL = "https://debrid-link.com/api/v2/";
     private static final int TIMEOUT_MS = 20_000;
     private static final long LINK_GOOD_FOR_MS = 30 * 60_000L;
 
@@ -55,6 +56,8 @@ final class Debrid {
             case REAL_DEBRID: return "Real-Debrid";
             case TORBOX: return "TorBox";
             case PREMIUMIZE: return "Premiumize";
+            case ALLDEBRID: return "AllDebrid";
+            case DEBRIDLINK: return "Debrid-Link";
             default: return service;
         }
     }
@@ -64,12 +67,14 @@ final class Debrid {
         switch (service) {
             case REAL_DEBRID: return "real-debrid.com/apitoken";
             case TORBOX: return "torbox.app/settings";
+            case ALLDEBRID: return "alldebrid.com/apikeys";
+            case DEBRIDLINK: return "debrid-link.com/webapp/apikey";
             default: return "premiumize.me/account";
         }
     }
 
     /** Signing in with a short code on another device, where the service offers it to any app. */
-    static boolean hasCodeSignIn(String service) { return !PREMIUMIZE.equals(service); }
+    static boolean hasCodeSignIn(String service) { return REAL_DEBRID.equals(service) || TORBOX.equals(service); }
 
     /** The service has no copy of this file, so it can't be played from there right now. */
     static final class NotHeld extends IOException {
@@ -184,11 +189,31 @@ final class Debrid {
             JSONObject data = a.json().optJSONObject("data");
             return data == null ? name(service) : data.optString("email", name(service));
         }
+        if (ALLDEBRID.equals(service)) {
+            Answer a = get(AD + "user", key);
+            mustBeLetIn(a);
+            JSONObject o = a.json(), data = o.optJSONObject("data"), user = data == null ? null : data.optJSONObject("user");
+            if (!"success".equals(o.optString("status")) || user == null) throw new Refused(said(o));
+            return user.optString("username", name(service));
+        }
+        if (DEBRIDLINK.equals(service)) {
+            Answer a = get(DL + "account/infos", key);
+            mustBeLetIn(a);
+            JSONObject o = a.json(), user = o.optJSONObject("value");
+            if (!o.optBoolean("success") || user == null) throw new Refused(said(o));
+            return user.optString("username", user.optString("email", name(service)));
+        }
         Answer a = get(PM + "account/info", key);
         mustBeLetIn(a);
         JSONObject o = a.json();
         if (!a.ok() || !"success".equals(o.optString("status"))) throw new Refused(o.optString("message", "the service refused the key"));
         return o.optString("customer_id", name(service));
+    }
+
+    private static String said(JSONObject o) {
+        JSONObject e = o.optJSONObject("error");
+        String why = e == null ? o.optString("error") : e.optString("message");
+        return why.isEmpty() ? "the service refused the key" : why;
     }
 
     /** A short code the viewer types on the service's site, from a phone or a computer. */
@@ -318,6 +343,8 @@ final class Debrid {
             switch (service) {
                 case REAL_DEBRID: return viaRealDebrid(prefs, w);
                 case TORBOX: return viaTorBox(prefs.debridKey(TORBOX), w);
+                case ALLDEBRID: return viaAllDebrid(prefs.debridKey(ALLDEBRID), w);
+                case DEBRIDLINK: return viaDebridLink(prefs.debridKey(DEBRIDLINK), w);
                 default: return viaPremiumize(prefs.debridKey(PREMIUMIZE), w);
             }
         } catch (JSONException odd) {
@@ -409,6 +436,67 @@ final class Debrid {
         String url = pick < 0 ? "" : files.getJSONObject(pick).optString("link");
         if (url.isEmpty()) throw new NotHeld("no video in the torrent");
         return new Link(url, paths.get(pick), PREMIUMIZE);
+    }
+
+    private static Link viaAllDebrid(String key, Wanted w) throws IOException, JSONException {
+        Answer a = form(AD + "magnet/upload", key, "magnets[]", w.magnet());
+        mustBeLetIn(a);
+        JSONObject data = a.json().optJSONObject("data");
+        JSONArray took = data == null ? null : data.optJSONArray("magnets");
+        JSONObject magnet = took == null ? null : took.optJSONObject(0);
+        String id = magnet == null ? "" : magnet.optString("id");
+        if (id.isEmpty()) throw new NotHeld("AllDebrid wouldn't take the torrent");
+        boolean kept = false;
+        try {
+            if (!magnet.optBoolean("ready")) throw new NotHeld("AllDebrid doesn't have it yet");
+            JSONObject held = form(AD + "magnet/files", key, "id[]", id).json().optJSONObject("data");
+            JSONArray which = held == null ? null : held.optJSONArray("magnets");
+            List<String> paths = new ArrayList<>(), links = new ArrayList<>();
+            List<Long> sizes = new ArrayList<>();
+            if (which != null && which.optJSONObject(0) != null) branch(which.optJSONObject(0).optJSONArray("files"), "", paths, sizes, links);
+            int pick = choose(paths, sizes, w);
+            if (pick < 0) throw new NotHeld("no video in the torrent");
+            JSONObject open = form(AD + "link/unlock", key, "link", links.get(pick)).json().optJSONObject("data");
+            String url = open == null ? "" : open.optString("link");
+            if (!url.startsWith("http")) throw new NotHeld("AllDebrid gave no link");
+            kept = true;
+            return new Link(url, paths.get(pick), ALLDEBRID);
+        } finally {
+            if (!kept) try { form(AD + "magnet/delete", key, "id", id); } catch (IOException tidyLater) { /* harmless */ }
+        }
+    }
+
+    /** AllDebrid lists files as folders inside folders: n the name, s the size, l the link, e what a folder holds. */
+    private static void branch(JSONArray in, String at, List<String> paths, List<Long> sizes, List<String> links) {
+        for (int i = 0; in != null && i < in.length(); i++) {
+            JSONObject f = in.optJSONObject(i);
+            if (f == null) continue;
+            String path = at + "/" + f.optString("n");
+            if (f.optJSONArray("e") != null) branch(f.optJSONArray("e"), path, paths, sizes, links);
+            else if (!f.optString("l").isEmpty()) { paths.add(path); sizes.add(f.optLong("s")); links.add(f.optString("l")); }
+        }
+    }
+
+    private static Link viaDebridLink(String key, Wanted w) throws IOException, JSONException {
+        Answer a = form(DL + "seedbox/add", key, "url", w.magnet(), "async", "true");
+        mustBeLetIn(a);
+        JSONObject held = a.json().optJSONObject("value");
+        if (held == null) throw new NotHeld("Debrid-Link wouldn't take the torrent");
+        boolean kept = false;
+        try {
+            JSONArray files = held.optJSONArray("files");
+            if (held.optInt("downloadPercent") < 100 || files == null) throw new NotHeld("Debrid-Link doesn't have it yet");
+            List<String> paths = new ArrayList<>();
+            List<Long> sizes = new ArrayList<>();
+            for (int i = 0; i < files.length(); i++) { paths.add(files.getJSONObject(i).optString("name")); sizes.add(files.getJSONObject(i).optLong("size")); }
+            int pick = choose(paths, sizes, w);
+            String url = pick < 0 ? "" : files.getJSONObject(pick).optString("downloadUrl");
+            if (!url.startsWith("http")) throw new NotHeld("no video in the torrent");
+            kept = true;
+            return new Link(url, paths.get(pick), DEBRIDLINK);
+        } finally {
+            if (!kept) try { send("DELETE", DL + "seedbox/" + held.optString("id") + "/remove", key, null, null); } catch (IOException tidyLater) { /* harmless */ }
+        }
     }
 
     private static final String[] VIDEO = {".mkv", ".mp4", ".avi", ".m4v", ".mov", ".ts", ".m2ts", ".webm", ".wmv", ".mpg", ".mpeg", ".flv"};

@@ -740,6 +740,17 @@
     <string name="live_hide_group">Hide this group</string>
     <string name="live_lock">Lock with a PIN</string>
     <string name="live_unlock">Unlock</string>
+    <string name="live_ends">Ends %1$s</string>
+    <string name="live_ends_soon">Ends %1$s, %2$d days left</string>
+    <string name="live_ended">Ended %1$s</string>
+    <string name="live_move">Move in its group</string>
+    <string name="live_move_fav">Move in favorites</string>
+    <string name="live_move_group">Move this group</string>
+    <string name="live_move_title">Move %1$s</string>
+    <string name="live_move_up">Up one</string>
+    <string name="live_move_down">Down one</string>
+    <string name="live_move_top">To the top</string>
+    <string name="live_move_own">Provider\'s own order</string>
     <string name="live_keep_only">Choose which groups to show</string>
     <string name="live_keep_only_title">Groups to show</string>
     <string name="live_pin_set">Choose a PIN</string>
@@ -862,7 +873,7 @@
     <string name="set_torrent_sharing">Share while a torrent plays</string>
     <string name="set_torrent_sharing_hint">Off: as little as possible is sent back to other people (a torrent can\'t send nothing at all). On: pieces are shared freely while it plays, which can make it load faster.</string>
     <string name="guide_debrid">Use a download service</string>
-    <string name="guide_debrid_how">Real-Debrid, TorBox and Premiumize are paid services that fetch files on their own servers and give you an ordinary link. Signed in to one, anything your add-ons find as a torrent is played from the service; this device doesn\'t join the torrent.\n\n1. Settings › Sources › Download service and torrents, and pick your service.\n2. Sign in with a code (Real-Debrid, TorBox) or with your key.\n\nPlay torrents on this device decides what happens when the service doesn\'t have a file, or when you have no service: off skips it, on plays the torrent directly.</string>
+    <string name="guide_debrid_how">Real-Debrid, TorBox, Premiumize, AllDebrid and Debrid-Link are paid services that fetch files on their own servers and give you an ordinary link. Signed in to one, anything your add-ons find as a torrent is played from the service; this device doesn\'t join the torrent.\n\n1. Settings › Sources › Download service and torrents, and pick your service.\n2. Sign in with a code (Real-Debrid, TorBox) or with your key.\n\nPlay torrents on this device decides what happens when the service doesn\'t have a file, or when you have no service: off skips it, on plays the torrent directly.</string>
     <string name="set_setup_save">Save setup to a file</string>
     <string name="set_setup_save_hint">The same, as a file for Google Drive or a USB stick. Needs a file app; most TV devices have none, so sending is easier.</string>
     <string name="set_setup_restore">Restore setup from a file</string>

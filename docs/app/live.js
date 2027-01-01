@@ -180,6 +180,7 @@ window.PhoneTVLive = function (kit) {
     return ask('').then(function (who) {
       var u = who && who.user_info;
       if (!u || !num(u.auth)) throw problem('answer', hostOf(p) + ' didn\u2019t accept that name and password.');
+      p.ends = num(u.exp_date) * 1000 || 0; p.screens = num(u.max_connections) || 0;
       p.zone = who.server_info && who.server_info.timezone || '';
       if (u.status && !/^active$/i.test(u.status)) throw problem('answer', 'The account at ' + hostOf(p) + ' is ' + String(u.status).toLowerCase() + '.');
       return ask('&action=get_live_categories').catch(function () { return []; }); // channels with no group are still channels
@@ -365,7 +366,32 @@ window.PhoneTVLive = function (kit) {
   function groups() {
     var map = {}, order = [], hid = {}; store.hidden.forEach(function (k) { hid[k] = 1; });
     shown().forEach(function (c) { if (hid[c.key]) return; var g = groupOf(c); if (!map[g]) { map[g] = []; order.push(g); } map[g].push(c); });
+    var mine = store.order || {}; Object.keys(mine).forEach(function (g) { if (map[g]) map[g] = front(map[g], mine[g], function (c) { return c.key; }); });
+    order = front(order, store.groupOrder || [], function (g) { return g; });
     return order.filter(function (g) { return store.hiddenGroups.indexOf(g) < 0; }).map(function (g) { return { name: g, list: map[g] }; });
+  }
+  /** The ones moved by hand first, in that order; the rest as the provider lists them. */
+  function front(line, order, key) {
+    if (!order.length) return line;
+    var by = {}, out = []; line.forEach(function (x) { by[key(x)] = x; });
+    order.forEach(function (k) { if (by[k]) { out.push(by[k]); delete by[k]; } });
+    return out.concat(line.filter(function (x) { return by[key(x)]; }));
+  }
+  function shifted(line, k, by) {
+    var from = line.indexOf(k), to = by ? Math.max(0, Math.min(line.length - 1, from + by)) : 0; if (from < 0) return line;
+    line = line.slice(); line.splice(to, 0, line.splice(from, 1)[0]); return line.slice(0, Math.max(from, to) + 1);
+  }
+  /** Up, down or to the top, as often as it takes. move(by) keeps the new order; own() goes back to the provider's. */
+  function mover(name, move, own, box) {
+    var ways = el('div', 'actions');
+    [['Up one', -1], ['Down one', 1], ['To the top', 0]].forEach(function (w) { ways.appendChild(button('pill', w[0], function () { move(w[1]); keep(true); draw(box); })); });
+    notice('Move ' + name, ways, own ? [['Provider\u2019s own order', function () { own(); keep(true); draw(box); }]] : []);
+    ways.firstChild.focus();
+  }
+  function moveChannel(c, by) {
+    var g = groupOf(c), all = groups().filter(function (x) { return x.name === g; })[0]; if (!all) return;
+    var got = shifted(all.list.map(function (x) { return x.key; }), c.key, by); store.order = store.order || {};
+    store.order[g] = got.concat((store.order[g] || []).filter(function (k) { return got.indexOf(k) < 0; }));
   }
   function byKeys(keys) { return keys.map(function (k) { return byKey[k]; }).filter(function (c) { return c && !shut(groupOf(c)); }); }
   function listOf(g, all) {
@@ -667,7 +693,9 @@ window.PhoneTVLive = function (kit) {
     notice(c.name, body, [
       [store.favs.indexOf(c.key) >= 0 ? 'Remove from favorites' : 'Add to favorites', function () { favorite(c); draw(box); }],
       ['Another player', function () { notice(c.name, 'Open this channel in a player on this device.', kit.handOver(c.url, c.name)); }],
-      ['Hide channel', function () { if (store.hidden.indexOf(c.key) < 0) store.hidden.push(c.key); keep(); draw(box); }]].concat(store.recent.indexOf(c.key) < 0 ? [] : [
+      ['Move in its group', function () { mover(c.name, function (by) { moveChannel(c, by); }, (store.order || {})[groupOf(c)] && function () { delete store.order[groupOf(c)]; }, box); }]].concat(store.favs.indexOf(c.key) < 0 ? [] : [
+      ['Move in favorites', function () { mover(c.name, function (by) { var got = shifted(store.favs, c.key, by); store.favs = got.concat(store.favs.filter(function (k) { return got.indexOf(k) < 0; })); }, null, box); }]], [
+      ['Hide channel', function () { if (store.hidden.indexOf(c.key) < 0) store.hidden.push(c.key); keep(); draw(box); }]], store.recent.indexOf(c.key) < 0 ? [] : [
       ['Remove from Recent', function () { store.recent = store.recent.filter(function (k) { return k !== c.key; }); keep(true); draw(box); }],
       ['Clear Recent', function () { store.recent = []; keep(true); draw(box); }]]));
   }
@@ -675,6 +703,10 @@ window.PhoneTVLive = function (kit) {
     var real = group !== FAVS && group !== RECENT && group !== ALL, acts = [];
     if (real) {
       acts.push(['Hide this group', function () { store.hiddenGroups.push(group); keep(); draw(box); }]);
+      acts.push(['Move this group', function () {
+        var g = group; mover(label(g), function (by) { var got = shifted(groups().map(function (x) { return x.name; }), g, by); store.groupOrder = got.concat((store.groupOrder || []).filter(function (k) { return got.indexOf(k) < 0; })); },
+          (store.groupOrder || []).indexOf(g) >= 0 && function () { store.groupOrder = store.groupOrder.filter(function (k) { return k !== g; }); }, box);
+      }]);
       acts.push([locked(group) ? 'Unlock it for good' : 'Lock with a PIN', function () { askPin(function () {
         var on = !locked(group); store.locked = store.locked.filter(function (x) { return x !== group; }); store.unlocked = store.unlocked.filter(function (x) { return x !== group; });
         (on ? store.locked : store.unlocked).push(group); if (on) opened = false; keep(true); draw(box);

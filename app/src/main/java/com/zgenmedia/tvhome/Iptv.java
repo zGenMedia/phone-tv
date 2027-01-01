@@ -72,11 +72,15 @@ final class Iptv {
         /** Of what is on demand, how many are films and how many are shows. */
         int films, shows;
         String error = "";
+        /** When the subscription ends, as the provider tells it; 0 when it doesn't. And how many screens it allows at once. */
+        long ends;
+        int screens;
 
         JSONObject json() throws JSONException {
             return new JSONObject().put("id", id).put("name", name).put("kind", kind).put("url", url).put("user", user).put("pass", pass)
                     .put("guide", guide).put("shift", shiftMinutes).put("format", format).put("loaded", loaded).put("channels", channels)
-                    .put("onDemand", onDemand).put("films", films).put("shows", shows).put("error", error).put("zone", zone);
+                    .put("onDemand", onDemand).put("films", films).put("shows", shows).put("error", error).put("zone", zone)
+                    .put("ends", ends).put("screens", screens);
         }
 
         static Source of(JSONObject o) {
@@ -84,7 +88,7 @@ final class Iptv {
             s.id = o.optString("id"); s.name = o.optString("name"); s.kind = XTREAM.equals(o.optString("kind")) ? XTREAM : M3U;
             s.url = o.optString("url"); s.user = o.optString("user"); s.pass = o.optString("pass"); s.guide = o.optString("guide");
             s.shiftMinutes = o.optInt("shift"); s.format = "m3u8".equals(o.optString("format")) ? "m3u8" : "ts";
-            s.loaded = o.optLong("loaded"); s.channels = o.optInt("channels"); s.onDemand = o.optInt("onDemand"); s.films = o.optInt("films"); s.shows = o.optInt("shows"); s.error = o.optString("error"); s.zone = o.optString("zone");
+            s.loaded = o.optLong("loaded"); s.channels = o.optInt("channels"); s.onDemand = o.optInt("onDemand"); s.films = o.optInt("films"); s.shows = o.optInt("shows"); s.error = o.optString("error"); s.zone = o.optString("zone"); s.ends = o.optLong("ends"); s.screens = o.optInt("screens");
             return s;
         }
 
@@ -344,8 +348,72 @@ final class Iptv {
             if (g.hidden && !withHidden) continue;
             list.add(g);
         }
+        List<String> moved = list("iptvMoved");
+        for (Group g : list) if (moved.contains(g.name)) front(g.channels, list("iptvOrder." + g.name), c -> c.key);
+        front(list, list("iptvGroupOrder"), g -> g.name);
         return list;
     }
+
+    /** Puts the ones the viewer has moved first, in the viewer's order; the rest keep the provider's. */
+    private static <T> void front(List<T> line, List<String> order, java.util.function.Function<T, String> key) {
+        if (order.isEmpty()) return;
+        Map<String, T> by = new HashMap<>();
+        for (T t : line) by.put(key.apply(t), t);
+        List<T> out = new ArrayList<>();
+        for (String k : order) { T t = by.remove(k); if (t != null) out.add(t); }
+        for (T t : line) if (by.containsKey(key.apply(t))) out.add(t);
+        line.clear();
+        line.addAll(out);
+    }
+
+    /** One place up or down ({@code by} of -1 or 1), or to the very top (0). */
+    private static List<String> shifted(List<String> line, String key, int by) {
+        int from = line.indexOf(key);
+        if (from < 0) return null;
+        int to = by == 0 ? 0 : Math.max(0, Math.min(line.size() - 1, from + by));
+        line.add(to, line.remove(from));
+        return new ArrayList<>(line.subList(0, Math.max(from, to) + 1));
+    }
+
+    /** Moves a channel inside its group. */
+    synchronized void move(Channel c, int by) {
+        String name = c.group.isEmpty() ? context.getString(R.string.live_ungrouped) : c.group;
+        List<String> keys = new ArrayList<>();
+        for (Channel x : inGroup(name)) keys.add(x.key);
+        List<String> order = shifted(keys, c.key, by);
+        if (order == null) return;
+        for (String k : list("iptvOrder." + name)) if (!order.contains(k)) order.add(k);
+        putList("iptvOrder." + name, order);
+        List<String> moved = list("iptvMoved");
+        if (!moved.contains(name)) { moved.add(name); putList("iptvMoved", moved); }
+    }
+
+    /** Moves a channel in the favorites. */
+    synchronized void moveFavorite(Channel c, int by) {
+        List<String> favs = list("iptvFavs"), all = new ArrayList<>(favs);
+        List<String> order = shifted(favs, c.key, by);
+        if (order == null) return;
+        for (String k : all) if (!order.contains(k)) order.add(k);
+        putList("iptvFavs", order);
+    }
+
+    synchronized void moveGroup(String group, int by) {
+        List<String> names = new ArrayList<>();
+        for (Group g : groups(false)) names.add(g.name);
+        List<String> order = shifted(names, group, by);
+        if (order == null) return;
+        for (String k : list("iptvGroupOrder")) if (!order.contains(k)) order.add(k);
+        putList("iptvGroupOrder", order);
+    }
+
+    /** Back to the provider's own order, for one group and its place. */
+    synchronized void ownOrder(String group) {
+        List<String> moved = list("iptvMoved"), groups = list("iptvGroupOrder");
+        moved.remove(group); groups.remove(group);
+        putList("iptvMoved", moved); putList("iptvGroupOrder", groups); putList("iptvOrder." + group, new ArrayList<>());
+    }
+
+    synchronized boolean isMoved(String group) { return list("iptvMoved").contains(group) || list("iptvGroupOrder").contains(group); }
 
     /** Every channel that isn't hidden or locked, whatever group it is in. */
     synchronized List<Channel> everything() {
@@ -772,9 +840,33 @@ final class Iptv {
         int at = guide.indexOf("/xmltv.php?");
         if (at < 0) return "";
         try {
-            return zone(new JSONObject(new String(get(guide.substring(0, at) + "/player_api.php?" + guide.substring(at + 11), s), StandardCharsets.UTF_8)));
+            JSONObject who = new JSONObject(new String(get(guide.substring(0, at) + "/player_api.php?" + guide.substring(at + 11), s), StandardCharsets.UTF_8));
+            terms(s, who.optJSONObject("user_info"));
+            return zone(who);
         } catch (JSONException | IOException | RuntimeException notSaid) { return ""; }
     }
+
+    /** The end of the subscription and the screens it allows, where the provider says. */
+    private static void terms(Source s, JSONObject user) {
+        if (user == null) return;
+        s.ends = parseLong(user.optString("exp_date")) * 1000;
+        s.screens = parse(user.optString("max_connections"));
+    }
+
+    private static long parseLong(String s) { try { return Long.parseLong(s.trim()); } catch (RuntimeException none) { return 0; } }
+
+    /** "Ends 14 March 2027", with the days left once there are fewer than thirty; empty when the provider doesn't say. */
+    static String endsLine(Context c, Source s) {
+        if (s.ends <= 0) return "";
+        String day = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(s.ends));
+        long left = s.ends - System.currentTimeMillis();
+        if (left <= 0) return c.getString(R.string.live_ended, day);
+        long days = left / (24 * 60 * 60_000L);
+        return days >= 30 ? c.getString(R.string.live_ends, day) : c.getString(R.string.live_ends_soon, day, (int) days);
+    }
+
+    /** Within a week of its end, or past it. */
+    static boolean endsSoon(Source s) { return s.ends > 0 && s.ends - System.currentTimeMillis() < 7 * 24 * 60 * 60_000L; }
 
     private static String zone(JSONObject login) {
         JSONObject server = login.optJSONObject("server_info");
@@ -817,6 +909,7 @@ final class Iptv {
         if (!"Active".equalsIgnoreCase(status)) throw new Problem(context.getString(R.string.live_account, s.where(), status));
 
         s.zone = zone(who);
+        terms(s, user);
 
         Map<String, String> groups = new HashMap<>();
         try {
