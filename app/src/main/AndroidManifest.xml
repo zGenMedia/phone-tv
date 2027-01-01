@@ -5,6 +5,8 @@
     <!-- TV boxes (Shield, Fire TV, Google TV) have no touchscreen; phones have no leanback. Neither is required. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Finding another Phone TV on the same Wi-Fi to move a setup across. -->

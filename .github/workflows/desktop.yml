@@ -102,7 +102,7 @@ jobs:
       - name: Package (Mac)
         if: matrix.kind != 'windows'
         run: |
-          macv="${VERSION#0.}"   # a Mac app's version can't start with 0
+          IFS=. read -r big small last <<< "$VERSION"; macv="$((big * 100 + small)).${last:-0}"   # a Mac app's version can't start with 0, and has to keep going up from 70.0
           jpackage --type app-image --dest out --name "Phone TV" --app-version "$macv" --vendor "zGenMedia" --copyright "zGenMedia, GPL-3.0" \
             --input desktop/build/stage --main-jar "phone-tv-desktop-$VERSION.jar" --main-class com.zgenmedia.tvhome.DesktopMain \
             --icon desktop/packaging/PhoneTV.icns --mac-package-identifier com.zgenmedia.phonetv --app-content vlc \

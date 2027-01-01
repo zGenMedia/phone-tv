@@ -293,7 +293,9 @@ final class Prefs {
         sp.edit().putString("media_url", url).putString("media_token", token).putString("media_user", user).putString("media_name", name).apply();
     }
 
-    String debridKey(String service) { return sp.getString("debrid." + service, ""); }
+    /** Torrents and the services that fetch them are in the website edition only; the stores ask for an app without them. */
+    static final boolean TORRENTS = !BuildConfig.STORE;
+    String debridKey(String service) { return !TORRENTS ? "" : sp.getString("debrid." + service, ""); }
     void setDebridKey(String service, String key) { sp.edit().putString("debrid." + service, key == null ? "" : key.trim()).apply(); }
     String debridAccount(String service) { return sp.getString("debrid." + service + ".who", ""); }
     void setDebridAccount(String service, String who) { sp.edit().putString("debrid." + service + ".who", who).apply(); }
@@ -322,6 +324,7 @@ final class Prefs {
      * new install. A setup that already had add-ons when this choice arrived keeps what it had.
      */
     boolean torrentsHere() {
+        if (!TORRENTS) return false;
         if (!sp.contains("torrentsHere")) sp.edit().putBoolean("torrentsHere", sp.getBoolean("hadAddonsBeforeTorrentChoice", false)).apply();
         return sp.getBoolean("torrentsHere", false);
     }

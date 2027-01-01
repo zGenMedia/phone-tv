@@ -115,6 +115,8 @@ androidComponents {
     // A store build is always signed with the upload key, whatever the build type says.
     onVariants(selector().withFlavor(new kotlin.Pair('edition', 'store'))) { v ->
         if (uploadPropsFile.exists()) v.signingConfig.setConfig(android.signingConfigs.upload)
+        // Torrents stay out of the stores' edition: without its library the engine can't run.
+        v.packaging.jniLibs.excludes.add('**/libtorrent4j.so')
     }
 }
 

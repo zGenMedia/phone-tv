@@ -905,34 +905,7 @@ final class SettingsScreen implements Overlay {
             action(tv, "guideUpdate", a.getString(R.string.set_tv_update), null, null, () -> a.guide.updateNow(() -> apply(HOME_SCREEN)));
         }
 
-        // The viewer's own download service, and what happens to a torrent without one.
-        LinearLayout service = group(R.string.set_group_debrid);
-        final java.util.List<String> in = Debrid.signedIn(prefs);
-        for (final String each : Debrid.SERVICES) {
-            boolean signed = !prefs.debridKey(each).isEmpty();
-            String who = prefs.debridAccount(each);
-            action(service, "debrid:" + each, Debrid.name(each), a.getString(signed ? R.string.debrid_row_in : R.string.debrid_row_out),
-                    signed ? (who.isEmpty() ? a.getString(R.string.on) : who) : a.getString(R.string.off), () -> a.debridAccount(each, () -> apply(PANE)));
-        }
-        if (in.size() > 1) {
-            String[] names = new String[in.size() + 1];
-            names[0] = a.getString(R.string.debrid_first_any);
-            for (int i = 0; i < in.size(); i++) names[i + 1] = Debrid.name(in.get(i));
-            int chosen = prefs.debridFirst().isEmpty() ? 0 : Math.max(0, in.indexOf(prefs.debridFirst()) + 1);
-            choice(service, "debridFirst", R.string.debrid_first, R.string.debrid_first_hint, names, chosen,
-                    i -> { prefs.setDebridFirst(i == 0 ? "" : in.get(i - 1)); apply(PANE); });
-        }
-        toggle(service, "torrentsHere", R.string.set_torrents_here, in.isEmpty() ? R.string.set_torrents_here_hint : R.string.set_torrents_here_hint_service,
-                prefs.torrentsHere(), () -> {
-                    prefs.setTorrentsHere(!prefs.torrentsHere());
-                    apply(PANE);
-                    // Switched on without the engine that does it: offered there and then.
-                    if (prefs.torrentsHere() && !Plugins.has(a, Plugins.TORRENTS)) a.offerPlugin(Plugins.TORRENTS);
-                });
-        if (prefs.torrentsHere()) {
-            toggle(service, "torrentSharing", R.string.set_torrent_sharing, R.string.set_torrent_sharing_hint, prefs.torrentSharing(),
-                    () -> { prefs.setTorrentSharing(!prefs.torrentSharing()); apply(PANE); });
-        }
+        if (Prefs.TORRENTS) downloads();
 
         LinearLayout lists = group(R.string.set_group_lists);
         if (a.trakt.signedIn()) {
@@ -1009,6 +982,37 @@ final class SettingsScreen implements Overlay {
                 () -> { a.toast(a.getString(R.string.refreshing)); a.refreshContent(); });
     }
 
+    /** The viewer's own download service, and what happens to a torrent without one. */
+    private void downloads() {
+        LinearLayout service = group(R.string.set_group_debrid);
+        final java.util.List<String> in = Debrid.signedIn(prefs);
+        for (final String each : Debrid.SERVICES) {
+            boolean signed = !prefs.debridKey(each).isEmpty();
+            String who = prefs.debridAccount(each);
+            action(service, "debrid:" + each, Debrid.name(each), a.getString(signed ? R.string.debrid_row_in : R.string.debrid_row_out),
+                    signed ? (who.isEmpty() ? a.getString(R.string.on) : who) : a.getString(R.string.off), () -> a.debridAccount(each, () -> apply(PANE)));
+        }
+        if (in.size() > 1) {
+            String[] names = new String[in.size() + 1];
+            names[0] = a.getString(R.string.debrid_first_any);
+            for (int i = 0; i < in.size(); i++) names[i + 1] = Debrid.name(in.get(i));
+            int chosen = prefs.debridFirst().isEmpty() ? 0 : Math.max(0, in.indexOf(prefs.debridFirst()) + 1);
+            choice(service, "debridFirst", R.string.debrid_first, R.string.debrid_first_hint, names, chosen,
+                    i -> { prefs.setDebridFirst(i == 0 ? "" : in.get(i - 1)); apply(PANE); });
+        }
+        toggle(service, "torrentsHere", R.string.set_torrents_here, in.isEmpty() ? R.string.set_torrents_here_hint : R.string.set_torrents_here_hint_service,
+                prefs.torrentsHere(), () -> {
+                    prefs.setTorrentsHere(!prefs.torrentsHere());
+                    apply(PANE);
+                    // Switched on without the engine that does it: offered there and then.
+                    if (prefs.torrentsHere() && !Plugins.has(a, Plugins.TORRENTS)) a.offerPlugin(Plugins.TORRENTS);
+                });
+        if (prefs.torrentsHere()) {
+            toggle(service, "torrentSharing", R.string.set_torrent_sharing, R.string.set_torrent_sharing_hint, prefs.torrentSharing(),
+                    () -> { prefs.setTorrentSharing(!prefs.torrentSharing()); apply(PANE); });
+        }
+    }
+
     /** What a newcomer sets up, in the order most people do it, and where each thing lives in Settings. */
     private static final int[][] GUIDE = {
             // title, directions, the section to open (-1 for none)
@@ -1027,11 +1031,13 @@ final class SettingsScreen implements Overlay {
 
     /** A list of things to set up; picking one gives its directions and a way straight to it. */
     private void showGuide() {
-        String[] titles = new String[GUIDE.length];
-        for (int i = 0; i < GUIDE.length; i++) titles[i] = a.getString(GUIDE[i][0]);
+        final List<int[]> topics = new ArrayList<>();
+        for (int[] t : GUIDE) if (Prefs.TORRENTS || t[0] != R.string.guide_debrid) topics.add(t);
+        String[] titles = new String[topics.size()];
+        for (int i = 0; i < titles.length; i++) titles[i] = a.getString(topics.get(i)[0]);
         new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.guide_title)
                 .setItems(titles, (d, which) -> {
-                    int[] topic = GUIDE[which];
+                    int[] topic = topics.get(which);
                     boolean elsewhere = topic[2] >= 0;
                     a.showNotice(a.getString(topic[0]), a.getString(topic[1]),
                             elsewhere ? new String[]{a.getString(R.string.guide_go, a.getString(SECTION_NAMES[topic[2]])), a.getString(R.string.guide_back)}

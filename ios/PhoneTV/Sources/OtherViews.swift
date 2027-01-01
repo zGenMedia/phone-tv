@@ -92,7 +92,6 @@ struct SettingsView: View {
             }
             Section {
                 NavigationLink("Add-ons (\(addons.installed.count))") { AddonsView() }
-                NavigationLink("Download services") { ServicesView() }
                 NavigationLink("Live TV playlists") { PlaylistsView() }
                 NavigationLink("Trakt") { TraktView() }
                 NavigationLink("Plex") { PlexView() }

@@ -82,7 +82,7 @@ final class SetupGuide implements Overlay {
         p.add(PARTS);
         // Someone who just signed in has brought what there is to bring.
         if (!firstRun || !Account.of(a).signedIn()) p.add(BRING);
-        if (Features.on(a, Features.MOVIES)) { p.add(ADDONS); p.add(SERVICE); p.add(TRAKT); p.add(PLEX); }
+        if (Features.on(a, Features.MOVIES)) { p.add(ADDONS); if (Prefs.TORRENTS) p.add(SERVICE); p.add(TRAKT); p.add(PLEX); }
         if (Features.on(a, Features.LIVE)) p.add(LIVE);
         if (Features.on(a, Features.HOME)) p.add(LIGHTS);
         if (!BuildConfig.STORE) p.add(MORE);

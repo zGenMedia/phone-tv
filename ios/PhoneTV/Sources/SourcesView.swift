@@ -60,10 +60,6 @@ struct SourcesView: View {
             if !s.title.isEmpty { Text(s.title).font(.caption).foregroundStyle(Theme.textDim).lineLimit(4) }
             let size = AddonStore.sizeLabel(s.size)
             if !size.isEmpty { Text(size).font(.caption2).foregroundStyle(Theme.muted) }
-            if s.isTorrent {
-                Text(s.playable ? "Through " + (Debrid.signedIn.first?.name ?? "") : "A torrent: sign in to a download service in Settings to play it")
-                    .font(.caption2).foregroundStyle(Theme.muted)
-            }
         }
         .padding(.vertical, 4)
     }
@@ -72,9 +68,9 @@ struct SourcesView: View {
         guard found.isEmpty else { return }
         let type = watch.item.isShow ? "series" : "movie"
         for await (soFar, still) in addons.streams(type: type, id: watch.streamId, addons: addons.installed) {
-            found = soFar
+            found = soFar.filter { !$0.isTorrent }
             waiting = still
-            if prefs.autoPlayFirst, !autoStarted, let first = soFar.first(where: \.playable) {
+            if prefs.autoPlayFirst, !autoStarted, let first = found.first(where: \.playable) {
                 autoStarted = true
                 play(first)
             }

@@ -93,10 +93,10 @@ struct Stream: Hashable, Identifiable {
 
     var isTorrent: Bool { url == nil && infoHash != nil }
 
-    /// A link to play, or a torrent a download service can turn into one.
+    /// A link to play. Torrents are not part of the Apple editions.
     var playable: Bool {
         if let url { return url.hasPrefix("http://") || url.hasPrefix("https://") }
-        return infoHash != nil && !Debrid.signedIn.isEmpty
+        return false
     }
 }
 

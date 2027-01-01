@@ -208,7 +208,8 @@ final class Channels {
         String[] genres = {"Action", "Comedy", "Horror", "Sci-Fi", "Thriller", "Romance", "Animation", "Western"};
         java.util.Set<String> listed = new java.util.HashSet<>();
         int n = 101;
-        for (String[] row : networks) {
+        // The store edition lists studios and genres, but no line-up under a network's own name.
+        if (!BuildConfig.STORE) for (String[] row : networks) {
             out.add(new Channel(n++, row[1], NETWORKS, company(row[0], row[1], Studios.NETWORK), null, java.util.Arrays.copyOfRange(row, 2, row.length)));
             listed.add(row[0]);
         }
