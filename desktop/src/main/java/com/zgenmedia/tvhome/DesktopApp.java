@@ -264,13 +264,87 @@ public class DesktopApp extends Application {
         Button b = new Button(name);
         b.getStyleClass().add("tab");
         b.setMinWidth(Region.USE_PREF_SIZE);
-        b.setOnAction(e -> { select(b); try { show(page.call()); } catch (Exception x) { notice("Phone TV", String.valueOf(x.getMessage())); } });
+        b.setOnAction(e -> { if (!b.getStyleClass().contains("on")) looked = ""; select(b); try { show(page.call()); } catch (Exception x) { notice("Phone TV", String.valueOf(x.getMessage())); } });
         tabs.add(b);
         bar.getChildren().add(b);
     }
 
     /** Opens a tab by its name. */
-    void go(String name) { for (Button t : tabs) if (t.getText().equals(name)) t.fire(); }
+    void go(String name) {
+        for (Button t : tabs) if (t.getText().equals(name)) {
+            // The page that is already up, drawn again after a change: it stays where it was, and so does the remote.
+            Node was = t.getStyleClass().contains("on") && shell.getCenter() instanceof ScrollPane ? shell.getCenter() : null;
+            int at = was == null ? -1 : stops(was).indexOf(shell.getScene().getFocusOwner());
+            double down = was == null ? 0 : ((ScrollPane) was).getVvalue();
+            t.fire();
+            Node now = shell.getCenter();
+            if (was == null || now == was || !(now instanceof ScrollPane)) return;
+            now.applyCss();
+            ((ScrollPane) now).layout();
+            List<Node> all = stops(now);
+            if (at >= 0 && at < all.size()) all.get(at).requestFocus();
+            ((ScrollPane) now).setVvalue(down);
+            Platform.runLater(() -> ((ScrollPane) now).setVvalue(down));
+            return;
+        }
+    }
+
+    /** Everything on a page the keys can land on, top to bottom. */
+    private static List<Node> stops(Node page) {
+        List<Node> out = new ArrayList<>();
+        Node in = page instanceof ScrollPane ? ((ScrollPane) page).getContent() : page;
+        if (in instanceof Button || in instanceof TextField) { if (in.isVisible()) out.add(in); }
+        else if (in instanceof javafx.scene.Parent && in.isVisible()) for (Node n : ((javafx.scene.Parent) in).getChildrenUnmodifiable()) out.addAll(stops(n));
+        return out;
+    }
+
+    private String looked = "";
+
+    /** The box at the top of Settings: what doesn't match is left out, the rest works as always. */
+    private void finder(VBox column) {
+        TextField box = new TextField(looked);
+        box.setPromptText(ctx.getString(R.string.set_find_box));
+        box.getStyleClass().add("field");
+        box.setMaxWidth(560);
+        Label none = text("", "dim");
+        Runnable sift = () -> {
+            String want = looked.trim().toLowerCase(java.util.Locale.ROOT);
+            boolean any = false, all = false;
+            Node heading = null;
+            String about = "";
+            List<Node> lines = column.getChildren();
+            for (int i = 2; i < lines.size(); i++) {
+                Node n = lines.get(i);
+                boolean head = n.getStyleClass().contains("h2"), show = want.length() < 2;
+                if (head) {
+                    heading = n;
+                    about = said(n) + (i + 1 < lines.size() && lines.get(i + 1).getStyleClass().contains("dim") ? " " + said(lines.get(i + 1)) : "");
+                    all = !show && SettingsWords.match(want, about);
+                }
+                show |= all || !head && !n.getStyleClass().contains("dim") && SettingsWords.match(want, said(heading) + " " + said(n));
+                n.setVisible(show);
+                n.setManaged(show);
+                if (show && heading != null) { heading.setVisible(true); heading.setManaged(true); }
+                any |= show;
+            }
+            none.setText(any ? "" : ctx.getString(R.string.set_find_none, looked.trim()));
+            none.setVisible(!any);
+            none.setManaged(!any);
+        };
+        box.textProperty().addListener((o, was, is) -> { looked = is; sift.run(); });
+        column.getChildren().add(0, none);
+        column.getChildren().add(0, box);
+        sift.run();
+    }
+
+    private static String said(Node n) {
+        if (n == null) return "";
+        StringBuilder s = new StringBuilder(n.getUserData() instanceof String ? n.getUserData() + " " : "");
+        if (n instanceof javafx.scene.control.Labeled) s.append(((javafx.scene.control.Labeled) n).getText());
+        else if (n instanceof TextField) s.append(((TextField) n).getPromptText());
+        else if (n instanceof javafx.scene.Parent) for (Node c : ((javafx.scene.Parent) n).getChildrenUnmodifiable()) s.append(said(c)).append(' ');
+        return s.toString().toLowerCase(java.util.Locale.ROOT);
+    }
 
     private void select(Button on) { for (Button t : tabs) { t.getStyleClass().remove("on"); if (t == on) t.getStyleClass().add("on"); } }
 
@@ -1718,6 +1792,7 @@ public class DesktopApp extends Application {
                         pill("Open the setup folder", () -> getHostServices().showDocument(dataDir().toURI().toString())),
                         pill("Report a problem", this::reportProblem)));
         column.getChildren().add(2, new HBox(10, pill("Videos on this computer", this::localVideos)));
+        finder(column);
         return scroller(column);
     }
 

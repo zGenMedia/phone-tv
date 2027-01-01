@@ -3,6 +3,13 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 1.1.0 (2027-01-01)
+
+- **Search in Settings.** Type a word such as subtitles, color or remote, and every setting that matches is listed from all the sections, with the section it lives in. The switches and choices work right there. On Android, and at the top of Settings on Windows and Mac.
+- **It knows other words for the same thing.** Captions finds subtitles, colour finds color, and login finds your accounts.
+- **Settings on Windows and Mac keeps its place.** Changing something further down the page no longer jumps back to the top.
+- **The section list scrolls on a phone held sideways.** The last sections and Done were below the edge on short screens.
+
 ## 1.0.1 (2027-01-01)
 
 - **The remote stays where you left it.** A few seconds after a start, and now and then after that, the page could flash and the remote jumped back: to the section list in Settings, or to the start of the home screen. It now stays on what it was on.

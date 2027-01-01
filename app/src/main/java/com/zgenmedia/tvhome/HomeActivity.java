@@ -976,7 +976,7 @@ public class HomeActivity extends Activity {
     /** Phone TV's own keyboard, when the TV's doesn't come up. Kept so it is never opened twice. */
     private android.app.Dialog ownKeys;
 
-    private void showKeyboard(final EditText box) {
+    void showKeyboard(final EditText box) {
         box.requestFocus();
         final android.view.inputmethod.InputMethodManager imm =
                 (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);

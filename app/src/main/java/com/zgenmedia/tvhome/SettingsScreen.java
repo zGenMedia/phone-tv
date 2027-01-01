@@ -11,6 +11,8 @@ import android.view.FocusFinder;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewTreeObserver;
+import android.widget.EditText;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -35,9 +37,9 @@ import java.util.function.IntConsumer;
  * page refreshes itself when one of them closes.
  */
 final class SettingsScreen implements Overlay {
-    static final int LOOK = 0, HOME = 1, PLAYBACK = 2, ADDONS = 3, SOURCES = 4, LIVE = 5, SYSTEM = 6;
-    private static final int[] SECTION_NAMES = {R.string.set_look, R.string.set_home, R.string.set_playback, R.string.set_addons, R.string.set_sources, R.string.set_live, R.string.set_system};
-    private static final int[] SECTION_HINTS = {R.string.set_look_hint, R.string.set_home_hint, R.string.set_playback_hint, R.string.set_addons_hint, R.string.set_sources_hint, R.string.set_live_page_hint, R.string.set_system_hint};
+    static final int LOOK = 0, HOME = 1, PLAYBACK = 2, ADDONS = 3, SOURCES = 4, LIVE = 5, SYSTEM = 6, FIND = 7;
+    private static final int[] SECTION_NAMES = {R.string.set_look, R.string.set_home, R.string.set_playback, R.string.set_addons, R.string.set_sources, R.string.set_live, R.string.set_system, R.string.set_find};
+    private static final int[] SECTION_HINTS = {R.string.set_look_hint, R.string.set_home_hint, R.string.set_playback_hint, R.string.set_addons_hint, R.string.set_sources_hint, R.string.set_live_page_hint, R.string.set_system_hint, R.string.set_find_hint};
 
     /** How much has to be redrawn after a change. */
     private static final int PANE = 0, HOME_SCREEN = 1, EVERYTHING = 2;
@@ -64,7 +66,7 @@ final class SettingsScreen implements Overlay {
     SettingsScreen(HomeActivity activity) { this(activity, LOOK); }
 
     SettingsScreen(HomeActivity activity, int startAt) {
-        section = Math.max(0, Math.min(SYSTEM, startAt));
+        section = Math.max(0, Math.min(FIND, startAt));
         a = activity;
         ui = activity.ui;
         prefs = activity.prefs;
@@ -133,7 +135,13 @@ final class SettingsScreen implements Overlay {
 
         if (land) {
             rail = buildRail();
-            frame.addView(rail, new LinearLayout.LayoutParams(Math.max(ui.dp(220), (int) (a.metrics().widthPixels * 0.27f)), -1));
+            // On a phone held sideways the list is taller than the screen, so it scrolls.
+            ScrollView railScroll = new ScrollView(a);
+            railScroll.setVerticalScrollBarEnabled(false);
+            railScroll.setFocusable(false);
+            railScroll.setFillViewport(true);
+            railScroll.addView(rail, new FrameLayout.LayoutParams(-1, -2));
+            frame.addView(railScroll, new LinearLayout.LayoutParams(Math.max(ui.dp(220), (int) (a.metrics().widthPixels * 0.27f)), -1));
             View edge = new View(a);
             edge.setBackgroundColor(0x14FFFFFF);
             LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(Math.max(1, ui.dp(1)), -1);
@@ -187,7 +195,7 @@ final class SettingsScreen implements Overlay {
             sectionTab(item, index, 14);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, ui.dp(46));
             lp.bottomMargin = ui.dp(4);
-            r.addView(item, lp);
+            if (index == FIND) r.addView(item, 2, lp); else r.addView(item, lp); // the search goes first, under the title
         }
         r.addView(new View(a), new LinearLayout.LayoutParams(-1, 0, 1));
         r.addView(doneButton(), new LinearLayout.LayoutParams(-2, -2));
@@ -216,7 +224,7 @@ final class SettingsScreen implements Overlay {
             sectionTab(chip, i, 18);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = ui.dp(6);
-            chips.addView(chip, lp);
+            if (i == FIND) chips.addView(chip, 0, lp); else chips.addView(chip, lp);
         }
         shelf.addView(chips);
         top.addView(shelf);
@@ -233,7 +241,10 @@ final class SettingsScreen implements Overlay {
             if (base != null) base.onFocusChange(v, has);
             if (has && !redrawing) select(index);
         });
-        tab.setOnClickListener(v -> select(index));
+        tab.setOnClickListener(v -> {
+            select(index);
+            if (index == FIND) { findBox().requestFocus(); a.showKeyboard(findBox()); }
+        });
         tabs.add(tab);
     }
 
@@ -291,16 +302,33 @@ final class SettingsScreen implements Overlay {
         List<String> wasOrder = new ArrayList<>(controls.keySet());
         Map<String, Integer> wasGroup = new HashMap<>();
         for (Map.Entry<String, View> c : controls.entrySet()) wasGroup.put(c.getKey(), groupOf(c.getValue()));
-        pane.removeAllViews();
+        boolean finding = section == FIND && findBox().getParent() == pane;
+        if (finding) pane.removeViews(1, pane.getChildCount() - 1); // the box stays put, or the keyboard would close
+        else pane.removeAllViews();
         controls.clear();
+        if (section == FIND) {
+            if (!finding) addFindBox();
+            controls.put("find", findBox());
+        }
 
-        if (rail != null) {
+        if (rail != null && section != FIND) {
             pane.addView(ui.label(a.getString(SECTION_NAMES[section]), 22, Ui.TEXT, Ui.BOLD));
             TextView hint = ui.label(a.getString(SECTION_HINTS[section]), 13, Ui.MUTED, null);
             hint.setPadding(0, ui.dp(3), 0, ui.dp(6));
             pane.addView(hint);
         }
-        switch (section) {
+        if (section == FIND) findings(); else options(section);
+        redrawing = false;
+        if (!a.usingRemote() || inTabs) return;
+        // Views were swapped under the remote: put it back where it was, or on the section.
+        View target = lastUsed == null ? null : controls.get(lastUsed);
+        if (target == null && lastUsed != null) target = neighbour(wasOrder, wasGroup);
+        if (target == null && !tabs.isEmpty()) target = tabs.get(section);
+        if (target != null) target.requestFocus();
+    }
+
+    private void options(int of) {
+        switch (of) {
             case LOOK: look(); break;
             case HOME: home(); break;
             case PLAYBACK: playback(); break;
@@ -309,13 +337,101 @@ final class SettingsScreen implements Overlay {
             case LIVE: live(); break;
             default: system();
         }
-        redrawing = false;
-        if (!a.usingRemote() || inTabs) return;
-        // Views were swapped under the remote: put it back where it was, or on the section.
-        View target = lastUsed == null ? null : controls.get(lastUsed);
-        if (target == null && lastUsed != null) target = neighbour(wasOrder, wasGroup);
-        if (target == null && !tabs.isEmpty()) target = tabs.get(section);
-        if (target != null) target.requestFocus();
+    }
+
+    // ------------------------------------------------------------ finding a setting
+
+    private EditText findBox;
+    private TextView findNote;
+    private String looked = "";
+    private final Runnable findNow = this::findNow;
+    /** While everything is drawn to be searched: wich section is being drawn, for the captions. Below zero otherwise. */
+    private int drawing = -1;
+
+    private void findNow() { if (section == FIND && root.isAttachedToWindow()) { keepAt = 0; fillPane(); } }
+
+    private EditText findBox() {
+        if (findBox != null) return findBox;
+        findBox = new EditText(a);
+        findBox.setSingleLine(true);
+        findBox.setHint(R.string.set_find_box);
+        findBox.setTextColor(Ui.TEXT);
+        findBox.setHintTextColor(Ui.MUTED);
+        findBox.setPadding(ui.dp(14), ui.dp(11), ui.dp(14), ui.dp(11));
+        findBox.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        a.keyboardOnSelect(findBox);
+        findBox.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence t, int st, int c, int af) { }
+            @Override public void onTextChanged(CharSequence t, int st, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable t) {
+                looked = t.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                lastUsed = null;
+                a.main.removeCallbacks(findNow);
+                a.main.postDelayed(findNow, 250);
+            }
+        });
+        return findBox;
+    }
+
+    private void addFindBox() {
+        EditText box = findBox();
+        if (box.getParent() instanceof ViewGroup) ((ViewGroup) box.getParent()).removeView(box);
+        box.setBackground(ui.round(Ui.SURFACE, 12));
+        pane.addView(box, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /**
+     * The settings themselves, from every section, with the ones that don't match left out. They are
+     * the real thing, so what is found can be changed right there.
+     */
+    private void findings() {
+        int found = 0;
+        if (looked.length() >= 2) {
+            for (int of = 0; of < FIND; of++) {
+                drawing = of;
+                int from = pane.getChildCount();
+                options(of);
+                found += sift(from);
+            }
+            drawing = -1;
+        }
+        findNote = ui.label(found > 0 ? a.getResources().getQuantityString(R.plurals.set_find_found, found, found)
+                : looked.length() < 2 ? a.getString(R.string.set_find_hint) : a.getString(R.string.set_find_none, findBox().getText().toString().trim()), 13, Ui.MUTED, null);
+        findNote.setPadding(ui.dp(4), ui.dp(10), 0, 0);
+        pane.addView(findNote, 1);
+    }
+
+    /** Takes out what doesn't match from the page's children {@code from} on, and the headings left with nothing under them. */
+    private int sift(int from) {
+        int found = 0;
+        String caption = "";
+        for (int i = from; i < pane.getChildCount(); i++) {
+            View v = pane.getChildAt(i);
+            if (v instanceof TextView) { caption = said(v); caption = caption.substring(caption.indexOf('›') + 1); continue; }
+            int left = 0;
+            if (v instanceof LinearLayout) {
+                LinearLayout card = (LinearLayout) v;
+                // A heading that matches brings its whole card.
+                boolean all = SettingsWords.match(looked, caption);
+                for (int k = card.getChildCount() - 1; k >= 0; k--) {
+                    View row = card.getChildAt(k);
+                    if (!all && !SettingsWords.match(looked, caption + " " + said(row))) { card.removeViewAt(k); continue; }
+                    if (row instanceof ViewGroup) left++;
+                }
+            }
+            if (left > 0) { found += left; continue; }
+            pane.removeViewAt(i--);
+            if (i >= from && pane.getChildAt(i) instanceof TextView) pane.removeViewAt(i--);
+        }
+        controls.values().removeIf(c -> !HomeActivity.isInside(c, pane));
+        return found;
+    }
+
+    private static String said(View v) {
+        if (v instanceof TextView) return ((TextView) v).getText().toString().toLowerCase(java.util.Locale.ROOT);
+        StringBuilder all = new StringBuilder();
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) all.append(said(((ViewGroup) v).getChildAt(i))).append(' ');
+        return all.toString();
     }
 
     private boolean offersAsked;
@@ -334,13 +450,16 @@ final class SettingsScreen implements Overlay {
         action(g, "svcFold", a.getString(servicesOpen ? R.string.set_services_close : R.string.set_services_open),
                 a.getString(R.string.set_services_fold_hint),
                 a.getResources().getQuantityString(R.plurals.set_services_chosen, mine.size(), mine.size()),
-                () -> { servicesOpen = !servicesOpen; lastUsed = "svcFold"; apply(HOME_SCREEN); });
-        if (!servicesOpen) return;
+                () -> {
+                    if (section == FIND) { servicesOpen = true; select(HOME); return; }
+                    servicesOpen = !servicesOpen; lastUsed = "svcFold"; apply(HOME_SCREEN);
+                });
+        if (!servicesOpen && drawing < 0) return;
         info(g, a.getString(prefs.tmdbKey().isEmpty() ? R.string.set_services_hint_nokey : R.string.set_services_hint));
         final java.util.Set<String> here = Services.installed(a::hasApp);
         for (Services.Offer o : Services.offers(a)) {
             final String name = o.name;
-            String hint = a.getString(here.contains(name) ? R.string.set_services_installed : R.string.set_services_subscription);
+            String hint = drawing >= 0 ? null : a.getString(here.contains(name) ? R.string.set_services_installed : R.string.set_services_subscription); // searched by name only
             toggleRow(g, "svc:" + name, name, hint, mine.contains(name), () -> {
                 java.util.Set<String> now = Services.mine(prefs, a::hasApp);
                 if (!now.remove(name)) now.add(name);
@@ -1465,7 +1584,9 @@ final class SettingsScreen implements Overlay {
 
     /** A captioned card that rows are added to. */
     private LinearLayout group(int caption) {
-        TextView label = ui.label(a.getString(caption).toUpperCase(java.util.Locale.getDefault()), 11, Ui.MUTED, Ui.MEDIUM);
+        // Found by searching: say wich section it lives in, so it can be found there next time.
+        String name = drawing < 0 ? a.getString(caption) : a.getString(SECTION_NAMES[drawing]) + "  ›  " + a.getString(caption);
+        TextView label = ui.label(name.toUpperCase(java.util.Locale.getDefault()), 11, Ui.MUTED, Ui.MEDIUM);
         label.setLetterSpacing(0.08f);
         label.setPadding(ui.dp(4), ui.dp(16), 0, ui.dp(7));
         pane.addView(label);

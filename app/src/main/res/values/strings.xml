@@ -1012,6 +1012,14 @@
 
     <!-- Settings page -->
     <string name="set_title">Settings</string>
+    <string name="set_find">Search</string>
+    <string name="set_find_box">Search settings</string>
+    <string name="set_find_hint">Type what you want to change, like subtitles, color or remote. What matches shows here, and you can change it right here.</string>
+    <string name="set_find_none">No setting matches “%1$s”. Try one short word.</string>
+    <plurals name="set_find_found">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
     <string name="set_version">Phone TV %1$s</string>
     <string name="on">On</string>
     <string name="off">Off</string>

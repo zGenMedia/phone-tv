@@ -599,6 +599,16 @@ final class DesktopLive {
     }
 
     /** The rest of Live TV's choices: the same ones, by the same names, as on the TV. */
+    /** Found in the Settings search by what is inside it, too. */
+    private Button more() {
+        Button b = app.pill("More Live TV settings", this::moreSettings);
+        StringBuilder in = new StringBuilder();
+        for (int name : new int[]{R.string.set_live_vod, R.string.set_live_lists_start, R.string.set_live_lists_every, R.string.set_live_guide_start, R.string.set_live_guide_every, R.string.set_live_past,
+                R.string.set_live_catch_icon, R.string.set_live_skip, R.string.set_live_list_stay, R.string.set_live_recent_count}) in.append(app.ctx.getString(name)).append(' ');
+        b.setUserData(in.toString());
+        return b;
+    }
+
     private void moreSettings() {
         VBox lines = new VBox(8);
         Runnable[] draw = {null};
@@ -805,7 +815,7 @@ final class DesktopLive {
                 app.pill("Keys while watching: " + app.ctx.getString(set.box() ? R.string.live_buttons_box : R.string.live_buttons_earlier), () -> { set.set("style", set.box() ? LiveSet.EARLIER : LiveSet.BOX); again.run(); }),
                 app.pill(app.ctx.getString(R.string.set_live_sort) + ": " + orders[set.num("sort")], () -> { set.set("sort", (set.num("sort") + 1) % orders.length); again.run(); }),
                 app.pill(app.ctx.getString(R.string.set_live_last) + ": " + (set.on("last") ? "on" : "off"), () -> { set.set("last", set.on("last") ? 0 : 1); again.run(); }),
-                app.pill("More Live TV settings", this::moreSettings),
+                more(),
                 app.pill("Phone TV for your other screens: " + (p.homeServer() ? "on" : "off"), () -> house(p, again))));
         int[] before = {0, 2, 5, 10};
         int lead = 0;
