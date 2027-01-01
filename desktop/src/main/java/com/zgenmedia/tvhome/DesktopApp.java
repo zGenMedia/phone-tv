@@ -75,6 +75,7 @@ public class DesktopApp extends Application {
     private final Deque<Node> pages = new ArrayDeque<>();
     private TextField search;
     final DesktopPlayer player = new DesktopPlayer();
+    private TraktClient trakt;
     private Node playerPage;
     private DesktopPeople people;
     private DesktopAccount account;
@@ -104,6 +105,7 @@ public class DesktopApp extends Application {
         people = new DesktopPeople(this);
         live = new DesktopLive(this);
         player.tones = prefs;
+        trakt = new TraktClient(ctx, prefs);
         launcher = new DesktopApps(this);
         android.widget.Toast.shown = this::say;
 
@@ -708,7 +710,10 @@ public class DesktopApp extends Application {
             case "continue": continueRow(column); break;
             case "popularMovies": row(column, "Popular movies", () -> CatalogRepository.browse("movie", "top", null, 0)); break;
             case "popularShows": row(column, "Popular shows", () -> CatalogRepository.browse("series", "top", null, 0)); break;
-            case "savedPeople": savedFaces(column); break;
+            case "savedPeople":
+                savedFaces(column);
+                if (trakt.signedIn()) row(column, "Trakt watchlist", trakt::watchlist);
+                break;
             default: more(column); break;
         }
         Region end = new Region();
@@ -749,8 +754,11 @@ public class DesktopApp extends Application {
     }
 
     private void moreRows(VBox column) {
-        List<MediaItem> seen = seen();
-        if (!seen.isEmpty()) row(column, "History", () -> seen);
+        if (trakt.signedIn() || !seen(new ArrayList<>()).isEmpty()) row(column, "History", () -> {
+            List<Library.Watch> theirs = new ArrayList<>();
+            try { if (trakt.signedIn()) theirs = trakt.history(); } catch (Exception away) { /* what was watched here is still listed */ }
+            return seen(theirs);
+        });
         int shown = 0;
         for (Addons.Addon a : new ArrayList<>(addons.all())) {
             if (!a.enabled) continue;
@@ -765,10 +773,10 @@ public class DesktopApp extends Application {
     }
 
     /** What has been watched, newest first, each title once. */
-    private List<MediaItem> seen() {
+    private List<MediaItem> seen(List<Library.Watch> elsewhere) {
         List<MediaItem> out = new ArrayList<>();
         java.util.Set<String> had = new java.util.HashSet<>();
-        for (Library.Watch w : library.history(new ArrayList<>(), 0)) if (w.item.source != MediaItem.Source.PLEX && had.add(w.item.id)) out.add(w.item);
+        for (Library.Watch w : library.history(elsewhere, 0)) if (w.item.source != MediaItem.Source.PLEX && had.add(w.item.id)) out.add(w.item);
         return out;
     }
 
@@ -1016,6 +1024,9 @@ public class DesktopApp extends Application {
             List<String> names = new ArrayList<>();
             for (CatalogRepository.Episode ep : some) { names.add(label.apply(ep)); if (on) Progress.of(ctx).finish(m.id, ep.id); }
             library.tick(m, names, on);
+            List<int[]> numbers = new ArrayList<>();
+            for (CatalogRepository.Episode ep : some) { int[] n = CatalogRepository.numbered(ep.id); if (n != null) numbers.add(n); }
+            TraktSend.episodes(ctx, m.id, numbers, on);
             draw[0].run();
         };
         draw[0] = () -> {
@@ -1326,6 +1337,7 @@ public class DesktopApp extends Application {
         final Progress progress = Progress.of(ctx);
         long fromTv = progress.resumeAt(m.id, episodeId);
         long resume = fromTv > 0 ? fromTv : places.getLong(key, 0);
+        final boolean[] told = {false};
         player.open(picture, url, s.headers, resume, new DesktopPlayer.Events() {
             @Override public void playing() { opening.setVisible(false); pause.setText("Pause"); }
             @Override public void time(long ms, long len) {
@@ -1346,6 +1358,7 @@ public class DesktopApp extends Application {
                     at.positionMs = ms;
                     at.durationMs = len;
                     progress.update(at);
+                    if (at.finished() && !told[0]) { told[0] = true; TraktSend.watched(ctx, m.id, at.type, at.episodeId); }
                 }
                 // Two minutes in counts as watched, as on the TV app.
                 if (!logged && ms > 120_000) { logged = true; library.watched(m, episodeId == null ? "" : "S" + season + " · E" + episode, "Phone TV"); }
@@ -1590,6 +1603,10 @@ public class DesktopApp extends Application {
             line.setAlignment(Pos.CENTER_LEFT);
             column.getChildren().addAll(line, state);
         }
+        column.getChildren().addAll(text("Trakt", "h2"), text(trakt.signedIn()
+                ? "Signed in" + (prefs.traktAccount().isEmpty() ? "" : " as " + prefs.traktAccount()) + ". What you finish here goes to your Trakt history, and your watchlist is a row on For you."
+                : "Optional. Sign in and what you finish goes to your Trakt history, and your watchlist is a row on For you.", "dim"),
+                trakt.signedIn() ? pill("Sign out of Trakt", () -> io.execute(() -> { trakt.signOut(); Platform.runLater(() -> go("Settings")); })) : pill("Sign in to Trakt", this::traktSignIn));
         HBox tones = new HBox(10);
         String[] which = {"low", "mid", "high"};
         int[] named = {R.string.set_tone_low, R.string.set_tone_mid, R.string.set_tone_high};
@@ -1835,6 +1852,34 @@ public class DesktopApp extends Application {
             Platform.runLater(() -> { if (seenHosts.isEmpty()) status.setText("None found yet. Start the offer on the other device, then open this page again, or type its address."); });
         });
         Platform.runLater(code::requestFocus);
+    }
+
+    /** Trakt's own way in for a screen without a keyboard: a short code, typed on its page. */
+    private void traktSignIn() {
+        io.execute(() -> {
+            try {
+                final TraktClient.DeviceCode code = trakt.startSignIn();
+                final boolean[] open = {true};
+                final StackPane[] shade = new StackPane[1];
+                Platform.runLater(() -> {
+                    shade[0] = sheet(text("Sign in to Trakt", "h2"), text("Open " + code.url.replaceFirst("https?://", "") + " in a browser and type this code:", "dim"), text(code.user, "h1"),
+                            primary("Open the page", () -> getHostServices().showDocument(code.url)));
+                    shade[0].parentProperty().addListener((o, was, is) -> { if (is == null) open[0] = false; });
+                });
+                Thread t = new Thread(() -> {
+                    String said = null;
+                    try {
+                        boolean in = false;
+                        while (open[0] && !in) { Thread.sleep(code.intervalSec * 1000L); in = open[0] && trakt.pollSignIn(code); }
+                        if (in) said = "Signed in to Trakt";
+                    } catch (Exception e) { said = e instanceof TraktClient.SignInEnded ? "That code ran out. Ask for a new one." : "Trakt didn't answer: " + CatalogRepository.describe(e); }
+                    final String words = said;
+                    if (words != null) Platform.runLater(() -> { root.getChildren().remove(shade[0]); say(words); go("Settings"); });
+                }, "phonetv-trakt-code");
+                t.setDaemon(true);
+                t.start();
+            } catch (Exception e) { Platform.runLater(() -> notice("Sign in to Trakt", "Trakt didn't answer: " + CatalogRepository.describe(e))); }
+        });
     }
 
     /** Offers this computer's setup to a TV or phone (its Settings, Get setup from another device). */
