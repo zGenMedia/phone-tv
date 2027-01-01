@@ -1,24 +1,24 @@
 {
-  "version": "0.70.0",
+  "version": "1.0.0",
   "page": "https://zgenmedia.github.io/phone-tv/download.html",
-  "notes": "Live TV asks before it adds to History. One search for everything. Mark an episode or a whole season as watched. Smaller app tiles. Search channels no longer locks up.",
+  "notes": "Happy New Year. Phone TV for your other screens, Jellyfin and Emby, Trakt, a Sports page, your own channel order, colors, and everything slides in from the right.",
   "files": {
-    "PhoneTV-0.70.0-mac-arm64.dmg": {
-      "sha256": "2a9bab77432bd7dfb05af4128bb3acd2c4ca8c0a99c8c0a48d433d5066f4c3d9",
-      "size": 106662979
+    "PhoneTV-1.0.0-mac-arm64.dmg": {
+      "sha256": "0381a8d6f06b5afecc96bdda32114993408f035f560404d87c2d4a3f95f84e61",
+      "size": 107287894
     },
-    "PhoneTV-0.70.0-mac-intel.dmg": {
-      "sha256": "89d34833add348862ded5a07f67532f4cd23b5e112c6ac05f2934b324db160cd",
-      "size": 115419268
+    "PhoneTV-1.0.0-mac-intel.dmg": {
+      "sha256": "1a9b050d8fac6d8f37b9ac0e7b5a3873ff14b65d4eced4f5fcf3c528f2aa8999",
+      "size": 116005635
     },
-    "PhoneTV-0.70.0-windows-portable.zip": {
-      "sha256": "014ebbe5e4b0a162208bacdc3a636111ad9bd457a17032d66d706e80d189e2fa",
-      "size": 121209982
+    "PhoneTV-1.0.0-windows-portable.zip": {
+      "sha256": "e68b5191dbaad97fdb8ef6aca514ad32388350b7e979e1fcd171be131eb2f301",
+      "size": 121819446
     },
-    "PhoneTV-0.70.0-windows.msi": {
-      "sha256": "db77ac6b3c15d090b48f697ac161ac56bd261c1650d404e1d70743c66944494b",
-      "size": 124879318
+    "PhoneTV-1.0.0-windows.msi": {
+      "sha256": "27715bb0607ef55f8a69641a041d3a4ae82d33356468466d04ed0b00a6f1340f",
+      "size": 125481636
     }
   },
-  "previous": "0.69.0"
+  "previous": "0.70.0"
 }
