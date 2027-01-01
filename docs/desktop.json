@@ -1,24 +1,24 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "page": "https://zgenmedia.github.io/phone-tv/download.html",
-  "notes": "Happy New Year. Phone TV for your other screens, Jellyfin and Emby, Trakt, a Sports page, your own channel order, colors, and everything slides in from the right.",
+  "notes": "Search in Settings: type a word and change what you find right there. Settings keeps its place when you change something.",
   "files": {
-    "PhoneTV-1.0.0-mac-arm64.dmg": {
-      "sha256": "0381a8d6f06b5afecc96bdda32114993408f035f560404d87c2d4a3f95f84e61",
-      "size": 107287894
+    "PhoneTV-1.1.0-mac-arm64.dmg": {
+      "sha256": "bbf61cb0762caf14b424531ccea058cc7db9b8bb16e23c7b02731519843df9fd",
+      "size": 107304874
     },
-    "PhoneTV-1.0.0-mac-intel.dmg": {
-      "sha256": "1a9b050d8fac6d8f37b9ac0e7b5a3873ff14b65d4eced4f5fcf3c528f2aa8999",
-      "size": 116005635
+    "PhoneTV-1.1.0-mac-intel.dmg": {
+      "sha256": "d7d75b18c5448dd902fa47124c8f5959bdf791072385cd3f0e0150388d3c776d",
+      "size": 115971151
     },
-    "PhoneTV-1.0.0-windows-portable.zip": {
-      "sha256": "e68b5191dbaad97fdb8ef6aca514ad32388350b7e979e1fcd171be131eb2f301",
-      "size": 121819446
+    "PhoneTV-1.1.0-windows-portable.zip": {
+      "sha256": "32afd2696918a0fe0bbdac4245c86b627deec22ba478e23f1da5706364ad8548",
+      "size": 121823651
     },
-    "PhoneTV-1.0.0-windows.msi": {
-      "sha256": "27715bb0607ef55f8a69641a041d3a4ae82d33356468466d04ed0b00a6f1340f",
-      "size": 125481636
+    "PhoneTV-1.1.0-windows.msi": {
+      "sha256": "21045b440228c176999d5d7e8b45d7d808ad5e314fa990fcfe4aac013157a01e",
+      "size": 125485732
     }
   },
-  "previous": "0.70.0"
+  "previous": "1.0.0"
 }
