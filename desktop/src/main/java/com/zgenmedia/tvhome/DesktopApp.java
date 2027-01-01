@@ -163,6 +163,7 @@ public class DesktopApp extends Application {
         stage.setMinHeight(560);
         try { stage.getIcons().add(new Image(DesktopApp.class.getResourceAsStream("/desktop/icon.png"))); } catch (Exception ignored) { }
         stage.setScene(scene);
+        paint();
         stage.setFullScreenExitHint("");
         stage.setOnCloseRequest(e -> { player.close(); Platform.exit(); System.exit(0); });
         if (launcher.fullAtStart()) stage.setFullScreen(true);
@@ -908,6 +909,51 @@ public class DesktopApp extends Application {
         column.getChildren().addAll(2, List.of(also, line));
     }
 
+    /** Sport from the viewer's own TV guide, their teams first. */
+    Node sports() {
+        VBox column = new VBox();
+        Label name = text(ctx.getString(R.string.sports), "h1");
+        name.setPadding(new Insets(20, 28, 6, 28));
+        TextField teams = new TextField(String.join(", ", prefs.teams()));
+        teams.setPromptText(ctx.getString(R.string.sports_follow_hint));
+        teams.getStyleClass().add("field");
+        teams.setPrefWidth(420);
+        VBox lists = new VBox();
+        Runnable fill = () -> io.execute(() -> {
+            long now = System.currentTimeMillis();
+            List<Iptv.Airing> all = Iptv.of(ctx).sport(240, now);
+            List<String> mine = prefs.teams();
+            java.util.Map<Integer, List<Iptv.Airing>> parts = new java.util.LinkedHashMap<>();
+            for (int k : new int[]{R.string.sports_teams, R.string.sports_now, R.string.sports_today, R.string.sports_days}) parts.put(k, new ArrayList<>());
+            java.time.LocalDate today = java.time.LocalDate.now();
+            for (Iptv.Airing a : all) {
+                boolean day = java.time.Instant.ofEpochMilli(a.show.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().equals(today);
+                parts.get(!mine.isEmpty() && LiveGuide.plays(a.show, mine) ? R.string.sports_teams : a.show.on(now) ? R.string.sports_now : day ? R.string.sports_today : R.string.sports_days).add(a);
+            }
+            Platform.runLater(() -> {
+                lists.getChildren().clear();
+                for (java.util.Map.Entry<Integer, List<Iptv.Airing>> p : parts.entrySet()) {
+                    if (p.getValue().isEmpty()) continue;
+                    FlowPane line = new FlowPane(10, 10);
+                    line.setPadding(new Insets(10, 28, 8, 28));
+                    for (Iptv.Airing a : p.getValue().subList(0, Math.min(60, p.getValue().size()))) line.getChildren().add(found(a.show.title, (a.show.on(now) ? ctx.getString(R.string.search_on_now) : airs(a.show.start)) + "  \u00b7  " + a.channel.name, a.channel));
+                    Label head = text(ctx.getString(p.getKey()), "h2");
+                    head.setPadding(new Insets(12, 28, 0, 28));
+                    lists.getChildren().addAll(head, line);
+                }
+                if (all.isEmpty()) { Label none = text(ctx.getString(R.string.sports_none), "dim"); none.setPadding(new Insets(16, 28, 0, 28)); lists.getChildren().add(none); }
+            });
+        });
+        Runnable keep = () -> { prefs.setTeams(teams.getText()); fill.run(); };
+        teams.setOnAction(e -> keep.run());
+        HBox follow = new HBox(10, text(ctx.getString(R.string.sports_follow), null), teams, pill("Save", keep));
+        follow.setAlignment(Pos.CENTER_LEFT);
+        follow.setPadding(new Insets(4, 28, 4, 28));
+        column.getChildren().addAll(name, follow, lists);
+        fill.run();
+        return scroller(column);
+    }
+
     /** A channel, or something on one, found by search: pressing it goes to the channel. */
     private Button found(String name, String about, Iptv.Channel c) {
         Label a = text(name, null), b = text(about, "dim");
@@ -1418,6 +1464,13 @@ public class DesktopApp extends Application {
         else if (page != null) Platform.runLater(() -> focusFirst(page));
     }
 
+    /** The color of what is picked, and the background: the same choices as on the TV. */
+    private static final String[] PICKS = {"#3d8bff", "#ffb547", "#ff6b70", "#3e8bff", "#8e6bff", "#2fbf71", "#f2619c"};
+    private void paint() {
+        String s = "-pick: " + PICKS[Math.max(0, Math.min(PICKS.length - 1, prefs.accent()))] + "; -back: " + (prefs.pureBlack() ? "#000000" : "#0b0d12") + ";";
+        stage.getScene().getRoot().setStyle(s);
+    }
+
     /** How anything that turns up by itself arrives: from the right edge, settling where it belongs. The same as on the TV. */
     private void fromRight(Node n) {
         double far = Math.max(700, stage.getWidth() * 0.6);
@@ -1575,7 +1628,17 @@ public class DesktopApp extends Application {
         }
         launcher.settings(column, () -> go("Settings"));
         account.section(column, () -> go("Settings"));
-        column.getChildren().addAll(text("Look", "h2"), sizes);
+        HBox colors = new HBox(10, text("Color", null));
+        ((Label) colors.getChildren().get(0)).setMinWidth(110);
+        colors.setAlignment(Pos.CENTER_LEFT);
+        int[] called = {R.string.accent_classic, R.string.accent_ember, R.string.accent_crimson, R.string.accent_ocean, R.string.accent_violet, R.string.accent_emerald, R.string.accent_rose};
+        for (int i = 0; i < called.length; i++) {
+            final int at = i;
+            Runnable take = () -> { prefs.setAccent(at); paint(); go("Settings"); };
+            Button b = prefs.accent() == i ? primary(ctx.getString(called[i]), take) : pill(ctx.getString(called[i]), take);
+            colors.getChildren().add(b);
+        }
+        column.getChildren().addAll(text("Look", "h2"), sizes, colors, pill("Pure black background: " + (prefs.pureBlack() ? "on" : "off"), () -> { prefs.setPureBlack(!prefs.pureBlack()); paint(); go("Settings"); }));
         live.settings(column, () -> go("Settings"));
         column.getChildren().addAll(text("Download services", "h2"), text("With one of these signed in, torrent sources play as ordinary links. Paste the key from your account page.", "dim"));
         for (String service : Debrid.SERVICES) {

@@ -151,7 +151,7 @@ final class DesktopLive {
         page = new BorderPane();
         page.setPadding(new Insets(14, 28, 14, 28));
         if (!tv.any()) { page.setTop(invite()); return page; }
-        HBox top = new HBox(10, find, app.pill("Playlists", this::playlists), app.pill("Groups", this::chooseGroups), status);
+        HBox top = new HBox(10, find, app.pill("Playlists", this::playlists), app.pill("Groups", this::chooseGroups), app.pill(app.ctx.getString(R.string.sports), () -> app.push(app.sports())), status);
         HBox.setHgrow(status, Priority.ALWAYS);
         status.setWrapText(false);
         status.setMaxWidth(Double.MAX_VALUE);

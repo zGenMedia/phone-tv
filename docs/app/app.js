@@ -1549,6 +1549,21 @@
     page.appendChild(box); fill();
   }
 
+  // ---- colors: this browser's own, like every device's look
+  var PICKS = [['Classic', '#3d8bff'], ['Ember', '#ffb547'], ['Crimson', '#ff6b70'], ['Ocean', '#3e8bff'], ['Violet', '#8e6bff'], ['Emerald', '#2fbf71'], ['Rose', '#f2619c']], look = {};
+  try { look = JSON.parse(localStorage.getItem('phonetv.look')) || {}; } catch (e) { look = {}; }
+  function paint() {
+    var r = document.documentElement.style; r.setProperty('--ring', (PICKS[look.color] || PICKS[0])[1]); r.setProperty('--bg', look.black ? '#000' : '#0b0d12');
+    var tint = document.querySelector('meta[name=theme-color]'); if (tint) tint.content = look.black ? '#000000' : '#0b0d12';
+  }
+  paint();
+  function lookSection(box) {
+    var acts = el('div', 'actions'), at = look.color || 0;
+    function set(k, v) { look[k] = v; try { localStorage.setItem('phonetv.look', JSON.stringify(look)); } catch (e) { /* kept until the tab closes */ } paint(); render(); }
+    box.appendChild(el('h2', null, 'Look')); box.appendChild(el('div', 'dim', 'The color around what is picked, and how dark the background is. Each device keeps its own.'));
+    PICKS.forEach(function (p, i) { var b = button(i === at ? 'pill primary' : 'pill', p[0], function () { set('color', i); }); b.setAttribute('aria-pressed', i === at); acts.appendChild(b); });
+    acts.appendChild(button('pill', 'Pure black: ' + (look.black ? 'on' : 'off'), function () { set('black', !look.black); })); box.appendChild(acts);
+  }
   function setupPage() {
     var box = el('div', 'pad'); box.style.display = 'grid'; box.style.gap = '12px'; box.style.maxWidth = '760px';
     box.appendChild(el('h2', null, 'Your setup'));
@@ -1561,6 +1576,7 @@
     }));
     box.appendChild(acts);
     accountSection(box);
+    lookSection(box);
     box.appendChild(el('h2', null, 'What the web version does'));
     box.appendChild(el('div', 'dim', 'It browses, searches, keeps your library (saved titles, history and where you stopped, shared through Trakt if you sign in), and opens a title in Netflix, Prime Video, Disney+ and the other services you have. Add-ons you bring yourself work too: it plays sources that are direct links: MP4, WebM and HLS, and most MKV files and Dolby sound too, right in the page. What a browser can\u2019t do (DTS, TrueHD, and HEVC on some devices) goes to a player on your device. Live TV plays your own playlists, as far as a browser can. Torrents and service sign-ins are in the apps for Android, Windows and Mac, and Plex is in the Android app.'));
     var get = el('a', 'pill', 'Get the apps'); get.href = '../'; get.style.justifySelf = 'start'; box.appendChild(get);

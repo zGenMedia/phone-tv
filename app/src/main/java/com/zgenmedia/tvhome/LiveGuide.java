@@ -100,6 +100,17 @@ final class LiveGuide {
     // ------------------------------------------------------------------ asking
 
     /** Every show known for a channel, in order. Empty when its playlist has no guide (or it hasn't come yet). */
+    /** True when one of the teams plays: every word of its name is in the programme's. */
+    static boolean plays(Show s, List<String> teams) {
+        String said = " " + Iptv.fold(s.title + " " + s.part + " " + s.about) + " ";
+        for (String t : teams) {
+            boolean all = true;
+            for (String w : Iptv.fold(t).split(" ")) all &= said.contains(" " + w + " ");
+            if (all) return true;
+        }
+        return false;
+    }
+
     synchronized List<Show> shows(String channelKey) {
         if (!readFiles) readAll();
         List<Show> s = byChannel.get(channelKey);

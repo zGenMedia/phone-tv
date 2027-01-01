@@ -48,17 +48,6 @@ final class SportsScreen implements Overlay {
         return true;
     }
 
-    /** True when one of the teams plays: every word of its name is in the programme's. */
-    static boolean plays(LiveGuide.Show s, List<String> teams) {
-        String said = " " + Iptv.fold(s.title + " " + s.part + " " + s.about) + " ";
-        for (String t : teams) {
-            boolean all = true;
-            for (String w : Iptv.fold(t).split(" ")) all &= said.contains(" " + w + " ");
-            if (all) return true;
-        }
-        return false;
-    }
-
     private void build() {
         root.removeAllViews();
         root.setBackgroundColor(Ui.BG);
@@ -92,7 +81,7 @@ final class SportsScreen implements Overlay {
             List<Iptv.Airing> mine = new ArrayList<>(), on = new ArrayList<>(), today = new ArrayList<>(), later = new ArrayList<>();
             for (Iptv.Airing x : all) {
                 if (x.show.end <= now) continue;
-                if (!teams.isEmpty() && plays(x.show, teams)) mine.add(x);
+                if (!teams.isEmpty() && LiveGuide.plays(x.show, teams)) mine.add(x);
                 else if (x.show.on(now)) on.add(x);
                 else if (android.text.format.DateUtils.isToday(x.show.start)) today.add(x);
                 else later.add(x);

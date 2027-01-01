@@ -297,8 +297,8 @@ window.PhoneTVLive = function (kit) {
           if (s <= 0 || e <= s || s > now + AHEAD) continue;
           if (e < now - BEHIND) { for_ = for_.filter(function (k) { return keeps[k] && s > now - keeps[k]; }); if (!for_.length) continue; }
           var d = part(m[3], 'desc'); if (d.length > 420) d = d.slice(0, 419).trim() + '\u2026';
-          var show = { s: s, e: e, t: part(m[3], 'title'), d: d, p: part(m[3], 'sub-title') };
-          for_.forEach(function (k) { to(found, k, { s: show.s, e: show.e, t: show.t, d: show.d, p: show.p }); });
+          var show = { s: s, e: e, t: part(m[3], 'title'), d: d, p: part(m[3], 'sub-title'), x: /<category\b[^>]*>[^<]*(sport|football|soccer|basketball|hockey|baseball)/i.test(m[3]) ? 1 : undefined };
+          for_.forEach(function (k) { to(found, k, { s: show.s, e: show.e, t: show.t, d: show.d, p: show.p, x: show.x }); });
         }
         left = left.slice(end); if (left.length > 4e6) left = left.slice(-2e5); // not a guide at all, or one that lost its way
       },
@@ -422,6 +422,37 @@ window.PhoneTVLive = function (kit) {
     });
     return out.sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; }).slice(0, 200).map(function (x) { return x[2]; });
   }
+  /** What is on now and later on the channels that are neither hidden nor locked, each programme once, soonest first. */
+  function airings(wanted) {
+    var hid = {}, had = {}, now = Date.now(), on = [], shutIn = {}; store.hidden.forEach(function (k) { hid[k] = 1; });
+    shown().forEach(function (c) {
+      var g = groupOf(c); if (shutIn[g] == null) shutIn[g] = locked(g) || store.hiddenGroups.indexOf(g) >= 0; if (shutIn[g] || hid[c.key]) return;
+      (shows[c.key] || []).forEach(function (s) { if (s.e <= now || !wanted(c, s)) return; var k = s.s + '|' + fold(s.t); if (!had[k]) { had[k] = 1; on.push([s, c]); } });
+    });
+    return on.sort(function (a, b) { return a[0].s - b[0].s; });
+  }
+  /** Sport from the viewer's own guide, their teams first. */
+  function sportsPage() {
+    var box = el('div', 'pad'), form = el('form', 'actions'), f = el('input', 'field'), lists = el('div'); page.appendChild(box);
+    box.appendChild(el('h1', null, 'Sports')); f.value = (store.teams || []).join(', '); f.placeholder = 'Teams you follow: Raptors, Arsenal'; f.setAttribute('aria-label', 'Teams you follow'); f.style.maxWidth = '380px';
+    form.appendChild(f); form.appendChild(el('button', 'pill', 'Save')); box.appendChild(form); page.appendChild(lists);
+    form.addEventListener('submit', function (e) { e.preventDefault(); store.teams = f.value.split(',').map(function (t) { return t.trim(); }).filter(Boolean); keep(true); fill(); });
+    function plays(s) { var said = ' ' + fold(s.t + ' ' + (s.p || '') + ' ' + (s.d || '')) + ' '; return (store.teams || []).some(function (t) { return fold(t).split(' ').every(function (w) { return said.indexOf(' ' + w + ' ') >= 0; }); }); }
+    function fill() {
+      var now = Date.now(), today = new Date().toDateString(), parts = { 'Your teams': [], 'On now': [], 'Later today': [], 'Coming days': [] }, groups_ = {}; lists.textContent = '';
+      var all = airings(function (c, s) { var g = groupOf(c); if (groups_[g] == null) groups_[g] = (' ' + fold(g)).indexOf(' sport') >= 0; return s.x || groups_[g]; });
+      all.slice(0, 240).forEach(function (x) { parts[plays(x[0]) ? 'Your teams' : x[0].s <= now ? 'On now' : new Date(x[0].s).toDateString() === today ? 'Later today' : 'Coming days'].push(x); });
+      Object.keys(parts).forEach(function (k) {
+        if (!parts[k].length) return; lists.appendChild(el('h2', 'rowtitle', k)); var line = el('div', 'live-found'), chans = parts[k].map(function (x) { return x[1]; }); lists.appendChild(line);
+        parts[k].slice(0, 60).forEach(function (x) {
+          var b = button('line', null, function () { play(x[1], chans); }), t = el('div', 'one'), d = new Date(x[0].s); t.appendChild(el('div', 'one', x[0].t));
+          t.appendChild(el('div', 'dim one', (x[0].s <= now ? 'On now' : (d.toDateString() === today ? '' : d.toLocaleDateString(undefined, { weekday: 'short' }) + ' ') + clock(x[0].s)) + '  \u00b7  ' + x[1].name)); b.appendChild(logo(x[1])); b.appendChild(t); line.appendChild(b);
+        });
+      });
+      if (!all.length) lists.appendChild(el('div', 'dim pad', 'Nothing in your guide is marked as sport right now.'));
+    }
+    lists.appendChild(el('div', 'dim pad', 'Looking through your guide\u2026')); ready().then(function () { if (box.isConnected) fill(); });
+  }
   /** Channels, and what is on them now or later, for the search over everything. */
   function results(q, into) {
     var want = fold(q); if (!store.playlists.length || want.length < 2) return Promise.resolve(0);
@@ -502,6 +533,7 @@ window.PhoneTVLive = function (kit) {
   function show(part) {
     if (home && !store.playlists.length && !store.fromHome) { ready().then(function () { if (here()) { page.textContent = ''; show(part); } }); return; }
     if (part === 'playlists' || !store.playlists.length) { playlistsPage(); return; }
+    if (part === 'sports') { sportsPage(); return; }
     if (part === 'movies' || part === 'shows') { vod.show(part === 'shows'); return; }
     var box = el('div', 'live'); page.appendChild(box);
     box.appendChild(el('div', 'dim pad', 'Opening Live TV\u2026'));
@@ -529,6 +561,7 @@ window.PhoneTVLive = function (kit) {
     var all = groups(), side = el('div', 'live-side'), main = el('div', 'live-main'); rows = []; timesHead = null;
     box.textContent = '';
     var besides = [[false, 'Movies', 'movies'], [true, 'Shows', 'shows']].filter(function (k) { return vod.count(k[0]); }).map(function (k) { return link('pill', k[1] + '  \u00b7  ' + vod.count(k[0]).toLocaleString(), '#/live/' + k[2]); });
+    if (Object.keys(shows).length) besides.push(link('pill', 'Sports', '#/live/sports'));
     var total = all.reduce(function (n, g) { return n + g.list.length; }, 0);
     if (!total) {
       var none = el('div', 'pad stack'), why = store.playlists.filter(function (p) { return p.error; })[0];
