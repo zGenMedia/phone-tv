@@ -51,6 +51,7 @@ final class Pad {
 
     /** Makes any notice or card answer a controller as it answers the remote. */
     static void answer(final android.app.Dialog d, final DialogInterface.OnKeyListener theirs) {
+        fromTheRight(d);
         d.setOnKeyListener((dialog, code, e) -> {
             KeyEvent remote = asRemote(e);
             if (remote != e) {
@@ -60,6 +61,19 @@ final class Pad {
             }
             return theirs != null && theirs.onKey(dialog, code, e);
         });
+    }
+
+    /** A box slides in from the right. Where there is room it stays on that side, so the page behind can still be seen. */
+    private static void fromTheRight(android.app.Dialog d) {
+        android.view.Window w = d.getWindow();
+        if (w == null) return;
+        w.setWindowAnimations(R.style.FromTheRight);
+        android.util.DisplayMetrics m = d.getContext().getResources().getDisplayMetrics();
+        if (m.widthPixels < 600 * m.density) return;
+        w.setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+        android.view.WindowManager.LayoutParams at = w.getAttributes();
+        at.x = (int) (24 * m.density);
+        w.setAttributes(at);
     }
 
     /** B on a notice closes it, as Back does (when the notice can be closed). */

@@ -199,7 +199,7 @@ public final class PlayerActivity extends Activity {
             @Override
             public boolean gatherTransparentRegion(android.graphics.Region region) {
                 boolean covered = super.gatherTransparentRegion(region);
-                if (region != null && (cards != null && cards.showing() || keepCard != null && keepCard.showing())) region.setEmpty();
+                if (region != null && (cards != null && cards.showing() || keepCard != null && keepCard.showing() || Said.on(this))) region.setEmpty();
                 return covered;
             }
         };
@@ -2137,7 +2137,7 @@ public final class PlayerActivity extends Activity {
         if (player == null) return;
         if (sceneTitle() == null) {
             // Plex, not matched (yet) to a catalog title: scenes are kept by the catalog's id, so they can be shared and played anywhere.
-            android.widget.Toast.makeText(this, R.string.player_scene_unknown, android.widget.Toast.LENGTH_LONG).show();
+            Said.say(this, R.string.player_scene_unknown);
             return;
         }
         Scenes.Scene s = new Scenes.Scene();
@@ -2152,14 +2152,14 @@ public final class PlayerActivity extends Activity {
         Scenes scenes = Scenes.of(this);
         Scenes.Scene kept = scenes.add(s);
         if (kept != s) {
-            android.widget.Toast.makeText(this, getString(R.string.player_scene_already, Scenes.clock(kept.atMs)), android.widget.Toast.LENGTH_SHORT).show();
+            Said.say(this, getString(R.string.player_scene_already, Scenes.clock(kept.atMs)));
             return;
         }
         copyFrame(kept.id);
         int n = scenes.forTitle(s.titleId).size();
         String said = getString(R.string.player_scene_saved, Scenes.clock(s.atMs));
         if (n == Scenes.TOP) said += "\n" + getString(R.string.player_scene_ten);
-        android.widget.Toast.makeText(this, said, android.widget.Toast.LENGTH_SHORT).show();
+        Said.say(this, said);
         refreshOptions();
     }
 

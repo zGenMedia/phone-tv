@@ -12,7 +12,14 @@
     <!-- Every dialog in the app: buttons that light up clearly under the remote. -->
     <style name="PhoneTvDialog" parent="android:style/Theme.DeviceDefault.Dialog.Alert">
         <item name="android:buttonBarButtonStyle">@style/PhoneTvDialogButton</item>
+        <item name="android:windowAnimationStyle">@style/FromTheRight</item>
         <item name="android:colorAccent">#A8C7FA</item>
+    </style>
+
+    <!-- Every box comes in from the right and leaves the same way. -->
+    <style name="FromTheRight" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/from_right</item>
+        <item name="android:windowExitAnimation">@anim/to_right</item>
     </style>
 
     <style name="PhoneTvDialogButton" parent="android:style/Widget.DeviceDefault.Button.Borderless">

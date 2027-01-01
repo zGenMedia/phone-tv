@@ -443,13 +443,22 @@
     return getJson(base + '/catalog/' + type + '/' + encodeURIComponent(id) + (extra ? '/' + extra : '') + '.json')
       .then(function (o) { return (o.metas || []).map(function (x) { return item(x, type); }); });
   }
+  /** A card goes back out the way it came in, on the right. It can't be pressed on its way. */
+  function leave(card, cls) {
+    if (!card || !card.isConnected || matchMedia('(prefers-reduced-motion:reduce)').matches) { if (card) card.remove(); return; }
+    var at = card.getBoundingClientRect(), s = card.style, over = document.getElementById('player');
+    s.position = 'fixed'; s.left = at.left + 'px'; s.top = at.top + 'px'; s.width = at.width + 'px'; s.margin = 0; s.right = 'auto'; s.zIndex = 60;
+    (over || document.body).appendChild(card); card.inert = true; card.classList.add(cls || 'leaving');
+    setTimeout(function () { card.remove(); }, 200);
+  }
+  function shut() { leave(layer.firstChild); layer.textContent = ''; }
   function notice(title, body, buttons, closed) {
     layer.textContent = '';
     var p = el('div', 'panel'); p.appendChild(el('h2', null, title));
     if (typeof body === 'string') p.appendChild(el('div', 'dim', body)); else if (body) p.appendChild(body);
     var acts = el('div', 'actions');
-    (buttons || []).forEach(function (b) { acts.appendChild(button('pill', b[0], function () { layer.textContent = ''; if (b[1]) b[1](); })); });
-    var close = button('pill primary', 'Close', function () { layer.textContent = ''; if (closed) closed(); });
+    (buttons || []).forEach(function (b) { acts.appendChild(button('pill', b[0], function () { shut(); if (b[1]) b[1](); })); });
+    var close = button('pill primary', 'Close', function () { shut(); if (closed) closed(); });
     acts.appendChild(close); p.appendChild(acts); layer.appendChild(p); close.focus();
   }
   function saved(id) { return setup.library.titles.some(function (t) { return t.id === id; }) || (trakt && traktData.watchlist.some(function (t) { return t.id === id; })); }
@@ -717,7 +726,7 @@
             stop = true; traktTook(o);
             return traktAsk('/users/settings').then(function (me) { trakt.user = (me.user && me.user.username) || ''; traktKeep(); }, function () { });
           }).then(function () {
-            layer.textContent = '';
+            shut();
             // Titles already saved here go up to the Trakt watchlist. Older history stays here: sending it again
             // on every sign-in would count the same watch twice on Trakt.
             return traktSend('/sync/watchlist', setup.library.titles).catch(function () { });
@@ -1638,7 +1647,7 @@
     search: function (type, q) { return catalog(CINEMETA, type, 'top', 'search=' + encodeURIComponent(q)); },
     watched: function (id, type, title, ep) { return watchedNow({ id: id, type: type, title: title }, ep ? id + ':' + ep[0] + ':' + ep[1] : ''); },
     changed: accountSoon, signedIn: function () { return !!account; },
-    noticeOpen: function () { return !!layer.firstChild; }, closeNotice: function () { layer.textContent = ''; },
+    noticeOpen: function () { return !!layer.firstChild; }, closeNotice: shut, leave: leave,
     closePlayer: function () { if (shutFilm) shutFilm(); }
   });
   if (setup) tidy(setup);

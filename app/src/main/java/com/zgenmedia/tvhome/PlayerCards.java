@@ -166,9 +166,10 @@ final class PlayerCards {
             if (now != null) {
                 skipShownAt = System.currentTimeMillis();
                 skipLabel.setText(now == extras.intro ? R.string.player_skip_intro : R.string.player_skip_recap);
-                Motion.fadeIn(skip, Motion.FAST);
+                skip.setVisibility(View.VISIBLE);
+                Motion.slideIn(skip);
             }
-            skip.setVisibility(now != null ? View.VISIBLE : View.GONE);
+            else if (skip.getVisibility() == View.VISIBLE) Motion.slideOut(skip, () -> { if (skipping == null) skip.setVisibility(View.GONE); });
         }
         if (skipping != null) armSkip(host.usingRemote() && !host.barShowing());
 
@@ -293,7 +294,7 @@ final class PlayerCards {
         if (skipping == null) return;
         skipWaved = skipping;
         skipping = null;
-        skip.animate().alpha(0f).setDuration(Motion.FAST).withEndAction(() -> { skip.setVisibility(View.GONE); skip.setAlpha(1f); }).start();
+        Motion.slideOut(skip, () -> { if (skipping == null) skip.setVisibility(View.GONE); });
     }
 
     private void armSkip(boolean chosen) {
@@ -379,9 +380,7 @@ final class PlayerCards {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(show ? ui.dp(340) : -2, -2, Gravity.BOTTOM | Gravity.END);
         lp.setMargins(ui.dp(16), 0, ui.dp(36), ui.dp(44));
         root.addView(end, lp);
-        end.setAlpha(0f);
-        end.setTranslationX(ui.dp(24));
-        end.animate().alpha(1f).translationX(0).setDuration(Motion.CROSSFADE).setInterpolator(Motion.STANDARD).start();
+        Motion.slideIn(end);
         // With the controls away, the remote lands on the card, as it does on Netflix.
         if (!host.barShowing() && endPrimary != null && host.usingRemote()) focus(endPrimary);
     }
@@ -391,7 +390,7 @@ final class PlayerCards {
         final View card = end;
         end = null;
         endPrimary = null;
-        card.animate().alpha(0f).setDuration(Motion.FAST).withEndAction(() -> root.removeView(card)).start();
+        Motion.slideOut(card, () -> root.removeView(card));
         root.requestFocus();
     }
 
@@ -434,7 +433,7 @@ final class PlayerCards {
     void openStrip() {
         if (stripOpen()) return;
         strip.setVisibility(View.VISIBLE);
-        Motion.fadeIn(strip, Motion.FAST);
+        Motion.slideIn(strip);
         fillStrip();
         // Opened a second time, the titles are already there: the remote still goes to the first.
         if (stripFilled && stripRow.getChildCount() > 0 && stripRow.getChildAt(0).isFocusable() && host.usingRemote()) focus(stripRow.getChildAt(0));

@@ -42,7 +42,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextClock;
 import android.widget.TextView;
-import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -1020,13 +1019,13 @@ public class HomeActivity extends Activity {
                 if (said == null) {
                     prefs.setKeeperWanted(true);
                     keeperAsked = false;
-                    android.widget.Toast.makeText(getApplicationContext(), R.string.keeper_now_on, android.widget.Toast.LENGTH_LONG).show();
+                    Said.say(this, R.string.keeper_now_on);
                     if (overlay instanceof SettingsScreen) overlay.rebuild();
                 } else if (SelfSetup.NEEDS_CODE.equals(said)) {
                     showNotice(getString(R.string.self_setup_title), getString(R.string.self_setup_needs_code),
                             new String[]{getString(R.string.self_setup_phone), getString(R.string.close)}, new Runnable[]{this::setupFromBrowser, null});
                 } else {
-                    android.widget.Toast.makeText(getApplicationContext(), getString(R.string.self_setup_failed, said), android.widget.Toast.LENGTH_LONG).show();
+                    Said.say(this, getString(R.string.self_setup_failed, said));
                     if (hasWindowFocus()) showNotice(getString(R.string.self_setup_title), getString(R.string.self_setup_failed, said), new String[]{getString(R.string.close)}, new Runnable[]{null});
                 }
             });
@@ -7170,7 +7169,7 @@ public class HomeActivity extends Activity {
             showNotice(getString(R.string.app_name), s, new String[]{getString(R.string.close)}, new Runnable[]{null});
             return;
         }
-        Toast.makeText(this, s, s.length() > 44 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+        Said.say(this, s);
     }
 
     private static final int TOAST_AT_MOST = 110;

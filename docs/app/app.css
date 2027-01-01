@@ -366,3 +366,10 @@ body.picking #foot { display:none; }
 .live-found { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap:8px; padding:10px 28px 12px; } .live-found .line { display:flex; align-items:center; gap:12px; margin:0; min-width:0; } .live-found .line > .one { flex:1 1 0; min-width:0; }
 .live-ask { position:absolute; z-index:6; top:70px; right:24px; width:min(340px, calc(100% - 48px)); box-sizing:border-box; padding:14px 18px; border-radius:16px; background:rgba(22,25,34,.95); border:1px solid rgba(255,255,255,.2); } .live-ask b { display:block; margin:2px 0 10px; } .live-ask .actions { margin:0; }
 @media (max-width:700px) { .live-found { padding-left:16px; padding-right:16px; } }
+
+/* Everything that turns up by itself comes in from the right and goes back out the same way, on every version of the app. */
+@keyframes fromright { from { transform:translateX(calc(100% + 60px)); } } @keyframes toright { to { transform:translateX(calc(100vw)); } }
+#layer { place-items:center end; padding:16px clamp(16px, 3vw, 40px); overflow:hidden; } #layer > .panel, .live-ask { animation:fromright .35s cubic-bezier(.05,.7,.1,1) both; }
+.leaving { animation:toright .18s ease-in both !important; pointer-events:none; }
+@media (max-width:700px) { #layer { place-items:center; } }
+@media (prefers-reduced-motion:reduce) { #layer > .panel, .live-ask, .leaving { animation:none !important; } }

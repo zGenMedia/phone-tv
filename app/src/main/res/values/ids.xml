@@ -12,6 +12,7 @@
     <item name="size_anim" type="id" />
     <!-- On a page's ScrollView: bottom edge (px) of the header area that pins the page to the top. -->
     <item name="top_zone" type="id" />
+    <item name="said_line" type="id" />
     <item name="qr_picture" type="id" />
     <!-- On a strip of chips: the chip that is currently chosen, so the remote lands on it. -->
     <item name="selected_chip" type="id" />

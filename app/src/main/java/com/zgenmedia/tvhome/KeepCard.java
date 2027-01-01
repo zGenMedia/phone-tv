@@ -62,7 +62,7 @@ final class KeepCard {
         clp.setMargins(ui.dp(16), ui.dp(48), ui.dp(24), 0);
         card.setElevation(ui.dp(12));
         root.addView(card, clp);
-        Motion.fadeIn(card, Motion.FAST);
+        Motion.slideIn(card);
         look();
         main.postDelayed(second, 1000);
     }
@@ -100,7 +100,8 @@ final class KeepCard {
     void close() {
         main.removeCallbacks(second);
         then = null;
-        if (card != null) root.removeView(card);
+        final View gone = card;
+        if (gone != null) Motion.slideOut(gone, () -> root.removeView(gone));
         card = null;
     }
 

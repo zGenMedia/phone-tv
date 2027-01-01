@@ -37,6 +37,26 @@ final class Motion {
         v.animate().alpha(1f).setDuration(ms).setInterpolator(STANDARD).start();
     }
 
+    /** How anything that turns up by itself arrives: from the right edge, settling where it belongs. */
+    static void slideIn(final View v) {
+        v.animate().cancel();
+        v.setAlpha(1f);
+        v.setTranslationX(v.getResources().getDisplayMetrics().widthPixels);
+        v.post(() -> {
+            View in = (View) v.getParent();
+            if (in != null && in.getWidth() > 0) v.setTranslationX(in.getWidth() - v.getLeft());
+            v.animate().translationX(0).setDuration(MEDIUM).setInterpolator(SETTLE).start();
+        });
+    }
+
+    /** And how it goes: back out the same side. */
+    static void slideOut(final View v, final Runnable then) {
+        v.animate().cancel();
+        View in = (View) v.getParent();
+        v.animate().translationX(in == null ? v.getWidth() * 2 : in.getWidth() - v.getLeft()).setDuration(FAST).setInterpolator(STANDARD)
+                .withEndAction(() -> { if (then != null) then.run(); }).start();
+    }
+
     /** Scrolls a page so that {@code y} is its top edge, clamped to what can actually scroll. */
     static void glideY(ScrollView s, int y) {
         int max = s.getChildCount() == 0 ? 0

@@ -98,7 +98,7 @@ final class LiveWatch {
     /** A short word on screen about what was or wasn't added, for viewers who have that turned on. */
     private void say(final String words) {
         if (!prefs.liveNotices()) return;
-        main.post(() -> android.widget.Toast.makeText(context, words, android.widget.Toast.LENGTH_LONG).show());
+        main.post(() -> Said.say(context, words));
     }
 
     private void remember(String airing) {

@@ -312,7 +312,7 @@ final class LiveControls {
 
     /** Back or on a little, on a channel that keeps what it has sent. Others say that they can't. */
     private void wind(long ms) {
-        if (!host.canSeek()) { android.widget.Toast.makeText(a, R.string.live_cant_wind, android.widget.Toast.LENGTH_SHORT).show(); return; }
+        if (!host.canSeek()) { Said.say(a, R.string.live_cant_wind); return; }
         host.seekBy(ms);
     }
 
@@ -421,7 +421,7 @@ final class LiveControls {
 
     private void found(final List<Iptv.Channel> found) {
         if (((android.app.Activity) a).isFinishing()) return;
-        if (found.isEmpty()) { android.widget.Toast.makeText(a, R.string.live_search_none, android.widget.Toast.LENGTH_SHORT).show(); return; }
+        if (found.isEmpty()) { Said.say(a, R.string.live_search_none); return; }
         String[] names = new String[found.size()];
         for (int i = 0; i < names.length; i++) names[i] = numbered(found.get(i)) + called(found.get(i));
         new Pad.Builder(a, R.style.PhoneTvDialog).setTitle(R.string.live_search)
@@ -1015,7 +1015,7 @@ final class LiveControls {
         }
     }
 
-    private void say(String words) { android.widget.Toast.makeText(a, words, android.widget.Toast.LENGTH_SHORT).show(); }
+    private void say(String words) { Said.say(a, words); }
 
     private long leftAt = -10_000;
 

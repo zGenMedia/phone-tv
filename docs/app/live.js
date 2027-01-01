@@ -992,7 +992,7 @@ window.PhoneTVLive = function (kit) {
       function tick() { no.textContent = 'Ignore  ' + left; if (left-- <= 0) unask(); }
       tick(); card.timer = setInterval(tick, 1000);
     }
-    function unask() { if (card) { clearInterval(card.timer); card.remove(); card = null; } }
+    function unask() { if (card) { clearInterval(card.timer); kit.leave(card); card = null; } }
     function leave() { if (pushed) history.back(); else end(); }
     function end() {
       if (!watching) return; watching = null; clearInterval(counting); unask(); stop(); clearTimeout(hide); window.removeEventListener('popstate', popped); document.removeEventListener('keydown', keys, true);

@@ -68,7 +68,7 @@ public class DesktopApp extends Application {
 
     Stage stage;
     StackPane root;
-    private final StackPane toasts = new StackPane(), asks = new StackPane();
+    private final StackPane toasts = new StackPane(), asks = new StackPane(), leaving = new StackPane();
     private BorderPane shell;
     private HBox bar;
     private final List<Button> tabs = new ArrayList<>();
@@ -138,7 +138,20 @@ public class DesktopApp extends Application {
         toasts.setMouseTransparent(true);
         toasts.setPickOnBounds(false);
         asks.setPickOnBounds(false);
-        Scene scene = new Scene(new Frame(new StackPane(root, asks, toasts)), 1280, 760);
+        leaving.setMouseTransparent(true);
+        root.getChildren().addListener((javafx.collections.ListChangeListener<Node>) c -> {
+            while (c.next()) {
+                for (Node n : c.getAddedSubList()) if (n.getStyleClass().contains("shade") && n instanceof StackPane && !((StackPane) n).getChildren().isEmpty()) {
+                    Node panel = ((StackPane) n).getChildren().get(0);
+                    StackPane.setAlignment(panel, Pos.CENTER_RIGHT);
+                    StackPane.setMargin(panel, new Insets(24));
+                    fromRight(panel);
+                }
+                for (Node n : c.getRemoved()) if (n.getStyleClass().contains("shade") && n instanceof StackPane && !((StackPane) n).getChildren().isEmpty())
+                    Platform.runLater(() -> { if (n.getParent() == null) leave(((StackPane) n).getChildren().get(0), null); });
+            }
+        });
+        Scene scene = new Scene(new Frame(new StackPane(root, leaving, asks, toasts)), 1280, 760);
         scene.getStylesheets().add(DesktopApp.class.getResource("/desktop/app.css").toExternalForm());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::keys);
         scene.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, e -> { if (e.getButton() == MouseButton.BACK) { back(); e.consume(); } });
@@ -1391,6 +1404,28 @@ public class DesktopApp extends Application {
         else if (page != null) Platform.runLater(() -> focusFirst(page));
     }
 
+    /** How anything that turns up by itself arrives: from the right edge, settling where it belongs. The same as on the TV. */
+    private void fromRight(Node n) {
+        double far = Math.max(700, stage.getWidth() * 0.6);
+        n.setTranslateX(far);
+        javafx.animation.TranslateTransition t = new javafx.animation.TranslateTransition(javafx.util.Duration.millis(350), n);
+        t.setToX(0);
+        t.setInterpolator(javafx.animation.Interpolator.SPLINE(0.05, 0.7, 0.1, 1));
+        t.play();
+    }
+
+    /** And how it goes: back out the same side. It can't be pressed on its way. */
+    private void leave(Node n, StackPane from) {
+        if (from != null) from.getChildren().remove(n);
+        else if (n.getParent() instanceof StackPane) ((StackPane) n.getParent()).getChildren().remove(n);
+        leaving.getChildren().add(n);
+        javafx.animation.TranslateTransition t = new javafx.animation.TranslateTransition(javafx.util.Duration.millis(180), n);
+        t.setToX(Math.max(700, stage.getWidth() * 0.6));
+        t.setInterpolator(javafx.animation.Interpolator.EASE_IN);
+        t.setOnFinished(e -> leaving.getChildren().remove(n));
+        t.play();
+    }
+
     /** Waiting for a yes or a no; null when nothing is being asked. */
     private java.util.function.Consumer<Boolean> answer;
     private javafx.animation.Timeline asking;
@@ -1420,6 +1455,7 @@ public class DesktopApp extends Application {
         StackPane.setAlignment(box, Pos.TOP_RIGHT);
         StackPane.setMargin(box, new Insets(64, 28, 0, 0));
         asks.getChildren().setAll(box);
+        fromRight(box);
         asking = new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), e -> {
             if (--left[0] <= 0) stopAsking(); else no.setText(ctx.getString(R.string.keep_ignore, left[0]));
         }));
@@ -1431,7 +1467,7 @@ public class DesktopApp extends Application {
         if (asking != null) asking.stop();
         asking = null;
         answer = null;
-        asks.getChildren().clear();
+        for (Node n : new ArrayList<>(asks.getChildren())) leave(n, asks);
     }
 
     /** A line at the foot of the window that goes away by itself. */
@@ -1439,11 +1475,12 @@ public class DesktopApp extends Application {
         Label l = text(words, "say");
         l.setMaxWidth(620);
         l.setMouseTransparent(true);
-        StackPane.setAlignment(l, Pos.BOTTOM_CENTER);
-        StackPane.setMargin(l, new Insets(0, 0, 34, 0));
+        StackPane.setAlignment(l, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(l, new Insets(0, 24, 34, 24));
         toasts.getChildren().setAll(l);
+        fromRight(l);
         javafx.animation.PauseTransition t = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(5));
-        t.setOnFinished(e -> toasts.getChildren().remove(l));
+        t.setOnFinished(e -> { if (toasts.getChildren().contains(l)) leave(l, toasts); });
         t.play();
     }
 
