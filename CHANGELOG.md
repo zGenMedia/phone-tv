@@ -3,6 +3,24 @@
 All notable changes to Phone TV. Versions follow `MAJOR.MINOR.PATCH`; the
 version is shown in the app's footer and at the top of Settings.
 
+## 1.0.0 (2027-01-01)
+
+- **Everything that turns up comes in from the right.** Questions, messages, menus and notices all slide in from the right edge and go back out the same way, on every version. On a TV or computer they stay on that side, so you can still see the page behind.
+- **Phone TV for your other screens.** Switch it on under Settings, Live TV, and your TV box, phone or computer gives the web version to the other screens on your Wi-Fi and fetches the channels for them. An iPhone or laptop can then play providers that refuse web pages. Scan the picture to open it.
+- **Jellyfin and Emby.** Sign in to your own server and its movies and shows are a source on every title. On Android, what you are part-way through is a row on For you.
+- **Sports.** A page made from your own TV guide: what's on now, later today and in the coming days. Name the teams you follow and theirs come first.
+- **Watch several at once.** Up to four channels side by side on Android, with the sound on the one you pick. Phone TV tells you when your playlist allows fewer.
+- **Your channels in your order.** Move a channel or a whole group up, down or to the top. The provider's order is one press away.
+- **See when a playlist runs out.** Logins that say when they end show the date, and a reminder in the last week.
+- **Your remote's spare buttons.** On Android, give a colored button or one with a logo a job: open an app, Live TV, the guide, search and more.
+- **The weather beside the clock.** On Android, type your town to see the temperature. Off until you do.
+- **Bass, voices and treble.** Three settings for the sound, on Android and computers.
+- **Name your apps.** Hold an app on Android and choose Rename.
+- **More on computers and the web.** Computers get Trakt, colors, pure black and the rest of the Live TV settings. The web version gets colors and pure black.
+- **More download services.** AllDebrid and Debrid-Link join Real-Debrid, TorBox and Premiumize. These two haven't been tried with a real account yet, so tell us how they go.
+- **Pictures while skipping.** On Android, a small picture of where you are going as you move through a film. Off until you turn it on under Settings, Playback.
+- **Delete your account without the app.** A new page on the site shows how, from any browser.
+
 ## 0.70.0 (2026-12-31)
 
 - **Live TV asks before it adds to History.** Watch a film or show on a channel long enough and Phone TV asks if you want it in your History. Press Yes, or Ignore, or leave it and it goes away in 15 seconds. In Settings, Live TV you can pick Yes, Ask me or Never.

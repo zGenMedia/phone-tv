@@ -68,7 +68,7 @@ Home screens on TVs and boxes fill up with ads and sponsored rows, and plenty of
 | **Your lists (optional)** | Power users can add public Trakt lists (e.g. Black cinema, Nollywood, anime) as extra rows with their own Trakt Client ID. Off by default |
 | **Keyboard & remote friendly** | Arrow keys page the hero carousel; D-pad focus everywhere; on-screen arrows for mouse users |
 | **Title pages** | Every movie and show opens full screen: artwork, cast, seasons and episodes |
-| **Live TV** | Add an M3U link or an Xtream login and get a guide: groups, favorites, search, what's on now and next. Works like a TV box's remote, with every button yours to change, and with touch. What you watch can go in your history by itself, after a question, or never. Shows that are over can be watched where the provider keeps them. Reminders for shows to come. Your provider's movies and shows, by category, and as a source on any title's page. What you watch can count toward your history |
+| **Live TV** | Add an M3U link or an Xtream login and get a guide: groups, favorites, search, what's on now and next. Works like a TV box's remote, with every button yours to change, and with touch. What you watch can go in your history by itself, after a question, or never. A Sports page from your guide, several channels at once on Android, and your own channel order. Shows that are over can be watched where the provider keeps them. Reminders for shows to come. Your provider's movies and shows, by category, and as a source on any title's page. What you watch can count toward your history |
 | **Actor pages** | Every name in a cast opens a page: photo, biography and full filmography, sortable. Save a person to the Library or share their page as a link |
 | **Scenes** | Mark a moment in a film or episode, name it, and jump straight back to it. Build a top 10 and share it |
 | **Library** | Save movies and shows, save actors with everything they've been in, and keep a watch history that folds in Plex and Trakt. All of it sortable |
@@ -89,6 +89,8 @@ Home screens on TVs and boxes fill up with ads and sponsored rows, and plenty of
 | **Make it yours** | Accent colors, pure black, card size and corners, banner layout, and a switch for each row |
 | **Made for old hardware** | The video player, its decoders and the torrent engine are the only large dependencies, about 54 MB APK, lazy image loading, downsized disk cache, background-priority threads, spring scrolling |
 | **Fullscreen** | Hides status and navigation bars; portrait and landscape layouts |
+| **Your other screens** | One device can serve the web version to the phones and laptops on your Wi-Fi and fetch your channels for them, so they play providers that refuse web pages |
+| **Your own server** | Sign in to Jellyfin or Emby and it is a source on every title |
 | **Account (optional)** | Sign in with Google or a username and your Library, watch history, Continue watching, add-ons and Live TV playlists follow you between Android, Windows, Mac and the web version. Each device keeps its own home screen, look and plug-ins, and which add-ons are on. Sign-ins to other services never leave the device. Delete the account from Settings at any time |
 | **Private** | No analytics or ads, and no account needed. Network calls: the public catalog and image CDN, Wikidata, Wikimedia Commons, Wikipedia and TVmaze (banner tuning, actors, casts), and your Plex server, Trakt, TMDB or add-ons if you set them up |
 

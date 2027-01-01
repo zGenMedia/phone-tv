@@ -31,6 +31,7 @@ import java.util.Map;
  * Each picture is a separate stream from the provider, so the number the playlist allows is said
  * when it is about to be passed. Pictures are asked for no bigger than their part of the screen.
  */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public class WallActivity extends Activity {
     private static final int MOST = 4;
     private static final String X_KEYS = "keys";

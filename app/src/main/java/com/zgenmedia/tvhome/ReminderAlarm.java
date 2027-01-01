@@ -29,7 +29,7 @@ public final class ReminderAlarm extends BroadcastReceiver {
     private static final long MINUTE = 60_000L, BOX_STAYS = 90_000;
     private static final int ASK_NOTIFICATIONS = 47;
 
-    private static WeakReference<Activity> front = new WeakReference<>(null);
+    static WeakReference<Activity> front = new WeakReference<>(null);
     private static AlertDialog box;
     private static Class<?> home = HomeActivity.class;
     private static boolean watching;

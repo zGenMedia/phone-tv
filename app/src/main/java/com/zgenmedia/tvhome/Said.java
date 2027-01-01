@@ -72,6 +72,6 @@ final class Said {
             if (c instanceof Activity) return (Activity) c;
             c = ((ContextWrapper) c).getBaseContext();
         }
-        return null;
+        return ReminderAlarm.front.get(); // asked from the background: the page that is up
     }
 }
